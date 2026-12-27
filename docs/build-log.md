@@ -5610,3 +5610,56 @@ ADR-158 decisions 16 to 18, 20 and 29, and its third 2026-12-27 addendum. The la
 **Found on the way.** The commission statement could print an unrelated order's number beside a voucher row (same id, different table); fixed. The revoke dialog said the balance becomes this month's income, untrue for a marketing voucher since ADR-153; it now says where the money goes.
 
 **Checked.** Tests written with the code, the accounting proof over two month closes, the backend suite (5,346) and phpstan. On real MySQL in separate processes: two vouchers for one balance (one refused), and the same form sent twice at once (one voucher). In a throwaway system through the real screens: RM280 taken from RM300, a RM50 one refused with RM20 available, and after a revoke the balance back at RM300 in the portal. The revoke itself ran from the console there, since the screen needs MFA.
+
+## 2026-12-27 — Release: event promos and affiliate-paid vouchers
+
+`staging`→`main`, PR #1262 (merge `222ffc0f`), approved by the founder: #1259 to #1261. Live at 19:12 Malaysia. **Verified on production (read-only):** both migrations ran, Horizon runs, the daily `app:return-expired-vouchers` is scheduled, and all 16 campaigns read as KOL ones. Before and after agree: 59 vouchers with RM71.29 unspent, RM3,826.42 of affiliate balances, 228 failed jobs. An order placed after the deploy was paid and delivered. The admin and portal builds are live; their screens were not opened while signed in. No event promo or affiliate-paid voucher exists yet, so neither has run with real money.
+
+**Still open, unrelated:** `/api/health` stays degraded for `fx-quote-publish`. HitPay's QR Ph rate request has failed since 06:05 (the first with HTTP 502), so the Philippine checkout is closed; Singapore got its rate. The founder has written to HitPay.
+
+## 2026-12-27 — A region closes only when none of its payment methods works
+
+The Philippine checkout closed at 06:30 on 27 December because the day's rate was read through QR Ph alone, whose partner bank is in emergency maintenance (HitPay's reply to the founder; no end time given). [ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-27 addendum, on the founder's rule:
+
+- **Rate:** `HitPayGateway::dailyRate()` tries QR Ph, then `gcash_qr`. With neither, but a method that works, `FxQuotePublisher` publishes open.er-api's rate until HitPay answers.
+- **Methods:** `PaymentMethodHealth`, run by `app:check-payment-methods` (`payment-method-health`, every 15 minutes, routine), hides a foreign method after two failures and shows it after one success. New columns `payment_methods.failed_checks` and `down_since`; `is_active` is never written by it.
+- **Fixed on the way:** the Middleware Test always asked for MYR, so it could never pass for PayNow, QR Ph or GCash.
+- **Screens:** Middleware → Payment Methods shows "Down since"; the storefront's picker says when no method is available.
+
+**Checked.** New tests for the health check, the rate and the market-rate fallback, with the existing payment, quote and schedule tests, and phpstan. HitPay is faked in all of them: `gcash_qr` was last probed for real on 2026-12-13, and the new check has not yet run against HitPay.
+
+## 2026-12-27 — Docs audit: one contradiction, stale facts
+
+The PRD, the security checklist and the repo guides read against code and production (read-only); the ADR files and older build-log entries were not reread one by one.
+
+- **Contradiction, fixed in the docs:** ORD-8 said a `reference_number` is never regenerated. Since ADR-102 decision 9 a confirmed Failed order gets a new one, and the code does that. "Correcting" the code to match would have made a resend replay the supplier's stored failure.
+- **Stale, refreshed:** resellers (the first two self-serve sign-ups paid: SYNOSTORE and Max8), the customer snapshot, Curlec's counts, the closed Philippine checkout, Night Market's brands, the Settings tabs, the failover count (now only in §14 and item 202).
+- **Backlog:** 235 closed, as the founder follows CHIP directly. 231: the Plunk domain is confirmed and email runs on it (one fallback to Resend in seven days); only the spend cap is left.
+
+## 2026-12-27 — Test orders and the API tester can no longer buy for real
+
+An audit of the reseller backlog (items 104, 151, 152) found two ways the test tools could place a real supplier order. Both were reproduced with HTTP faked. The one test order on production never did it, and the retained supplier logs hold no tester call.
+
+- **Sandbox:** a simulated unknown outcome on a Digiflazz package was queued for a status check, which the worker sent to the real supplier. Delivery code now gets its adapter through `SupplierAdapterFactory::forOrder()`, which never gives a test order a real one ([ADR-018](./adr/ADR-018-sandbox-test-orders.md) 2026-12-27 addendum).
+- **API tester:** Check Status is a re-submit on Digiflazz, so it is blocked live in production mode like Create Order, and the message no longer advises switching a live supplier to testing mode ([ADR-054](./adr/ADR-054-developer-raw-api-tester-dev-1-2-mui-11.md) 2026-12-27 addendum).
+- **Partner docs and the API-key message** said a new reseller can order in the portal; it can't. They now name the API and the WhatsApp bot. The examples gained the missing `held_until` and `available_at`.
+- **Backlog:** the founder's order for the reseller work, with 239 (ordering in the portal), 240 (partnership page) and 241 (new API tester).
+
+## 2026-12-28 — Portal ordering, step 1: two shared seams, no behaviour change
+
+First step of [ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md), whose design was settled with the founder the same day (an emailed code instead of an authenticator app, a two-day sign-in, a 24-hour wait after a password reset).
+
+- `OneTimeCode`: the emailed 6-digit code's rules, out of the membership `OtpService`, which now only says whose code it is.
+- `ResellerPlayerCheck`: the bot's `.checkid` and `.order` each held a copy of the same ID, region and zone check; one class now, ready for the portal. The storefront's check has different states and stays as it is.
+
+## 2026-12-28 — Portal ordering, step 2: the sign-in, the emailed code and the 24-hour wait
+
+[ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md) decisions 1 to 9, for resellers. Nothing for an affiliate changes.
+
+- **Sign-in:** a reseller's token is in an `HttpOnly` cookie (`PortalSignIn`, `UsePortalCookie`), shared by every tab. It ends after 2 days unused and 30 days at most.
+- **Emailed code:** `portal.code:each` on a new API key, its IP list, the webhook address and its secret. `portal.code:once` waits for ordering. One dialog in the portal shell answers for every screen and sends the refused call again.
+- **After a password reset:** those changes wait 24 hours; the login, the business email and the admins are told. A super admin can end the wait from the reseller's Portal Users (MFA code).
+- **Release in two steps, API first.** Vercel puts the portal live before Forge has the new API, and the new sign-in page against the old API fails for affiliates too. So the release up to the API's merge goes first, then the portal's. In between, the old portal keeps working on bearer tokens and only a new key or webhook change is refused.
+- One migration: two columns on `personal_access_tokens`, one on `affiliate_users`, and `portal_email_codes`.
+
+**Checked.** `PortalSignInAndCodeTest` (14) and the existing portal, step-up and CORS tests. In a throwaway system in the browser: sign-in with no token readable by scripts, a key refused without a code, a wrong code, the right code, a second key asking again, a second tab already signed in, and sign-out.

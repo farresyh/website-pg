@@ -399,7 +399,10 @@ class OrderFulfillmentServiceTest extends TestCase
     {
         $order = $this->paidOrder(['is_test' => true, 'platform_profit' => 150, 'affiliate_profit' => 50]);
 
-        $result = $this->service($this->fakeSupplierAdapter(true, ['supplier_ref' => 'SANDBOX-1']))->fulfill($order);
+        // The sandbox's own binding: a test order never gets a driver's adapter.
+        $this->app->bind(SupplierAdapterFactory::SANDBOX_BINDING, fn () => $this->fakeSupplierAdapter(true, ['supplier_ref' => 'SANDBOX-1']));
+
+        $result = $this->service($this->fakeSupplierAdapter(false))->fulfill($order);
 
         $this->assertSame(DeliveryStatus::Delivered, $result->delivery_status);
         $this->assertSame(0, LedgerEntry::query()->count());

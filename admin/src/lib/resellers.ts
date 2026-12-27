@@ -361,6 +361,8 @@ export interface ResellerUserRow {
   is_active: boolean;
   last_login_at: string | null;
   invite_pending: boolean;
+  /** ADR-159: set while the 24-hour wait after a password reset runs. */
+  actions_held_until: string | null;
 }
 
 export function getResellerDetail(id: number) {
@@ -378,6 +380,11 @@ export function resendResellerUserInvite(id: number, userId: number) {
   return apiFetch<{ message: string }>(`/api/resellers/${id}/users/${userId}/resend-invite`, {
     method: "POST",
   });
+}
+
+/** ADR-159 decision 8: end the wait after a password reset early. Asks for the admin's MFA code. */
+export function releaseResellerUserHold(id: number, userId: number) {
+  return apiFetch<{ message: string }>(`/api/resellers/${id}/users/${userId}/release-hold`, { method: "POST" });
 }
 
 

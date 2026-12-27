@@ -277,7 +277,7 @@ final class OrderFulfillmentService
             $delivered = DB::transaction(function () use ($order, $referenceNumber, $wasNotStarted, $resubmit, &$drawdownPrice, &$recoveryPollScheduled, &$requeueAt, $triggeredBy, $note, $recordAttempt) {
                 $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
-                $adapter = $this->supplierAdapters->for($locked->supplier);
+                $adapter = $this->supplierAdapters->forOrder($locked, $locked->supplier);
 
                 $result = $adapter->createOrder(new SupplierOrderRequest(
                     productRef: $locked->supplier_product_ref,
@@ -878,7 +878,7 @@ final class OrderFulfillmentService
 
     private function resubmitReplaysOutcome(Order $order): bool
     {
-        return SupplierAdapterFactory::resubmitReplaysOutcome($order->supplier);
+        return SupplierAdapterFactory::canPollOutcome($order, $order->supplier);
     }
 
     /** Processing → Pending, keeping the stored reference; caller holds the row lock. */

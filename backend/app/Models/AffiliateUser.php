@@ -62,6 +62,8 @@ class AffiliateUser extends Authenticatable implements CanResetPasswordContract
             'owner_type' => AccountOwnerType::class,
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
+            // ADR-159 decision 8, written by PortalEmailCheck only.
+            'actions_held_until' => 'datetime',
         ];
     }
 

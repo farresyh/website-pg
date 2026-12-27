@@ -34,7 +34,7 @@ final class ResellerApiKeyService
         $unreviewed = PartnerApplication::query()->where('reseller_id', $reseller->id)
             ->where('self_serve', true)->whereNull('documents_reviewed_at')->exists();
         if ($unreviewed) {
-            throw ValidationException::withMessages(['name' => ['API keys open once we have reviewed your documents. We will let you know; you can order in the portal meanwhile.']]);
+            throw ValidationException::withMessages(['name' => ['API keys open once we have reviewed your documents. We will let you know. To order before then, ask us to link your WhatsApp group to the ordering bot.']]);
         }
 
         $plainText = self::KEY_PREFIX.Str::random(48);

@@ -2,6 +2,7 @@
 
 namespace App\Services\Supplier;
 
+use App\Models\Order;
 use App\Models\Supplier;
 use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
 use Illuminate\Contracts\Container\Container;
@@ -21,11 +22,34 @@ use Illuminate\Contracts\Container\Container;
  */
 final class SupplierAdapterFactory
 {
+    /** Where the sandbox puts the simulated supplier its test orders are sent to. */
+    public const SANDBOX_BINDING = 'sandbox-supplier-adapter';
+
     public function __construct(private readonly Container $container) {}
 
     public function for(Supplier $supplier): SupplierAdapter
     {
         return $this->make($supplier->driver);
+    }
+
+    /**
+     * The adapter an ORDER is sent or checked with: the one place that keeps
+     * a test order away from a real supplier (ADR-018 2026-12-27 addendum).
+     * It gets the simulated adapter its own request bound, or an exception;
+     * a queue worker has none, so a job for a test order fails closed.
+     * Delivery code asks here, never for().
+     */
+    public function forOrder(Order $order, Supplier $supplier): SupplierAdapter
+    {
+        if (! $order->is_test) {
+            return $this->for($supplier);
+        }
+
+        if (! $this->container->bound(self::SANDBOX_BINDING)) {
+            throw new UnsupportedSupplierException("Order #{$order->id} is a test order: it is never sent to a real supplier.");
+        }
+
+        return $this->container->make(self::SANDBOX_BINDING);
     }
 
     public function make(string $driver): SupplierAdapter
@@ -56,6 +80,16 @@ final class SupplierAdapterFactory
     public static function resubmitReplaysOutcome(?Supplier $supplier): bool
     {
         return $supplier !== null && in_array($supplier->driver, self::RESUBMIT_REPLAYS_OUTCOME, true);
+    }
+
+    /**
+     * Whether an unknown outcome of this order may be polled. Never for a
+     * test order: no supplier holds its reference, so the poll would be a
+     * first submit, a real purchase (ADR-018 2026-12-27 addendum).
+     */
+    public static function canPollOutcome(Order $order, ?Supplier $supplier): bool
+    {
+        return ! $order->is_test && self::resubmitReplaysOutcome($supplier);
     }
 
     /**

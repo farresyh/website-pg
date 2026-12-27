@@ -22,6 +22,7 @@ use App\Http\Controllers\Affiliate\WithdrawalController as AffiliateWithdrawalCo
 use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
 use App\Http\Controllers\ResellerPortal\ApiKeyController as ResellerPortalApiKeyController;
 use App\Http\Controllers\ResellerPortal\BotStatusController as ResellerPortalBotStatusController;
+use App\Http\Controllers\ResellerPortal\EmailCodeController as ResellerPortalEmailCodeController;
 use App\Http\Controllers\ResellerPortal\OnboardingController as ResellerPortalOnboardingController;
 use App\Http\Controllers\ResellerPortal\OrderController as ResellerPortalOrderController;
 use App\Http\Controllers\ResellerPortal\ProfileController as ResellerPortalProfileController;
@@ -159,6 +160,10 @@ Route::prefix('affiliate')->group(function () {
 // only (planning addendum decision 2) — order *placement* stays
 // exclusively the API (PR-E)/Bot (PR-F) channels.
 Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:reseller'])->group(function () {
+    // ADR-159 decision 4: the emailed code that `portal.code` routes ask for.
+    Route::post('/email-code', [ResellerPortalEmailCodeController::class, 'store'])->middleware('throttle:5,1,reseller-email-code');
+    Route::post('/email-code/verify', [ResellerPortalEmailCodeController::class, 'verify'])->middleware('throttle:10,1,reseller-email-code-verify');
+
     Route::get('/wallet', [ResellerPortalWalletController::class, 'show']);
     // ADR-135 decision 9: every call reaches CHIP, so each route has its own
     // bucket, matching the bot's 5 per minute for `.topupbaki`.
@@ -185,8 +190,8 @@ Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:re
     // active keys. Admin retains the same capability in parallel
     // (`/admin/resellers/{reseller}/api-keys*`), not removed.
     Route::get('/api-keys', [ResellerPortalApiKeyController::class, 'index']);
-    Route::post('/api-keys', [ResellerPortalApiKeyController::class, 'store']);
-    Route::patch('/api-keys/{api_key}', [ResellerPortalApiKeyController::class, 'update']);
+    Route::post('/api-keys', [ResellerPortalApiKeyController::class, 'store'])->middleware('portal.code:each');
+    Route::patch('/api-keys/{api_key}', [ResellerPortalApiKeyController::class, 'update'])->middleware('portal.code:each');
     Route::delete('/api-keys/{api_key}', [ResellerPortalApiKeyController::class, 'destroy']);
 
     // ADR-084 PR-3 decision 4/10 — the single delivery-webhook endpoint:
@@ -194,8 +199,8 @@ Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:re
     // delivery log. Admin has the same capability for support
     // (`/admin/resellers/{reseller}/webhook*`).
     Route::get('/webhook', [ResellerPortalWebhookController::class, 'show']);
-    Route::post('/webhook', [ResellerPortalWebhookController::class, 'store']);
-    Route::post('/webhook/rotate-secret', [ResellerPortalWebhookController::class, 'rotateSecret']);
+    Route::post('/webhook', [ResellerPortalWebhookController::class, 'store'])->middleware('portal.code:each');
+    Route::post('/webhook/rotate-secret', [ResellerPortalWebhookController::class, 'rotateSecret'])->middleware('portal.code:each');
     Route::patch('/webhook/status', [ResellerPortalWebhookController::class, 'updateStatus']);
     Route::delete('/webhook', [ResellerPortalWebhookController::class, 'destroy']);
     Route::get('/webhook/deliveries', [ResellerPortalWebhookController::class, 'deliveries']);

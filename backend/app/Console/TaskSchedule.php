@@ -55,6 +55,7 @@ class TaskSchedule
         'clip-tracking',
         'clip-payout-open',
         'fx-quote-publish',
+        'payment-method-health',
     ];
 
     /** Stale → admin Dashboard only. */
@@ -524,6 +525,13 @@ class TaskSchedule
         $schedule->command('app:publish-fx-quotes')
             ->cron('5-59/15 * * * *')
             ->name('fx-quote-publish')
+            ->withoutOverlapping($overlap);
+
+        // ADR-154 2026-12-27 addendum: hides a foreign method that can't start
+        // a payment and shows it again; each run decides which methods to check.
+        $schedule->command('app:check-payment-methods')
+            ->cron('5-59/15 * * * *')
+            ->name('payment-method-health')
             ->withoutOverlapping($overlap);
 
         // ADR-083 2026-12-04 addendum, decision 3 (was daily, ADR-069 decision

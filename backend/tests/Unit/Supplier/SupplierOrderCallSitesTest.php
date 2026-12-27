@@ -50,4 +50,24 @@ class SupplierOrderCallSitesTest extends TestCase
 
         $this->assertSame($allowed, $found);
     }
+
+    /**
+     * ADR-018 2026-12-27 addendum: delivery code asks forOrder(), which keeps
+     * a test order away from a real supplier. for() cannot know.
+     */
+    public function test_delivery_code_never_picks_an_adapter_without_the_order(): void
+    {
+        $services = dirname(__DIR__, 3).'/app/Services/';
+        $found = [];
+
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($services)) as $file) {
+            if ($file->getExtension() === 'php'
+                && preg_match('/(adapters?|factory|SupplierAdapterFactory::class\))\s*->(for|make)\(/i', file_get_contents($file->getPathname()))) {
+                $found[] = substr($file->getPathname(), strlen($services));
+            }
+        }
+
+        // Reads a supplier's balance; there is no order.
+        $this->assertSame(['Supplier/SupplierBalanceReader.php'], $found);
+    }
 }

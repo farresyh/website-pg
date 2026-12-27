@@ -38,6 +38,8 @@ class PaymentMethod extends Model
         'requires_issuer',
         'last_tested_at',
         'last_test_result',
+        'failed_checks',
+        'down_since',
         'offered_storefront',
         'offered_membership',
         'offered_reseller_topup',
@@ -58,6 +60,8 @@ class PaymentMethod extends Model
         'fee_bands' => 'array',
         'requires_issuer' => 'boolean',
         'last_tested_at' => 'datetime',
+        'failed_checks' => 'integer',
+        'down_since' => 'datetime',
         'offered_storefront' => 'boolean',
         'offered_membership' => 'boolean',
         'offered_reseller_topup' => 'boolean',
@@ -77,7 +81,7 @@ class PaymentMethod extends Model
         // Groups in PaymentCategory's display order (ADR-022 2026-12-11 PayLater addendum, decision 10).
         // ADR-154 2026-12-14 addendum, decision 4: one currency's methods. Reseller top-ups stay MYR;
         // a membership pays in its region's currency (PR 5 addendum, point 11).
-        return $query->where('is_active', true)->where($surface->column(), true)->where('currency', $currency)->showableOn($surface)
+        return $query->usable()->where($surface->column(), true)->where('currency', $currency)->showableOn($surface)
             ->orderByRaw(PaymentCategory::orderSql())->orderBy('label');
     }
 
@@ -181,7 +185,16 @@ class PaymentMethod extends Model
     public function scopeChargeableForChannel(Builder $query, string $channelCode, PaymentSurface $surface, string $currency): Builder
     {
         // ADR-154 2026-12-14 addendum, decision 4: a method is chargeable only in its own currency.
-        return $query->forChannel($channelCode)->where('is_active', true)->where($surface->column(), true)->where('currency', $currency)->showableOn($surface);
+        return $query->forChannel($channelCode)->usable()->where($surface->column(), true)->where('currency', $currency)->showableOn($surface);
+    }
+
+    /**
+     * Switched on by the founder and not found down by the system
+     * (PaymentMethodHealth, ADR-154 2026-12-27 addendum).
+     */
+    public function scopeUsable(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->whereNull('down_since');
     }
 
     /**
