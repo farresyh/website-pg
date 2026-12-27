@@ -261,7 +261,7 @@ final class HitPayGateway implements PaymentGateway
      * HitPay has no rate API, so it is read off a payment request that is
      * deleted at once (probe()). Implementation only: not on PaymentGateway.
      *
-     * @throws RuntimeException when no method gives a rate
+     * @throws HitPayRateUnavailable when no method gives a rate
      */
     public function dailyRate(string $currency): string
     {
@@ -277,7 +277,7 @@ final class HitPayGateway implements PaymentGateway
             }
         }
 
-        throw new RuntimeException("HitPay gave no {$currency} rate (".implode('; ', $failures).').');
+        throw new HitPayRateUnavailable("HitPay gave no {$currency} rate (".implode('; ', $failures).').');
     }
 
     /**

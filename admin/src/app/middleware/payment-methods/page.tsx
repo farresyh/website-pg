@@ -348,6 +348,11 @@ export default function PaymentMethodsPage() {
                           <span className="font-medium text-ink">{method.label}</span>
                           <br />
                           <span className="text-theme-xs text-ink-subtle">{method.channel_code} · {method.gateway} · {method.currency}</span>
+                          {method.is_active && method.down_since !== null && (
+                            <p role="status" className="mt-1 max-w-56 text-theme-xs text-danger-ink">
+                              Down since {new Date(method.down_since).toLocaleString("en-MY", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" })}. Hidden from customers, checked every 15 minutes, and back by itself.
+                            </p>
+                          )}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <div className="flex flex-col gap-1.5">

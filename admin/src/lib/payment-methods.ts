@@ -29,6 +29,8 @@ export interface PaymentMethod {
   requires_issuer: boolean;
   last_tested_at: string | null;
   last_test_result: string | null;
+  /** Set by the system, not the switch: hidden from customers until a check works again (ADR-154 2026-12-27 addendum). */
+  down_since: string | null;
   // ADR-022 2026-12-04 addendum, decision 14: where the method is offered.
   offered_storefront: boolean;
   offered_membership: boolean;
