@@ -110,11 +110,17 @@ class BuyerPromoTest extends TestCase
 
     public function test_a_promo_buyer_is_compared_with_what_they_actually_paid(): void
     {
-        // Paid 2300 − 150 = 2150; a member pays 2090, saving only 60.
-        $member = $this->promo($this->order(['promo_discount_sen' => 150]))['membership'];
+        // Checkout stores the price after the promo: 2300 − 100 = 2200. A member pays 2090, saving 110.
+        PlatformSettings::current()->update(['buyer_promo_min_saving_sen' => 110]);
+        $order = $this->order(['selling_price' => 2200, 'final_amount' => 2300, 'promo_discount_sen' => 100]);
 
-        $this->assertNull($member['saving_money']);
-        $this->assertNotNull($member['typical_saving_percent']);
+        $member = $this->promo($order)['membership'];
+
+        $this->assertSame(2090, $member['member_price_money']['minor']);
+        $this->assertSame(110, $member['saving_money']['minor']);
+
+        PlatformSettings::current()->update(['buyer_promo_min_saving_sen' => 111]);
+        $this->assertNull($this->promo($order)['membership']['saving_money'], 'the promo already took the rest of the saving');
     }
 
     public function test_the_saving_stops_at_the_plan_quota(): void

@@ -877,7 +877,7 @@ before building.
 
 **A. Buildable now: code, no new design**
 - **158** The CS assistant is Live since 2026-12-27 ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Open: read its answers in the first days, then drop the old grading columns about 2027-03-26. Details below.
-- **238** The receipt and status page understate what a member would have saved on an order that used a promo code: `BuyerPromo::membership()` takes the promo off `selling_price`, which is already after it (in both the MYR figure and the order's own currency). Display only, no money moves; its test repeats the mistake. Fix it on its own, before item 171.
+- **238** The member saving shown on the receipt and status page of a promo-code order took the promo off twice. Fixed, display only ([ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-27 addendum); closes on the day it is released.
 
 **B. Needs a short grill / ADR addendum first**
 

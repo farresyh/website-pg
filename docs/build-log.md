@@ -5541,3 +5541,9 @@ Asked by the founder after the first real handover. Design: ADR-136 2026-12-27 a
 **Checked.** The handover tests on sqlite and on real MySQL, the existing two-worker test, phpstan, and the Admin screen in a browser against made-up data.
 
 **Also proven on production (read-only):** a staff reply closed handover 1 (00:25 Malaysia), 11 seconds after it was sent. **Not proven yet:** the 30-minute reminder, and the new commands in the real group.
+
+## 2026-12-27 — The member saving on a promo-code order (item 238)
+
+`BuyerPromo::membership()` took the promo off `selling_price`, which is already after it, in the MYR figure and in the order's own currency. The order status page, the payment receipt email and the WhatsApp receipt therefore showed too small a saving, or none. Display only: no price, charge, profit or ledger row reads it (ADR-055 2026-12-27 addendum).
+
+**Checked.** Every reader of `promo_discount_sen` and `chargeMoney()['promo']` was read: the receipt email adds the promo back on purpose, and no other place takes it off twice. The old test built an order checkout never stores (price before the promo, plus a promo); it now uses a real one, with a second test for a Singapore order. Both failed before the fix. Backend suite (5,282) and phpstan pass. Not seen on a real promo order.
