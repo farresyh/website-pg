@@ -130,8 +130,9 @@ final class BuyerPromo
         $memberPriceSen = null;
 
         if ($markup !== null) {
-            // What the buyer actually paid for the package: a promo is never on top of member pricing (ADR-118 R13).
-            $paidSen = $order->selling_price - (int) $order->promo_discount_sen;
+            // What the buyer actually paid for the package: `selling_price` is already
+            // after a promo, which is never on top of member pricing (ADR-118 R13).
+            $paidSen = $order->selling_price;
             $quote = $this->pricing->priceWithinQuota(
                 $paidSen,
                 $this->pricing->calculateMemberPrice($order->cost_price, (float) $markup, $discount),
@@ -154,7 +155,7 @@ final class BuyerPromo
         // quote, the saving against what this order charged for the package.
         $charged = $order->chargeMoney();
         $memberLocal = $memberPriceSen === null ? null : $price->convert($memberPriceSen);
-        $savingLocal = $memberLocal === null ? null : $charged['selling']->minor - $charged['promo']->minor - $memberLocal;
+        $savingLocal = $memberLocal === null ? null : $charged['selling']->minor - $memberLocal;
         if ($savingLocal !== null && $savingLocal <= 0) {
             [$memberPriceSen, $saving, $memberLocal, $savingLocal] = [null, null, null, null];
             $typical = $this->typicalSavingPercent($discount);

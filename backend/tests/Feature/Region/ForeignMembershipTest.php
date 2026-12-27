@@ -347,6 +347,24 @@ class ForeignMembershipTest extends TestCase
         $this->assertGreaterThan(0, $card['saving_money']['minor']);
     }
 
+    /** PRD §16 item 238: `charge_selling_minor` is already after the promo, so the saving never takes it off again. */
+    public function test_a_foreign_promo_orders_saving_is_against_what_was_charged(): void
+    {
+        $quote = $this->quote('SGD', self::SGD_PER_MYR);
+        $this->sgdMethod();
+        $price = RegionPrice::at(Region::SG, now());
+        $order = Order::factory()->create([
+            'region' => 'SG', 'currency' => 'SGD', 'fx_quote_id' => $quote->id,
+            'cost_price' => 900, 'selling_price' => 1060, 'markup_percent' => 22.22, 'promo_discount_sen' => 40,
+            'charge_selling_minor' => $price->convert(1060), 'charge_promo_minor' => $price->convert(40), 'charge_amount_minor' => $price->convert(1060),
+        ]);
+
+        $card = (new \ReflectionMethod(BuyerPromo::class, 'membership'))->invoke(app(BuyerPromo::class), $order, 0);
+
+        $this->assertNotNull($card['saving_money']);
+        $this->assertSame($order->charge_selling_minor - $card['member_price_money']['minor'], $card['saving_money']['minor']);
+    }
+
     public function test_a_foreign_order_with_no_plan_priced_in_its_currency_is_offered_no_membership(): void
     {
         $quote = $this->quote('PHP', self::PHP_PER_MYR);
