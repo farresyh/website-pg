@@ -5651,3 +5651,11 @@ First step of [ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md), whose design 
 
 - `OneTimeCode`: the emailed 6-digit code's rules, out of the membership `OtpService`, which now only says whose code it is.
 - `ResellerPlayerCheck`: the bot's `.checkid` and `.order` each held a copy of the same ID, region and zone check; one class now, ready for the portal. The storefront's check has different states and stays as it is.
+
+## 2026-12-28 — Portal ordering, step 3 preparation: one price list, one payload hash, one recent-ID check
+
+No behaviour change; the portal's order page needs all three ([ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md)).
+
+- `ResellerPriceList`: a tier's priced catalogue and its cache, out of the Reseller API's controller. Same cache key and tag.
+- `ResellerOrderPlacementRequest::hashPayload()`: out of the API's order controller. Same bytes, so stored hashes still match.
+- `PlayerValidation::passedRecently()`: checkout and admin resend each held a copy of the query.
