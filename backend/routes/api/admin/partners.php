@@ -165,6 +165,8 @@ Route::middleware('admin.role:super_admin')->group(function () {
         Route::put('/{reseller}', [ResellerController::class, 'update']);
         Route::patch('/{reseller}/status', [ResellerController::class, 'updateStatus']);
         Route::put('/{reseller}/balance-cap', [ResellerController::class, 'updateBalanceCap'])->middleware('mfa.stepup');
+        // ADR-159 decision 17: ordering in the portal, for this one reseller.
+        Route::put('/{reseller}/portal-ordering', [ResellerController::class, 'updatePortalOrdering'])->middleware('mfa.stepup');
         Route::post('/{reseller}/tier', [ResellerController::class, 'assignTier']);
         // ADR-131 decision 12 — the only way to remove a Reseller (no bare DELETE).
         Route::get('/{reseller}/close-check', [ResellerController::class, 'closeCheck']);

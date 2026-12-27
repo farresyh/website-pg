@@ -29,6 +29,7 @@ use App\Services\Media\ImageIngestService;
 use App\Services\Pricing\ComboPricingService;
 use App\Services\Pricing\PackageMarkupService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Mews\Purifier\Facades\Purifier;
@@ -220,6 +221,17 @@ class SettingsController extends Controller
         ]);
 
         Log::info('Reseller dormancy policy changed', ['enabled' => $on, 'days' => $data['reseller_dormancy_days'], 'admin_user_id' => $request->user()->id]);
+
+        return response()->json($settings);
+    }
+
+    /** ADR-159 decision 17: open or close ordering in the reseller portal for every reseller, behind step-up. */
+    public function updatePortalOrdering(Request $request): JsonResponse
+    {
+        $settings = PlatformSettings::current();
+        $settings->update($request->validate(['portal_ordering_open' => ['required', 'boolean']]));
+
+        Log::info('Portal ordering switched', ['open' => $settings->portal_ordering_open, 'admin_user_id' => $request->user()->id]);
 
         return response()->json($settings);
     }

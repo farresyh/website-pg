@@ -69,6 +69,7 @@ class PlatformSettings extends Model
         'reseller_dormancy_enabled_at',
         'reseller_dormancy_days',
         'reseller_dormancy_warning_days',
+        'portal_ordering_open',
         'delivery_estimate',
         'support_hours',
         'opt_in_checkout_on_order_message',
@@ -143,6 +144,7 @@ class PlatformSettings extends Model
         'reseller_dormancy_enabled_at' => 'datetime',
         'reseller_dormancy_days' => 'integer',
         'reseller_dormancy_warning_days' => 'integer',
+        'portal_ordering_open' => 'boolean',
     ];
 
     /**
@@ -229,6 +231,8 @@ class PlatformSettings extends Model
             'reseller_dormancy_enabled' => false,
             'reseller_dormancy_days' => 7,
             'reseller_dormancy_warning_days' => 3,
+            // ADR-159 decision 17: portal ordering opens for one reseller first, then here for all.
+            'portal_ordering_open' => false,
             'delivery_estimate' => self::DEFAULT_DELIVERY_ESTIMATE,
             // ADR-116 second 2026-11-26 addendum, decision 6: on by default.
             'opt_in_checkout_on_order_message' => true,

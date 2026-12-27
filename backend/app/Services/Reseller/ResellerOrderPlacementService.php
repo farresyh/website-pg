@@ -63,11 +63,8 @@ final class ResellerOrderPlacementService
         // ADR-142 decision 18: a fast refusal here; the real check is under the wallet lock below.
         $this->accountStatus->assertActive($reseller);
 
-        $existing = $this->findByIdempotencyKey($reseller, $request->idempotencyKey);
-        if ($existing !== null) {
-            $this->assertPayloadMatches($existing, $request->payloadHash);
-
-            return new ResellerOrderPlacementResult($existing, wasReplay: true);
+        if (($replay = $this->replayOf($reseller, $request->idempotencyKey, $request->payloadHash)) !== null) {
+            return $replay;
         }
 
         if ($reseller->reseller_tier_id === null) {
@@ -146,11 +143,8 @@ final class ResellerOrderPlacementService
             // this). Same no-op-replay outcome as finding it up front,
             // never a second debit — the transaction rolled back before
             // `debit()` ran.
-            $raced = $this->findByIdempotencyKey($reseller, $request->idempotencyKey)
+            return $this->replayOf($reseller, $request->idempotencyKey, $request->payloadHash)
                 ?? throw new RuntimeException('Lost a duplicate-order race but the winning row is gone.');
-            $this->assertPayloadMatches($raced, $request->payloadHash);
-
-            return new ResellerOrderPlacementResult($raced, wasReplay: true);
         }
 
         // ADR-073 decision 4: dispatched only after the transaction above
@@ -161,6 +155,25 @@ final class ResellerOrderPlacementService
         FulfillOrderJob::dispatch($order->fresh());
 
         return new ResellerOrderPlacementResult($order->fresh(), wasReplay: false);
+    }
+
+    /**
+     * The order this key already placed, or null. A channel with checks of its
+     * own before `placeOrder()` (the portal) asks first, so a retry is answered
+     * with its order and never judged as a new one.
+     *
+     * @throws IdempotencyKeyPayloadMismatchException
+     */
+    public function replayOf(Reseller $reseller, string $idempotencyKey, ?string $payloadHash): ?ResellerOrderPlacementResult
+    {
+        $existing = $this->findByIdempotencyKey($reseller, $idempotencyKey);
+        if ($existing === null) {
+            return null;
+        }
+
+        $this->assertPayloadMatches($existing, $payloadHash);
+
+        return new ResellerOrderPlacementResult($existing, wasReplay: true);
     }
 
     /**

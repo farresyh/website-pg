@@ -37,6 +37,8 @@ export class ApiError extends Error {
     // `errors.password` (weak/mismatched) one — ADR-058 set-password
     // addendum decision 1.
     public errors?: Record<string, string[]>,
+    /** What a refusal carries besides its words (ADR-159: the new price, the earlier order). */
+    public details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "ApiError";
@@ -92,6 +94,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       payload?.code,
       payload?.message ?? `Request to ${path} failed (${response.status})`,
       payload?.errors,
+      payload?.details,
     );
   }
 

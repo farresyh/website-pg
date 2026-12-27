@@ -148,7 +148,7 @@ class OrderController extends Controller
                 gameId: $package->game_id,
                 packageId: $package->id,
                 supplierId: $package->supplier_id,
-                payloadHash: self::payloadHash($data),
+                payloadHash: ResellerOrderPlacementRequest::hashPayload($data['product_code'], $data['player_id'], $data['server_id'] ?? null),
                 maxPriceSen: isset($data['max_price_sen']) ? (int) $data['max_price_sen'] : null,
             ));
         } catch (ResellerInactiveException $e) {
@@ -194,24 +194,5 @@ class OrderController extends Controller
         }
 
         return (new OrderResource($order))->response();
-    }
-
-    /**
-     * ADR-084 PR-1 decision 5: the idempotency payload hash covers the
-     * semantic order inputs only — not `idempotency_key` itself (that is
-     * the key), and not any transport noise. Nor `max_price_sen`: it guards
-     * a charge, it isn't the order's identity (ADR-074 2026-10-08
-     * addendum), and leaving it out keeps stored hashes valid. A stable field order so the
-     * same logical request always hashes identically.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    private static function payloadHash(array $data): string
-    {
-        return hash('sha256', json_encode([
-            'product_code' => $data['product_code'],
-            'player_id' => $data['player_id'],
-            'server_id' => $data['server_id'] ?? null,
-        ], JSON_THROW_ON_ERROR));
     }
 }

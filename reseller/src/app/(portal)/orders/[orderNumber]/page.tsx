@@ -35,6 +35,16 @@ export default function OrderDetailPage() {
       );
   }, [params.orderNumber]);
 
+  // An order still on its way (just placed here, usually) is read again until it settles.
+  useEffect(() => {
+    if (!order || !["not_started", "processing", "pending"].includes(order.delivery_status) || order.payment_status !== "paid") return;
+    const timer = setTimeout(() => {
+      const current = getClientSession();
+      if (current) getOrder(current.token, current.owner_type, params.orderNumber).then(setOrder).catch(() => {});
+    }, 10_000);
+    return () => clearTimeout(timer);
+  }, [order, params.orderNumber]);
+
   const affiliate = session?.owner_type === "affiliate";
   const askSupport = support?.phone ? `${whatsAppLink(support.phone)}?text=${encodeURIComponent(`Order ${params.orderNumber}`)}` : null;
 

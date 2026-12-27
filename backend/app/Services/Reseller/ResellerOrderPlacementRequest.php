@@ -40,4 +40,20 @@ final class ResellerOrderPlacementRequest
          */
         public readonly ?int $maxPriceSen = null,
     ) {}
+
+    /**
+     * ADR-084 PR-1 decision 5: the idempotency payload hash covers the
+     * semantic order inputs only — not the key itself, and not any transport
+     * noise. Nor `maxPriceSen`: it guards a charge, it isn't the order's
+     * identity (ADR-074 2026-10-08 addendum), and leaving it out keeps stored
+     * hashes valid. Field order is fixed for the same reason.
+     */
+    public static function hashPayload(string $productCode, string $playerId, ?string $serverId): string
+    {
+        return hash('sha256', json_encode([
+            'product_code' => $productCode,
+            'player_id' => $playerId,
+            'server_id' => $serverId,
+        ], JSON_THROW_ON_ERROR));
+    }
 }

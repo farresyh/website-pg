@@ -25,6 +25,7 @@ use App\Http\Controllers\ResellerPortal\BotStatusController as ResellerPortalBot
 use App\Http\Controllers\ResellerPortal\EmailCodeController as ResellerPortalEmailCodeController;
 use App\Http\Controllers\ResellerPortal\OnboardingController as ResellerPortalOnboardingController;
 use App\Http\Controllers\ResellerPortal\OrderController as ResellerPortalOrderController;
+use App\Http\Controllers\ResellerPortal\OrderingController as ResellerPortalOrderingController;
 use App\Http\Controllers\ResellerPortal\ProfileController as ResellerPortalProfileController;
 use App\Http\Controllers\ResellerPortal\RebateController as ResellerPortalRebateController;
 use App\Http\Controllers\ResellerPortal\WalletController as ResellerPortalWalletController;
@@ -156,9 +157,7 @@ Route::prefix('affiliate')->group(function () {
 // ADR-072/073 PR-G — the Reseller (wallet) portal's own screens, on the
 // SAME `affiliate` guard/login endpoint as above (decision 6) —
 // `account.type:reseller` is the only new gate, layered on after auth,
-// never a parallel auth mechanism. Scope is view + top-up + history
-// only (planning addendum decision 2) — order *placement* stays
-// exclusively the API (PR-E)/Bot (PR-F) channels.
+// never a parallel auth mechanism.
 Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:reseller'])->group(function () {
     // ADR-159 decision 4: the emailed code that `portal.code` routes ask for.
     Route::post('/email-code', [ResellerPortalEmailCodeController::class, 'store'])->middleware('throttle:5,1,reseller-email-code');
@@ -178,6 +177,11 @@ Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:re
     Route::get('/rebate', [ResellerPortalRebateController::class, 'show']);
     Route::post('/rebate/claim', [ResellerPortalRebateController::class, 'claim'])->middleware('throttle:20,1,reseller-rebate-claim');
 
+    // ADR-159 decisions 10 to 17: ordering, closed until an admin opens it.
+    Route::get('/ordering', [ResellerPortalOrderingController::class, 'show']);
+    Route::get('/ordering/catalog', [ResellerPortalOrderingController::class, 'catalog']);
+    Route::post('/ordering/quote', [ResellerPortalOrderingController::class, 'quote'])->middleware('throttle:20,1,reseller-order-quote');
+    Route::post('/orders', [ResellerPortalOrderingController::class, 'store'])->middleware(['throttle:20,1,reseller-order-place', 'portal.code:once']);
     Route::get('/orders', [ResellerPortalOrderController::class, 'index']);
     Route::get('/orders/{orderNumber}', [ResellerPortalOrderController::class, 'show']);
 

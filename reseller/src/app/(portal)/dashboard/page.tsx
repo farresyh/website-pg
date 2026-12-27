@@ -96,10 +96,15 @@ function ResellerDashboard({ hello }: { hello: string }) {
             icon="wallet"
             label="Purchase Balance"
             amount={formatRm(data.wallet.balance)}
-            note="Available for API and WhatsApp bot orders right now."
+            note="Available for orders right now."
             actions={
               <>
-                <Link href="/balance" className={buttonClass("primary")}>
+                {channels.portal && (
+                  <Link href="/orders/new" className={buttonClass("primary")}>
+                    New order
+                  </Link>
+                )}
+                <Link href="/balance" className={buttonClass(channels.portal ? "secondary" : "primary")}>
                   <PortalIcon name="plus" className="h-4 w-4" />
                   Add Balance
                 </Link>
@@ -186,13 +191,17 @@ function ResellerDashboard({ hello }: { hello: string }) {
       <RecentOrders
         orders={data?.orders ?? null}
         ownerType="reseller"
-        description={`The ${RECENT} newest orders from your API and bot. This is not a full list of problems.`}
+        description={`The ${RECENT} newest orders on your account. This is not a full list of problems.`}
         empty={
           <EmptyState
             title="No orders yet"
-            text="Orders placed through your API or the WhatsApp bot appear here."
+            text="Every order on your account appears here."
             action={
-              channels.apiKey || channels.whatsAppGroup ? (
+              channels.portal ? (
+                <Link href="/orders/new" className={buttonClass("primary")}>
+                  New order
+                </Link>
+              ) : channels.apiKey || channels.whatsAppGroup ? (
                 <a href={DOCS_URL} target="_blank" rel="noreferrer" className={buttonClass("secondary")}>
                   Read the first-order guide
                 </a>

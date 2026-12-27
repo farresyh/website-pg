@@ -25,7 +25,7 @@ export default function BalanceLayout({ children }: { children: React.ReactNode 
 
   return (
     <div>
-      <PageHeader title="Purchase Balance" subtitle="Your prepaid balance for PekanGame orders. Every API and bot order is paid from it, and a refund for a failed order comes back to it." />
+      <PageHeader title="Purchase Balance" subtitle="Your prepaid balance for PekanGame orders. Every order is paid from it, and a refund for a failed order comes back to it." />
       <Tabs value={current} onValueChange={(e) => router.push(e.value as string)} className="mb-5">
         <TabsList>
           {TABS.map((tab) => (
