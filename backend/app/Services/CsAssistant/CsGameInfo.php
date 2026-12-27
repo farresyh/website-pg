@@ -30,8 +30,14 @@ final class CsGameInfo
             ->whereNotIn('id', $hidden)
             ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('slug', 'like', $like))
             ->orderBy('name')
-            ->limit(3)
-            ->get();
+            ->get()
+            // A game sold per region: the customer here plays on Malaysia's, or the global one, unless they say.
+            ->sortBy(fn (Game $g) => match (true) {
+                str_contains($g->name, 'Malaysia') => 0,
+                str_contains($g->name, 'Global') => 1,
+                default => 2,
+            })
+            ->take(3);
 
         return ['games' => $games->map(fn (Game $g) => [
             'name' => $g->name,

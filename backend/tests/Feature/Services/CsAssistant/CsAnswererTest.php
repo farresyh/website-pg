@@ -8,6 +8,7 @@ use App\Models\Faq;
 use App\Models\Game;
 use App\Models\Supplier;
 use App\Services\CsAssistant\CsAnswerer;
+use App\Services\CsAssistant\CsGameInfo;
 use App\Services\CsAssistant\CsTextCheck;
 use App\Services\Llm\ChatModelException;
 use App\Services\Llm\ChatModels;
@@ -215,6 +216,7 @@ class CsAnswererTest extends TestCase
         $this->assertStringNotContainsString('several stores', $system);
         $this->assertStringContainsString('never ask which store', $system);
         $this->assertStringContainsString('"website kami"', $system);
+        $this->assertStringContainsString('For prices, say they are on our website', $system);
         $this->assertStringContainsString('SHARED ANSWER', $system);
         $this->assertStringNotContainsString('OHAHA ONLY', $system);
         $this->assertSame([], $fake->requests[0]->tools);
@@ -305,7 +307,22 @@ class CsAnswererTest extends TestCase
         foreach ($fake->requests as $request) {
             $this->assertStringContainsString('Reseller tier prices are public', $request->system);
             $this->assertStringContainsString('For any question about the API', $request->system);
+            // The page holds wholesale prices, so a customer buying a top-up is never sent there.
+            $this->assertStringContainsString('The Price List page is for resellers only', $request->system);
+            $this->assertStringNotContainsString('prices are on the Price List', $request->system);
         }
+    }
+
+    /** Alphabetical order alone cut Mobile Legends Malaysia out of its own search. */
+    public function test_a_game_sold_per_region_lists_malaysia_first(): void
+    {
+        foreach (['Brazil', 'Global', 'Indonesia', 'Malaysia', 'Singapore'] as $region) {
+            Game::query()->create(['name' => "Mobile Legends {$region}", 'slug' => 'mobile-legends-'.strtolower($region), 'is_active' => true]);
+        }
+
+        $games = app(CsGameInfo::class)->lookup('Mobile Legends', $this->primary->id, 'https://pekangame.com')['games'];
+
+        $this->assertSame(['Mobile Legends Malaysia', 'Mobile Legends Global', 'Mobile Legends Brazil'], array_column($games, 'name'));
     }
 
     public function test_a_reply_with_no_words_is_a_model_error(): void

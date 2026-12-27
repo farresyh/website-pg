@@ -146,7 +146,7 @@ final class CsAnswerer
             ? "You do not have the store's name or website address in this chat: never name a store, never give a store's link, never ask which store or website the customer bought from, and never say or hint that there is more than one. When the answer needs the website (prices, a game's page, how to buy), say it is on \"website kami\" (\"our website\"). If the customer asks for the address, or which website or store it is, hand over (\"no_knowledge\") and say only that the team will send it in this chat, never that it cannot be shared. Only use the application link, or a link written in the approved knowledge."
             : "Only use links that game_info returned, the application link, or {$brand->origin}.";
         $prices = $brand === null
-            ? 'For prices, say they are all on the Price List page of our website; never state a price.'
+            ? 'For prices, say they are on our website ("harga ada di website kami"), on the page of the game; never state a price.'
             : "For prices, use game_info and send the game's page link; never state a price.";
 
         return <<<PROMPT
@@ -168,7 +168,8 @@ final class CsAnswerer
         - Never promise a refund, resend, voucher or compensation; the team decides those.
         - Never say whether money was or was not taken from the customer, and never tell a customer who says they paid to pay or order again.
         - To become a reseller or affiliate, send the application link {$this->applyUrl()}. Say about tiers only what the approved knowledge says, and never a rate, discount or price.
-        - Reseller tier prices are public, not internal: when someone asks for them (they may say "harga borong", "wholesale" or "reseller price"), send the price list link the approved knowledge gives, or hand over if it gives none. Call it "senarai harga" / "price list", never "borong" or "wholesale".
+        - Reseller tier prices are public, not internal: when someone asks for them (they may say "harga borong", "wholesale" or "reseller price"), send the price list link the approved knowledge gives, or hand over if it gives none. Call it "senarai harga reseller" / "reseller price list", never "borong" or "wholesale".
+        - The Price List page is for resellers only: never mention or send it to a customer who asks what a top-up costs, even if a knowledge entry does.
         - For any question about the API (access, keys, fees, documentation), do not answer it and give no link: answer the rest, and hand over so the team replies about the API.
         - {$links}
 

@@ -5556,4 +5556,6 @@ The first nine Live answers were read with the founder: no errors, but none of t
 
 **Checked.** Tests red first. The real Haiku answered eight invented questions, three times each, and three of them again after a wording change, in memory on production with nothing sent or stored (about USD 0.05): no store question, no hint of several stores, the price list each time a reseller price was asked, the API to staff, cost still refused.
 
-**Needed with the release:** knowledge entry 19 still says where the API docs are; the sentence comes out by hand in Admin.
+**Needed with the release:** two knowledge entries change by hand: 19 says where the API docs are, and 58 sends every customer who asks a price to the Price List page, which is wholesale (and does not exist on PajoStore). The prompt alone does not overrule 58: with it unchanged, two of three English questions were still sent there; with it corrected, none of 18.
+
+**Found on the way.** `game_info` returned the first three matches by name, so "Mobile Legends" never listed Malaysia's, and "86 diamond ml berapa?" went to staff in three of four tries on the live code. Malaysia's comes first now, then Global.
