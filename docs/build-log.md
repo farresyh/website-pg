@@ -5627,3 +5627,11 @@ The Philippine checkout closed at 06:30 on 27 December because the day's rate wa
 - **Screens:** Middleware → Payment Methods shows "Down since"; the storefront's picker says when no method is available.
 
 **Checked.** New tests for the health check, the rate and the market-rate fallback, with the existing payment, quote and schedule tests, and phpstan. HitPay is faked in all of them: `gcash_qr` was last probed for real on 2026-12-13, and the new check has not yet run against HitPay.
+
+## 2026-12-27 — Docs audit: one contradiction, stale facts
+
+The PRD, the security checklist and the repo guides read against code and production (read-only); the ADR files and older build-log entries were not reread one by one.
+
+- **Contradiction, fixed in the docs:** ORD-8 said a `reference_number` is never regenerated. Since ADR-102 decision 9 a confirmed Failed order gets a new one, and the code does that. "Correcting" the code to match would have made a resend replay the supplier's stored failure.
+- **Stale, refreshed:** resellers (the first two self-serve sign-ups paid: SYNOSTORE and Max8), the customer snapshot, Curlec's counts, the closed Philippine checkout, Night Market's brands, the Settings tabs, the failover count (now only in §14 and item 202).
+- **Backlog:** 235 closed, as the founder follows CHIP directly. 231: the Plunk domain is confirmed and email runs on it (one fallback to Resend in seven days); only the spend cap is left.
