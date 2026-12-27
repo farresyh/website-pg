@@ -5552,7 +5552,7 @@ Asked by the founder after the first real handover. Design: ADR-136 2026-12-27 a
 
 The first nine Live answers were read with the founder: no errors, but none of the three real customers was helped well. Two causes were in the prompt and are fixed (ADR-136 2026-12-27 second addendum).
 
-**The third is open.** A customer whose PUBG order had one part failed (PG-G3DLT4ZD6XQO) wrote "kenapa dapat 3 ribu uc je" with no order number, was told to wait, and staff heard nothing. The order was completed at 11:55, nine hours after payment. WhatsApp hides the sender's number in every chat, so the order cannot be found that way; earlier order numbers in the same chat can lead to it.
+**The third is open.** A customer whose PUBG order had one part failed (PG-G3DLT4ZD6XQO) wrote "kenapa dapat 3 ribu uc je" with no order number, was told to wait, and staff heard nothing. The order was completed at 11:55, nine hours after payment. It gets its own PR.
 
 **Checked.** Tests red first. The real Haiku answered eight invented questions, three times each, and three of them again after a wording change, in memory on production with nothing sent or stored (about USD 0.05): no store question, no hint of several stores, the price list each time a reseller price was asked, the API to staff, cost still refused.
 

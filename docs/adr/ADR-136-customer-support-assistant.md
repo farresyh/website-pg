@@ -420,5 +420,3 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 1. **An unknown store is "website kami"** (revises the 2026-11-30 addendum, point 3). The assistant never asks which store, and never says or hints that the number serves several. Prices are "on our website". The Price List page holds wholesale prices, so it is never mentioned to a customer asking what a top-up costs (founder, the same day). It still gives no storefront link and names no store, since it does not know which one; a customer who asks for the address goes to staff.
 2. **Reseller tier prices are public.** The assistant sends the price list link from the approved knowledge. What our stock costs us, our margin and our suppliers stay secret, and the text check is unchanged.
 3. **The API is for staff, for now.** The assistant answers the rest and hands over any question about API access, keys, fees or documentation.
-
-**Rejected.** Finding the customer's order by their WhatsApp number: WhatsApp gives us only a privacy id, never the number, in all 323 chats of the last 30 days.
