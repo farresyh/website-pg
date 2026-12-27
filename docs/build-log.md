@@ -5635,3 +5635,12 @@ The PRD, the security checklist and the repo guides read against code and produc
 - **Contradiction, fixed in the docs:** ORD-8 said a `reference_number` is never regenerated. Since ADR-102 decision 9 a confirmed Failed order gets a new one, and the code does that. "Correcting" the code to match would have made a resend replay the supplier's stored failure.
 - **Stale, refreshed:** resellers (the first two self-serve sign-ups paid: SYNOSTORE and Max8), the customer snapshot, Curlec's counts, the closed Philippine checkout, Night Market's brands, the Settings tabs, the failover count (now only in §14 and item 202).
 - **Backlog:** 235 closed, as the founder follows CHIP directly. 231: the Plunk domain is confirmed and email runs on it (one fallback to Resend in seven days); only the spend cap is left.
+
+## 2026-12-27 — Test orders and the API tester can no longer buy for real
+
+An audit of the reseller backlog (items 104, 151, 152) found two ways the test tools could place a real supplier order. Both were reproduced with HTTP faked. The one test order on production never did it, and the retained supplier logs hold no tester call.
+
+- **Sandbox:** a simulated unknown outcome on a Digiflazz package was queued for a status check, which the worker sent to the real supplier. Delivery code now gets its adapter through `SupplierAdapterFactory::forOrder()`, which never gives a test order a real one ([ADR-018](./adr/ADR-018-sandbox-test-orders.md) 2026-12-27 addendum).
+- **API tester:** Check Status is a re-submit on Digiflazz, so it is blocked live in production mode like Create Order, and the message no longer advises switching a live supplier to testing mode ([ADR-054](./adr/ADR-054-developer-raw-api-tester-dev-1-2-mui-11.md) 2026-12-27 addendum).
+- **Partner docs and the API-key message** said a new reseller can order in the portal; it can't. They now name the API and the WhatsApp bot. The examples gained the missing `held_until` and `available_at`.
+- **Backlog:** the founder's order for the reseller work, with 239 (ordering in the portal), 240 (partnership page) and 241 (new API tester).

@@ -10,6 +10,7 @@ use App\Services\Supplier\SupplierResponse;
 use App\Services\Supplier\SupplierStatusCheckRequest;
 use App\Services\Supplier\ValidationNotSupportedException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -162,7 +163,25 @@ class DeveloperToolControllerTest extends TestCase
         $this->assertStringStartsWith('DEVTEST-', $response->json('data.reference_number'));
     }
 
-    /** checkBalance/listProducts/checkStatus/validatePlayer may live-fire regardless of sandbox mode. */
+    /** ADR-054 2026-12-27 addendum: a status check of a reference the supplier never saw buys it. */
+    public function test_live_check_status_is_blocked_when_supplier_is_in_production_mode(): void
+    {
+        Http::fake();
+        $this->actingAsAdmin();
+        $supplier = $this->fullyConfiguredSupplier(sandbox: false);
+
+        $response = $this->postJson('/api/middleware/developer-tools/test', [
+            'supplier_id' => $supplier->id,
+            'method' => 'checkStatus',
+            'dry_run' => false,
+            'payload' => ['supplier_ref' => 'NEVER-SEEN', 'product_ref' => 'diamond-100', 'player_id' => '12345678'],
+        ])->assertUnprocessable();
+
+        $this->assertStringContainsString('can place a real order', $response->json('errors.method.0'));
+        Http::assertNothingSent();
+    }
+
+    /** checkBalance/listProducts/validatePlayer may live-fire regardless of sandbox mode. */
     public function test_read_only_methods_may_live_fire_against_a_production_supplier(): void
     {
         $this->actingAsAdmin();

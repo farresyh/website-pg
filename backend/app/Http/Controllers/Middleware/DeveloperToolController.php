@@ -31,12 +31,20 @@ use Illuminate\Validation\ValidationException;
 class DeveloperToolController extends Controller
 {
     /**
+     * The adapter methods that can place an order. checkStatus is one of them:
+     * Digiflazz's status check IS a re-submit, and Gamevion's posts the order
+     * when it never saw the reference, so a typed reference neither has seen
+     * is a real purchase (ADR-054 2026-12-27 addendum).
+     */
+    private const CAN_PLACE_ORDER = ['createOrder', 'checkStatus'];
+
+    /**
      * Decision 3: dry-run (default) builds the exact request object a
      * real call would use and returns it without ever opening a
-     * network connection. Decision 4: a live `createOrder` is hard-blocked
-     * against a supplier not confirmed to be in sandbox/testing mode —
-     * unlike the other 4 (read-only) methods, it can create a real,
-     * un-tracked obligation on the supplier's side.
+     * network connection. Decision 4: a live call that can place an order
+     * (CAN_PLACE_ORDER) is hard-blocked against a supplier not confirmed to
+     * be in sandbox/testing mode — unlike the read-only methods, it can
+     * create a real, un-tracked obligation on the supplier's side.
      */
     public function test(TestSupplierAdapterRequest $request, SupplierAdapterFactory $adapters): JsonResponse
     {
@@ -67,9 +75,9 @@ class DeveloperToolController extends Controller
             ]);
         }
 
-        if ($method === 'createOrder' && SupplierConfigSchema::isSandbox($supplier->driver, $supplier->api_config ?? []) !== true) {
+        if (in_array($method, self::CAN_PLACE_ORDER, true) && SupplierConfigSchema::isSandbox($supplier->driver, $supplier->api_config ?? []) !== true) {
             throw ValidationException::withMessages([
-                'method' => ['createOrder cannot be live-fired against this supplier while it is in production mode (or its sandbox/testing mode is unconfirmed). Switch the supplier to sandbox/testing mode first, or use dry-run.'],
+                'method' => ["{$method} can place a real order, so it cannot run against a supplier in production mode. Use dry-run, or Check Supplier on the order's own page. Never switch a live supplier to testing mode for this: customers' orders would stop being delivered."],
             ]);
         }
 

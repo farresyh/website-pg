@@ -55,6 +55,7 @@ API Reference) plus three envelope fields, `event`, `event_id` and
   "wallet_refunded": false,
   "wallet_refund": null,
   "created_at": "2026-09-10T09:14:52+00:00",
+  "held_until": null,
   "delivered_at": "2026-09-10T09:15:07+00:00",
   "event": "order.delivered",
   "event_id": "b3d1c2a4-5e6f-4708-9a1b-2c3d4e5f6071",

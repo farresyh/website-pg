@@ -46,7 +46,11 @@ Sign up at **[onboarding.pekangame.space/apply](https://onboarding.pekangame.spa
    Balance**, not a fee, and the tier sets your prices.
 
 Your account opens when the payment is confirmed. Sign in to the partner portal
-with the same email and password; you can order there straight away.
+with the same email and password to see your balance, orders and receipts.
+
+Orders are placed through this API or PekanGame's WhatsApp ordering bot; the
+portal itself does not take orders. To order before your API access opens, ask
+PekanGame to link your WhatsApp group to the bot.
 
 **API keys open once PekanGame has reviewed your documents.** You then create
 your first key in the portal (a `pgrk_` token, shown once), where you also

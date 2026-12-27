@@ -35,8 +35,8 @@ GET /v1/catalog
       "name": "Mobile Legends (Malaysia)",
       "checkout_input": { "field": "server_id", "options": null, "player_id_format": "numeric" },
       "packages": [
-        { "code": "MLMY-14", "name": "14 Diamonds", "price_sen": 1200 },
-        { "code": "MLMY-86", "name": "86 Diamonds", "price_sen": 6300 }
+        { "code": "MLMY-14", "name": "14 Diamonds", "price_sen": 1200, "available_at": null },
+        { "code": "MLMY-86", "name": "86 Diamonds", "price_sen": 6300, "available_at": null }
       ]
     }
   ]
@@ -44,7 +44,9 @@ GET /v1/catalog
 ```
 
 `price_sen` is **your** price for that package, in sen. Order against
-`packages[].code` — see [Product codes](/product-codes/).
+`packages[].code` — see [Product codes](/product-codes/). `available_at` is
+`null`, or the time (UTC) a scheduled supplier cutoff on that package ends: you
+can still order it, but delivery may wait until then.
 
 `checkout_input` is each game's input contract. Check it programmatically
 rather than hardcoding per game:
@@ -183,6 +185,7 @@ GET /v1/orders/PG-7QK2M9X4RJ8T
   "wallet_refunded": false,
   "wallet_refund": null,
   "created_at": "2026-09-10T09:14:52+00:00",
+  "held_until": null,
   "delivered_at": "2026-09-10T09:15:07+00:00"
 }
 ```
