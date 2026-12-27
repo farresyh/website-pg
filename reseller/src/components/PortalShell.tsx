@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SidebarProvider } from "@/context/SidebarContext";
 import { useClientSession } from "@/hooks/useClientSession";
-import { clearClientSession, getClientSession } from "@/lib/session";
+import { getClientSession } from "@/lib/session";
+import { signOut } from "@/lib/sign-out";
 import { crumbsFor, phoneNav, portalNav } from "@/lib/portal-nav";
 import PortalSidebar from "@/layout/PortalSidebar";
 import PortalTopBar, { ThemeToggle } from "@/layout/PortalTopBar";
@@ -12,6 +13,7 @@ import MobilePortalNav from "@/layout/MobilePortalNav";
 import Backdrop from "@/layout/Backdrop";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import PartnerBanners from "@/components/onboarding/PartnerBanners";
+import EmailCodeDialog from "@/components/shell/EmailCodeDialog";
 import TrustFooter from "@/components/shell/TrustFooter";
 
 /**
@@ -33,8 +35,7 @@ function PortalShellFrame({ children }: { children: React.ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    // The cookie can outlive this tab's sessionStorage (or belong to a
-    // different tab). Never leave a cookie-only visitor on a dead dashboard.
+    // The cookie can outlive the sign-in (or belong to another tab's). Never leave a cookie-only visitor on a dead dashboard.
     // Read storage directly: useClientSession's SSR snapshot is briefly null
     // even when a valid client session is present during hydration.
     if (getClientSession()) return;
@@ -57,16 +58,7 @@ function PortalShellFrame({ children }: { children: React.ReactNode }) {
 
   async function handleLogout() {
     setLoggingOut(true);
-    const current = getClientSession();
-    try {
-      await fetch("/api/logout", {
-        method: "POST",
-        headers: current ? { Authorization: `Bearer ${current.token}` } : {},
-      });
-    } catch {
-      // best-effort — clear locally regardless (mirrors admin)
-    }
-    clearClientSession();
+    await signOut();
     router.replace("/login");
   }
 
@@ -116,6 +108,7 @@ function PortalShellFrame({ children }: { children: React.ReactNode }) {
           <TrustFooter />
         </main>
       </div>
+      {ownerType === "reseller" && <EmailCodeDialog />}
       <MobilePortalNav primaryItems={phone.primary} moreItems={phone.more} pathname={pathname} />
     </div>
   );

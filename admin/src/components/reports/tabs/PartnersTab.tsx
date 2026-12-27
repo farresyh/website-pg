@@ -26,7 +26,7 @@ const CHANNEL_INFO: Record<ReportChannel, { tone: "neutral" | "nude" | "info"; d
   external_affiliate: { tone: "info", description: "Customers on an affiliate's own storefront we don't own." },
 };
 
-const PLACED_VIA_LABELS: Partial<Record<PlacedVia, string>> = { reseller_bot: "WhatsApp bot", reseller_api: "API" };
+const PLACED_VIA_LABELS: Partial<Record<PlacedVia, string>> = { reseller_bot: "WhatsApp bot", reseller_api: "API", reseller_portal: "Portal" };
 
 function ChannelCard({ badge, tone, value, meta, description, footer, muted }: { badge: string; tone: "neutral" | "nude" | "info"; value: string; meta: string; description: string; footer?: ReactNode; muted: boolean }) {
   return (

@@ -51,7 +51,7 @@ const PERIODS: { value: Period; label: string }[] = [
 ];
 
 const HEALTH_POLL_MS = 60_000;
-const PLACED_VIA: Record<string, string> = { reseller_bot: "WhatsApp bot", reseller_api: "API", storefront: "Portal" };
+const PLACED_VIA: Record<string, string> = { reseller_bot: "WhatsApp bot", reseller_api: "API", reseller_portal: "Portal" };
 
 function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);

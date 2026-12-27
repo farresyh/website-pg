@@ -12,7 +12,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * ADR-072 decision 5 / PR-G planning addendum decision 2: read-only
  * order history for a Reseller (wallet) portal account — order
- * *placement* stays exclusively the API (PR-E) / Bot (PR-F) channels.
+ * *placement* in the portal is `OrderingController` (ADR-159).
  *
  * `Order` carries no BelongsToAffiliate-style tenant scope for
  * `wallet_reseller_id` (that scope is `Affiliate`-only, ADR-057) and

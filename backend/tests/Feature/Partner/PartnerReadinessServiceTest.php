@@ -7,6 +7,7 @@ use App\Models\AffiliateBranding;
 use App\Models\AffiliateDomain;
 use App\Models\AffiliateUser;
 use App\Models\Order;
+use App\Models\PlatformSettings;
 use App\Models\Reseller;
 use App\Models\ResellerApiKey;
 use App\Models\ResellerTier;
@@ -315,6 +316,21 @@ class PartnerReadinessServiceTest extends TestCase
         $this->assertFalse($this->readiness->forReseller($reseller->fresh())->ready);
     }
 
+    /** ADR-159: a portal open for orders is a channel, with nothing to set up. */
+    public function test_an_open_portal_is_an_order_channel(): void
+    {
+        $reseller = $this->reseller();
+        $channel = fn () => collect($this->readiness->forReseller($reseller->fresh())->steps)->firstWhere('key', 'order_channel');
+        $this->assertSame(StepState::Todo, $channel()->state);
+
+        $reseller->update(['portal_ordering_pilot' => true]);
+        $this->assertSame('portal', $channel()->detail);
+
+        $reseller->update(['portal_ordering_pilot' => false]);
+        PlatformSettings::current()->update(['portal_ordering_open' => true]);
+        $this->assertSame(StepState::Done, $channel()->state);
+    }
+
     // ---- Batch ----------------------------------------------------------------------------
 
     public function test_a_partner_is_judged_alone_whoever_else_is_in_the_batch(): void
@@ -337,6 +353,7 @@ class PartnerReadinessServiceTest extends TestCase
 
     public function test_the_number_of_queries_does_not_grow_with_the_number_of_partners(): void
     {
+        PlatformSettings::current(); // its first read also creates the row
         $count = function (int $n): int {
             $affiliates = collect(range(1, $n))->map(fn () => $this->affiliate())->each(fn ($a) => $this->domain($a, AffiliateDomainStatus::Active));
             $resellers = collect(range(1, $n))->map(fn () => $this->reseller());

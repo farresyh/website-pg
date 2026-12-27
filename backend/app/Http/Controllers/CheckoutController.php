@@ -631,17 +631,7 @@ class CheckoutController extends Controller
      */
     private function assertPlayerIdIsValidated(Game $game, string $playerId, ?string $serverId): void
     {
-        $windowMinutes = (int) config('services.player_validation.checkout_window_minutes', 30);
-
-        $validated = PlayerValidation::query()
-            ->where('game_id', $game->id)
-            ->where('player_id', $playerId)
-            ->where('server_id', $serverId)
-            ->where('status', 'valid')
-            ->where('validated_at', '>=', now()->subMinutes($windowMinutes))
-            ->exists();
-
-        if (! $validated) {
+        if (! PlayerValidation::passedRecently($game, $playerId, $serverId)) {
             throw ValidationException::withMessages([
                 'player_id' => ['Please validate this Player ID before checking out.'],
             ]);

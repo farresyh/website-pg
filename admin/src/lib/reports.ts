@@ -167,7 +167,7 @@ export interface ReportFailedCompensated {
 }
 
 export type ReportChannel = "own_brand" | "reseller_wallet" | "external_affiliate";
-export type PlacedVia = "storefront" | "reseller_api" | "reseller_bot" | "sandbox";
+export type PlacedVia = "storefront" | "reseller_api" | "reseller_bot" | "reseller_portal" | "sandbox";
 
 /** R15 — the three exclusive channel buckets, in the backend's order. */
 export const CHANNEL_LABELS: Record<ReportChannel, string> = {

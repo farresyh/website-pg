@@ -77,3 +77,10 @@ Ordering stayed out of the portal while every reseller was made by an admin. Sig
 3. Ordering, closed.
 4. The founder's first real order, the notices, then open for all.
 5. Affiliates: the same sign-in and code, for withdrawals and bank details.
+
+## Addendum, 2026-12-28 (step 3, as built)
+
+- **What counts as the same order again (decision 13):** the same product, not the same supplier package, for the same player ID and server. A failed order does not count: it is refunded, and ordering again is right.
+- **The ID check runs on the server for every order (decision 14).** An ID that passed in the last 30 minutes, the storefront's window, is not sent to the provider again.
+- **A retry is answered before anything else is judged (decision 12):** it returns its order even if the package was withdrawn or ordering was closed in between.
+- **The switch (decision 17)** is `resellers.portal_ordering_pilot` for one reseller and `platform_settings.portal_ordering_open` for all, both behind the admin's MFA code. A portal that is open counts as an order channel in the reseller's setup checklist.

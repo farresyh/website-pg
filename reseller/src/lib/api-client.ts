@@ -11,7 +11,7 @@ import { clearClientSession } from "@/lib/session";
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://backend.test";
 
 /**
- * A 401 here means Sanctum rejected the bearer token outright (expired or
+ * A 401 here means Sanctum rejected the sign-in outright (expired or
  * revoked) — distinct from a 403 (authenticated but wrong role), which
  * callers still handle themselves. Sanctum tokens gained a real expiration
  * 2026-08-14 (previously `null` forever, foundation-security.md gap); this
@@ -37,10 +37,34 @@ export class ApiError extends Error {
     // `errors.password` (weak/mismatched) one — ADR-058 set-password
     // addendum decision 1.
     public errors?: Record<string, string[]>,
+    /** What a refusal carries besides its words (ADR-159: the new price, the earlier order). */
+    public details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+/**
+ * How a call proves who is asking. A token: an affiliate's bearer. An empty
+ * token: a reseller, whose cookie the browser adds; the header is what the API
+ * asks for with it (ADR-159 decision 2). None: a public call, sent without
+ * cookies because the sign-up pages' own host may not send them.
+ */
+function auth(token: string | undefined): { headers: Record<string, string>; credentials?: RequestCredentials } {
+  if (token === undefined) return { headers: {} };
+  return token === "" ? { headers: { "X-Portal": "1" }, credentials: "include" } : { headers: { Authorization: `Bearer ${token}` } };
+}
+
+/**
+ * ADR-159: a change that needs an emailed code is refused with
+ * `email_code_required`. The dialog in the portal shell registers itself here;
+ * it answers true once a code was accepted, and the call is sent again.
+ */
+let askForEmailCode: (() => Promise<boolean>) | null = null;
+
+export function onEmailCodeRequired(handler: (() => Promise<boolean>) | null): void {
+  askForEmailCode = handler;
 }
 
 interface RequestOptions extends Omit<RequestInit, "body"> {
@@ -48,40 +72,41 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   token?: string;
 }
 
-export async function apiFetch<T>(
-  path: string,
-  { body, token, headers, ...init }: RequestOptions = {},
-): Promise<T> {
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { body, token, headers, ...init } = options;
+  const proof = auth(token);
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
+    credentials: proof.credentials,
+    headers: { Accept: "application/json", "Content-Type": "application/json", ...proof.headers, ...headers },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (payload?.code === "email_code_required" && askForEmailCode !== null && (await askForEmailCode())) {
+      return apiFetch<T>(path, options);
+    }
     handleUnauthenticated(response.status);
     throw new ApiError(
       response.status,
       payload?.code,
       payload?.message ?? `Request to ${path} failed (${response.status})`,
       payload?.errors,
+      payload?.details,
     );
   }
 
   return payload as T;
 }
 
-/** A binary GET (a PDF or CSV) with the bearer token; errors surface as `ApiError` like `apiFetch`. */
+/** A binary GET (a PDF or CSV) as the signed-in account; errors surface as `ApiError` like `apiFetch`. */
 export async function apiBlob(path: string, { token }: { token?: string } = {}): Promise<Blob> {
+  const proof = auth(token);
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { Accept: "application/pdf, text/csv, application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    credentials: proof.credentials,
+    headers: { Accept: "application/pdf, text/csv, application/json", ...proof.headers },
   });
   if (!response.ok) {
     handleUnauthenticated(response.status);
@@ -92,7 +117,7 @@ export async function apiBlob(path: string, { token }: { token?: string } = {}):
 }
 
 /**
- * The one portal download (receipts, statements): the routes are bearer-gated,
+ * The one portal download (receipts, statements): the routes need the sign-in,
  * so the file is fetched as a Blob and handed to the browser (ADR-152 decision 9).
  */
 export async function downloadFile(path: string, filename: string, token: string): Promise<void> {
@@ -118,12 +143,11 @@ export async function apiUpload<T>(
   formData: FormData,
   { token }: { token?: string } = {},
 ): Promise<T> {
+  const proof = auth(token);
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
-    headers: {
-      Accept: "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    credentials: proof.credentials,
+    headers: { Accept: "application/json", ...proof.headers },
     body: formData,
   });
 

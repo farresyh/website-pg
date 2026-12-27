@@ -173,8 +173,8 @@ export function storeStatus(o: Onboarding | null, domainActive: boolean): "ready
   return domainActive ? "online" : null;
 }
 
-/** Which order channels a reseller has set up, from the `order_channel` step. */
-export function channelsSetUp(o: Onboarding | null): { apiKey: boolean; whatsAppGroup: boolean } {
+/** Which order channels a reseller can use, from the `order_channel` step. */
+export function channelsSetUp(o: Onboarding | null): { apiKey: boolean; whatsAppGroup: boolean; portal: boolean } {
   const done = (step(o ?? { ready: false, steps: [] }, "order_channel")?.detail ?? "").split(",");
-  return { apiKey: done.includes("api_key"), whatsAppGroup: done.includes("whatsapp_group") };
+  return { apiKey: done.includes("api_key"), whatsAppGroup: done.includes("whatsapp_group"), portal: done.includes("portal") };
 }

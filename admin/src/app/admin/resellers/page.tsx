@@ -407,6 +407,7 @@ export default function ResellersPage() {
           isOpen={portalUsersTarget !== null}
           onClose={() => setPortalUsersTarget(null)}
           reseller={portalUsersTarget}
+          onChanged={refresh}
         />
       )}
 

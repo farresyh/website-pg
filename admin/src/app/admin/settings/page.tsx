@@ -20,6 +20,7 @@ import PlatformSettingsSection from "@/components/settings/PlatformSettingsSecti
 import CustomerLoginPolicySection from "@/components/settings/CustomerLoginPolicySection";
 import AlertEmailsSection from "@/components/settings/AlertEmailsSection";
 import PurchaseBalanceSection from "@/components/settings/PurchaseBalanceSection";
+import PortalOrderingSection from "@/components/settings/PortalOrderingSection";
 import ResellerInactivitySection from "@/components/settings/ResellerInactivitySection";
 import BulkMarkupSection from "@/components/settings/BulkMarkupSection";
 import NightMarketSection from "@/components/settings/NightMarketSection";
@@ -108,6 +109,7 @@ export default function SettingsPage() {
           <TabsPanel value="resellers">
             <div className="space-y-5">
               <PurchaseBalanceSection platform={data.platform} paymentMethods={data.payment_methods} onSaved={saved} />
+              <PortalOrderingSection platform={data.platform} onSaved={saved} />
               <ResellerInactivitySection platform={data.platform} onSaved={saved} />
             </div>
           </TabsPanel>

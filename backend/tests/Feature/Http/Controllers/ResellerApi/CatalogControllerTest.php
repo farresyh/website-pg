@@ -162,8 +162,8 @@ class CatalogControllerTest extends TestCase
         $second->assertJsonPath('games.0.packages.0.price_sen', 1100); // still cached
     }
 
-    /** A1 hardening: forgetPricedCache() (the catalog-write choke point) bypasses the stale cache. */
-    public function test_priced_catalog_cache_is_invalidated_by_forget_priced_cache(): void
+    /** A1 hardening: ResellerPriceList::forget() (the catalog-write choke point) bypasses the stale cache. */
+    public function test_priced_catalog_cache_is_invalidated_by_a_catalog_write(): void
     {
         [, $key] = $this->makeReseller(markupPercent: 10);
         $game = Game::query()->create(['name' => 'Mobile Legends Malaysia', 'slug' => 'mlbb-my', 'reseller_code' => 'MLMY', 'is_active' => true]);

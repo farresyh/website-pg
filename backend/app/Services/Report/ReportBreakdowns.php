@@ -301,7 +301,7 @@ final class ReportBreakdowns
      * (accepted, labelled on the page).
      *
      * R16 — `reseller_wallet_by_placed_via` splits the wallet bucket by
-     * door (API vs Bot).
+     * door (API, bot or portal).
      */
     public function channelBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {

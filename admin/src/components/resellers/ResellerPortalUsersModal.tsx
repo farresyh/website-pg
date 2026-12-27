@@ -16,6 +16,7 @@ import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Tag } from "@/components/ui/tag";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
@@ -24,6 +25,7 @@ import {
   addResellerUser,
   releaseResellerUserHold,
   resendResellerUserInvite,
+  setResellerPortalOrdering,
   type ResellerRow,
   type ResellerUserRow,
 } from "@/lib/resellers";
@@ -32,6 +34,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   reseller: ResellerRow;
+  onChanged: () => void;
 }
 
 function formatDate(iso: string | null): string {
@@ -39,10 +42,11 @@ function formatDate(iso: string | null): string {
   return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
+function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
   const [users, setUsers] = useState<ResellerUserRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [pilot, setPilot] = useState(reseller.portal_ordering_pilot);
 
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
@@ -78,8 +82,28 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
 
       <p className="text-theme-xs text-ink-muted">
         A portal user can log into the shared reseller portal to check the wallet balance, top up via CHIP, view
-        order history, and manage their own API keys — never to place an order (that stays the API/Bot channels).
+        order history, manage their own API keys, and place orders once ordering is open for the account.
       </p>
+
+      <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+        <div>
+          <p className="text-theme-sm font-medium text-ink">Order in the portal early</p>
+          <p className="text-theme-xs text-ink-muted">
+            For this reseller only, before ordering opens for everyone in Settings → Resellers.
+          </p>
+        </div>
+        <Switch
+          checked={pilot}
+          disabled={busy !== null}
+          ariaLabel="Order in the portal early"
+          onChange={(next) =>
+            run("pilot", async () => {
+              setPilot((await setResellerPortalOrdering(reseller.id, next)).portal_ordering_pilot);
+              onChanged();
+            }, next ? "This reseller can order in the portal" : "Early ordering turned off")
+          }
+        />
+      </div>
 
       <ul className="divide-y divide-border">
         {(users ?? []).map((u) => (
@@ -172,10 +196,10 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
   );
 }
 
-export default function ResellerPortalUsersModal({ isOpen, onClose, reseller }: Props) {
+export default function ResellerPortalUsersModal({ isOpen, onClose, reseller, onChanged }: Props) {
   return (
     <Modal open={isOpen} onClose={onClose} title={<>{reseller.business_name} — Portal Users</>} size="2xl">
-      {isOpen && <Content key={reseller.id} reseller={reseller} />}
+      {isOpen && <Content key={reseller.id} reseller={reseller} onChanged={onChanged} />}
     </Modal>
   );
 }

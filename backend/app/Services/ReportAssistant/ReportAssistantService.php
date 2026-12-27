@@ -56,7 +56,7 @@ final class ReportAssistantService
           - order_id, order_number, paid_at_kl (Asia/Kuala_Lumpur datetime)
           - recognised_at_kl (Asia/Kuala_Lumpur datetime the order became revenue: delivered, or a
             partial delivery settled; null while it is not yet delivered, or if it failed)
-          - placed_via, one of: {placed_via_values} (the channel: storefront checkout, Reseller API, reseller WhatsApp bot)
+          - placed_via, one of: {placed_via_values} (the channel: storefront checkout, Reseller API, reseller WhatsApp bot, reseller portal)
           - customer_email_masked, customer_phone_masked (masked: never the full contact, ADR-155)
           - customer_key (one value per buyer email: count DISTINCT customer_key for unique or repeat customers)
           - game_id, game_name, package_id, package_name

@@ -60,10 +60,12 @@ class AdminMfaStepUpTest extends TestCase
             'PUT api/middleware/tracking/{affiliate} mfa.stepup',
             'PUT api/orders/{order}/credentials mfa.stepup',
             'PUT api/resellers/{reseller}/balance-cap mfa.stepup',
+            'PUT api/resellers/{reseller}/portal-ordering mfa.stepup',
             'PUT api/settings/alert-emails mfa.stepup',
             'PUT api/settings/customer-login-policy mfa.stepup',
             'PUT api/settings/mcp mfa.stepup',
             'PUT api/settings/night-market-policy mfa.stepup',
+            'PUT api/settings/portal-ordering mfa.stepup',
             'PUT api/settings/purchase-balance-policy mfa.stepup',
             'PUT api/settings/reseller-dormancy-policy mfa.stepup',
         ], $guarded);
