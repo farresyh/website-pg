@@ -182,6 +182,35 @@ export function getEarnings(token: string, page = 1) {
   return apiFetch<EarningsResponse>(`/api/affiliate/earnings?page=${page}`, { token });
 }
 
+/** ADR-158 decision 15: an event promo this affiliate's balance pays for. An admin makes it; the portal only reads. */
+export interface EventPromoRow {
+  id: number;
+  name: string;
+  code: string;
+  discount_percent: number;
+  starts_at: string;
+  ends_at: string;
+  budget_sen: number;
+  status: "scheduled" | "live" | "used_up" | "ended";
+  used_sen: number;
+  held_sen: number;
+  orders: number;
+  sales_sen: number;
+  /** Commission kept on its delivered orders, after the discount; can be negative. */
+  earned_sen: number;
+}
+
+export interface EventPromosResponse {
+  /** The balance less open payouts, held promos and the tier fee still to come. */
+  available_sen: number;
+  held_sen: number;
+  promos: EventPromoRow[];
+}
+
+export function getEventPromos(token: string) {
+  return apiFetch<EventPromosResponse>("/api/affiliate/event-promos", { token });
+}
+
 export function getSubscription(token: string) {
   return apiFetch<SubscriptionResponse>("/api/affiliate/subscription", { token });
 }
@@ -228,6 +257,8 @@ export interface WithdrawalsResponse {
     min_payout_sen: number;
     reserved_for_fee_sen: number;
     fee_due_at: string | null;
+    /** ADR-158: the balance its open event promos may still use, so not in this payout. */
+    held_for_promos_sen: number;
     has_bank_details: boolean;
   };
 }

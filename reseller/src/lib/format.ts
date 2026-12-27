@@ -167,7 +167,8 @@ export function ledgerRow(entry: {
     wallet_debit: { tone: "neutral", detail: "Paid from Purchase Balance" },
     wallet_refund: { tone: "success", detail: "Order not delivered, amount returned" },
     wallet_closure_refund: { tone: "neutral", detail: "Balance sent back when the account was closed" },
-    order_profit: credit ? { tone: "success", detail: "Your margin on a delivered order" } : { tone: "review", detail: "Correction to an order's margin" },
+    // A correction always carries its reason; below zero without one is an event promo that cost more than the margin (ADR-158).
+    order_profit: credit ? { tone: "success", detail: "Your margin on a delivered order" } : { tone: "review", detail: "Delivered order, promo discount above your margin" },
     withdrawal: { tone: "neutral", detail: "Sent to your bank" },
     reseller_tier_fee: { tone: "neutral", detail: "Monthly wholesale-tier fee" },
     adjustment: { tone: "review", detail: "Adjustment by PekanGame" },

@@ -65,6 +65,7 @@ class EventPromoController extends Controller
             'redemptions' => $eventPromo->code->redemptions()->with('order')->latest('id')->limit($latest)->get()
                 ->map(fn (PromoCodeRedemption $r) => [
                     'id' => $r->id,
+                    'order_id' => $r->order_id,
                     'order_number' => $r->order->order_number,
                     'created_at' => $r->created_at?->toIso8601String(),
                     'selling_price_sen' => (int) $r->order->selling_price,

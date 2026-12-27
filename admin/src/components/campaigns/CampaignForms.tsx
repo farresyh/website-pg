@@ -6,62 +6,14 @@
  * sent as sen; every rule is enforced again by the backend FormRequests.
  */
 
-import React, { useEffect, useState } from "react";
-import Modal from "@/components/common/Modal";
+import { useEffect, useState } from "react";
+import { Actions, ErrorLine, PackageList, useSubmit } from "@/components/campaigns/form-kit";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { ApiError } from "@/lib/api-client";
 import { klInputToIso, isoToKlInput } from "@/lib/date-range";
-import { marginCheck, rm, toSen, type CodeValues, type FeeValues, type PromoCodeRow, type RejectedPackage } from "@/lib/campaigns";
+import { marginCheck, toSen, type CodeValues, type FeeValues, type PromoCodeRow, type RejectedPackage } from "@/lib/campaigns";
 import { toBasisPoints } from "@/lib/campaign-input";
-
-export function FormDialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <Modal open={open} onClose={onClose} title={title} size="lg">
-      {open && children}
-    </Modal>
-  );
-}
-
-/** Submit + error handling shared by the forms; a 422 shows its first field message. */
-function useSubmit(onClose: () => void) {
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function run(fn: () => Promise<unknown>) {
-    setError(null);
-    setBusy(true);
-    try {
-      await fn();
-      onClose();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return { error, busy, run };
-}
-
-function Actions({ busy, onClose, label }: { busy: boolean; onClose: () => void; label: string }) {
-  return (
-    <div className="flex items-center justify-end gap-3 pt-2">
-      <Button type="button" variant="outlined" onClick={onClose} disabled={busy}>
-        Cancel
-      </Button>
-      <Button type="submit" disabled={busy}>
-        {busy ? "Saving…" : label}
-      </Button>
-    </div>
-  );
-}
-
-function ErrorLine({ error }: { error: string | null }) {
-  return error ? <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p> : null;
-}
 
 const thisMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).slice(0, 7);
 
@@ -256,13 +208,7 @@ export function CodeForm({
           ) : (
             <>
               <p className="font-medium text-ink">Refused on {rejected.length} package{rejected.length === 1 ? "" : "s"} (below the minimum margin):</p>
-              <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto text-ink-muted">
-                {rejected.map((p) => (
-                  <li key={p.package_id}>
-                    {p.game_name} · {p.package_name} ({rm(p.price_sen)})
-                  </li>
-                ))}
-              </ul>
+              <PackageList rows={rejected} />
             </>
           )}
         </div>

@@ -73,7 +73,7 @@ export default function WithdrawalPage() {
                 </p>
               )}
               <p>
-                On the <b className="text-ink">1st of every month</b> PekanGame opens a payout for your whole earnings balance, and transfers it to your
+                On the <b className="text-ink">1st of every month</b> PekanGame opens a payout for your earnings balance, and transfers it to your
                 bank between the <b className="text-ink">1st and the 7th</b>. The minimum is <b className="text-ink">{formatRm(payout.min_payout_sen)}</b>;
                 a smaller balance carries over to the next month.
               </p>
@@ -92,6 +92,16 @@ export default function WithdrawalPage() {
                 <p>
                   <b className="text-ink">{formatRm(payout.reserved_for_fee_sen)}</b> stays in your balance for your tier fee
                   {payout.fee_due_at ? ` (due ${dateAndTime(payout.fee_due_at).date})` : ""}.
+                </p>
+              )}
+              {payout.held_for_promos_sen > 0 && (
+                <p>
+                  <b className="text-ink">{formatRm(payout.held_for_promos_sen)}</b> is held for your event promos. What a promo does not use is free again
+                  when it ends, and joins the next payout. See them under{" "}
+                  <Link href="/earnings" className="font-semibold text-cyan-ink hover:underline">
+                    Earnings
+                  </Link>
+                  .
                 </p>
               )}
               {bank && (

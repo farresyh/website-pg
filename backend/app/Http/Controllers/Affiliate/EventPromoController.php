@@ -35,7 +35,8 @@ class EventPromoController extends Controller
                 'code' => $p->code->code,
                 'discount_percent' => (float) $p->code->discount_percent,
                 'starts_at' => $p->code->starts_at->toIso8601String(),
-                'ends_at' => $p->code->ends_at->toIso8601String(),
+                // An early end is the real one.
+                'ends_at' => $p->code->ends_at->min($p->ended_at ?? $p->code->ends_at)->toIso8601String(),
                 'budget_sen' => $p->code->budget_sen,
                 'status' => $figures[$p->id]['status'],
                 'used_sen' => $figures[$p->id]['used_sen'],
