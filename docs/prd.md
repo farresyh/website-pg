@@ -479,7 +479,7 @@ A KOL (influencer) is paid a monthly fee, a share of the sales their code brings
 Two distinct creation paths, confirmed with the founder 2026-07-24 — not one flow with two entry points, two genuinely different risk profiles:
 
 **Path A — standalone, from the Vouchers page:**
-1. Admin creates voucher: enters customer email, **sets the amount themselves**, records reason, optional expiry (a gift can expire; compensation never does). Amount at/above threshold can only be created by a Super Admin (VCH-6 — single-step role gate, not the same two-person maker-checker as WTH-5; see VCH-6's own row for why).
+1. Admin creates voucher: enters customer email, **sets the amount themselves**, records reason and an expiry date (compensation never expires). On our own brand the Marketing Budget pays (ADR-153); on an affiliate's brand that affiliate's balance pays, with a note of how it agreed, and only a Super Admin can issue it (ADR-158). Amount at/above threshold can only be created by a Super Admin (VCH-6 — single-step role gate, not the same two-person maker-checker as WTH-5; see VCH-6's own row for why).
 2. Voucher created with status "Active", system generates a unique code, `order_id` is null.
 
 **Path B — from a failed order (§7.2's resolution options):**
@@ -914,7 +914,7 @@ before building.
 - **59** OpenWA engine switch, with item 4.
 - **111** Turnstile on the admin and portal logins (ADR-019 2026-10-17 addendum), at the first "Account locked" alert that isn't the founder.
 - **192** Reactivating an affiliate gives the primary flag to its first domain to go active ([ADR-058](./adr/ADR-058-reseller-authentication-admin-reseller.md) 2026-11-16 addendum), when an affiliate with several custom domains is reactivated.
-- **171** Event promos (11.11, payday, Christmas) on every brand, and affiliate-paid promos and vouchers ([ADR-158](./adr/ADR-158-event-promos-and-affiliate-funded-discounts.md), approved 2026-12-26; money-critical; three PRs, one release). Started by the founder on 2026-12-27. Built: PR 1 (the engine, the hold, the payout) and PR 2 (the admin tab, the portal, the statement line, the labels). Left: PR 3 (the affiliate's voucher), then one release of all three.
+- **171** Event promos (11.11, payday, Christmas) on every brand, and affiliate-paid promos and vouchers ([ADR-158](./adr/ADR-158-event-promos-and-affiliate-funded-discounts.md), approved 2026-12-26; money-critical; three PRs, one release). Started by the founder on 2026-12-27. All three PRs are built: the engine, the hold and the payout; the admin tab, the portal and the statement line; the affiliate's voucher. Left: one release of all three, on the founder's word.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.

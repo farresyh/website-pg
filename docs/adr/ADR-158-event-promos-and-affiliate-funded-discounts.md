@@ -147,3 +147,18 @@ None changes the founder's answers.
 8. **The hold starts when the promo is made, not on its start date,** so the form's payout warning counts from today to the end date (decision 28).
 
 The accounting proof above is now a permanent test (`EventPromoAccountingTest`): a promo that leaves a profit, one that costs money, a failed and refunded order, and one paid in September and delivered in October. Both months close with a gap of 0, the journal and bridges balance, the statement tallies, and our profit per order equals an order without a promo.
+
+### 2026-12-27 third addendum: decided while building PR 3 (the affiliate's voucher)
+
+None changes the founder's answers.
+
+1. **One lifecycle, two payers.** ADR-153's rules for giving back the unspent part (revoke, expiry sweep, restore after expiry, once per key) moved to an abstract `VoucherCost`. `MarketingVoucherCost` and `AffiliateVoucherCost` say only which vouchers are theirs and write their own books. `VoucherCosts` holds both, so revoke, restore, the daily task and the month close never ask who paid. The task is now `app:return-expired-vouchers` (`voucher-expiry`).
+2. **The payer is read from the brand inside `VoucherService::issue()`,** not passed in, so no caller can charge the wrong book. `Affiliate::paysForDiscounts()` is the one rule for promos and vouchers.
+3. **Only a Super Admin can issue one,** as for an event promo: it spends an affiliate's money. The form shows what is available.
+4. **A double submit is one voucher.** The second request waits for the affiliate's lock, then finds the first one's voucher; without that it would be refused for the money the first had just taken.
+5. **A restore is in the close-out or on its own, never both.** Both sides now compare the same stored `restored_at` with the expiry. ADR-153 asked the clock a second time, which could give a restore in the expiry's last second back twice.
+6. **No close check for it.** The claim lasts until the return row exists (decision 20), so a voucher that was not swept leaves no gap; a marketing voucher still has its check, because its envelope posting is dated the expiry day. A voucher that ends with a month's last second therefore comes back in the next month's books and statement.
+7. **The affiliate reads the voucher's code, never the customer or the admin's reason.**
+8. **The statement printed an unrelated order's number** on a row whose reference had the same id as an order. It now reads an order number only from a row about an order.
+
+`EventPromoAccountingTest` has a second case: one voucher spent in part and then expired, and one never used that ends on 30 September. Both months close with a gap of 0, nothing is breakage, our profit per order is unchanged, and "Paid to affiliates" is 0 when no payout was made.
