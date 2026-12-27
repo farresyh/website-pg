@@ -20,6 +20,7 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
 use App\Services\Pricing\PricingService;
 use App\Services\Supplier\FakeSupplierAdapter;
+use App\Services\Supplier\SupplierAdapterFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -140,14 +141,9 @@ class SandboxOrderController extends Controller
     /**
      * Decision #5: synchronous, inline, no queue dispatch — a sandbox
      * order never depends on a queue worker actually running. Builds
-     * its own OrderResendService/OrderFulfillmentService instance
-     * directly, binding FakeSupplierAdapter with the outcome the admin
-     * picked under the target package's own real supplier slug (ADR-031:
-     * OrderResendService moves the order onto that supplier before
-     * fulfill() ever runs) rather than resolving through whatever real
-     * adapter is normally bound for that slug (GamevionAdapter/
-     * DigiflazzAdapter, untouched, for the real Admin\OrderController
-     * path).
+     * a FakeSupplierAdapter with the outcome the admin picked and binds it
+     * as the sandbox adapter, the only one SupplierAdapterFactory::forOrder()
+     * gives a test order. The real drivers' bindings are never touched.
      */
     public function resend(ResendSandboxOrderDeliveryRequest $request, Order $order): JsonResponse
     {
@@ -161,7 +157,7 @@ class SandboxOrderController extends Controller
             $request->validated('error_message'),
         );
 
-        app()->bind("supplier-adapter.{$targetPackage->supplier->driver}", fn () => $adapter);
+        app()->bind(SupplierAdapterFactory::SANDBOX_BINDING, fn () => $adapter);
 
         $result = app(OrderResendService::class)->resend(
             $order,

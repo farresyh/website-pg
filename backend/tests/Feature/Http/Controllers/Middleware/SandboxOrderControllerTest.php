@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\Middleware;
 
+use App\Jobs\CheckSupplierDeliveryJob;
 use App\Models\AdminUser;
 use App\Models\Game;
 use App\Models\LedgerEntry;
@@ -9,9 +10,13 @@ use App\Models\Order;
 use App\Models\OrderResendAttempt;
 use App\Models\Package;
 use App\Models\Supplier;
+use App\Services\Fulfillment\SupplierDeliveryCheckService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Supplier\UnsupportedSupplierException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -240,6 +245,60 @@ class SandboxOrderControllerTest extends TestCase
         $response->assertJsonPath('data.0.id', $package->id);
         $response->assertJsonPath('data.0.impact.blocked_reason', null);
         $this->assertIsInt($response->json('data.0.impact.platform_profit'));
+    }
+
+    /**
+     * ADR-018 2026-12-27 addendum: Digiflazz's status check is a re-submit, so
+     * a parked test order would be bought for real by the queue worker, which
+     * never had the simulated adapter.
+     */
+    public function test_an_unknown_outcome_on_a_digiflazz_package_is_reviewed_and_never_polled(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake();
+        Queue::fake();
+        [$game, $package] = $this->gameWithPackage(['supplier_id' => $this->digiflazz()->id]);
+        $this->actingAsAdmin();
+        $orderId = $this->createSandboxOrder($game, $package);
+
+        $this->postJson("/api/middleware/sandbox/{$orderId}/resend", [
+            'package_id' => $package->id,
+            'simulate_success' => false,
+            'error_code' => 'duplicate_reference',
+        ])->assertOk()->assertJsonPath('delivery_status', DeliveryStatus::NeedsReview->value);
+
+        Queue::assertNotPushed(CheckSupplierDeliveryJob::class);
+        Http::assertNothingSent();
+    }
+
+    /** Fails closed: no simulated adapter in this process means no call, whatever queued the job. */
+    public function test_a_status_check_of_a_test_order_outside_the_sandbox_never_calls_the_supplier(): void
+    {
+        Http::fake();
+        [$game, $package] = $this->gameWithPackage(['supplier_id' => $this->digiflazz()->id]);
+        $this->actingAsAdmin();
+        $order = Order::query()->findOrFail($this->createSandboxOrder($game, $package));
+        $order->forceFill([
+            'delivery_status' => DeliveryStatus::Pending->value,
+            'reference_number' => 'SANDBOX-REF-1',
+        ])->save();
+
+        try {
+            app(SupplierDeliveryCheckService::class)->check($order);
+            $this->fail('A test order was checked against a real supplier.');
+        } catch (UnsupportedSupplierException) {
+            Http::assertNothingSent();
+        }
+    }
+
+    private function digiflazz(): Supplier
+    {
+        return Supplier::query()->firstOrCreate(['slug' => 'digiflazz'], [
+            'name' => 'Digiflazz',
+            'driver' => 'digiflazz',
+            'currency' => 'IDR',
+            'api_config' => ['username' => 'u', 'api_key' => 'k', 'testing' => false],
+        ]);
     }
 
     public function test_resend_from_needs_review_is_allowed(): void

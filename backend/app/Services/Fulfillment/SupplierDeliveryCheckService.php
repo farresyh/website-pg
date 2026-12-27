@@ -69,7 +69,7 @@ final class SupplierDeliveryCheckService
     {
         $supplier = $order->fulfilmentSupplier();
 
-        if ($order->is_test || $supplier === null || ! SupplierAdapterFactory::resubmitReplaysOutcome($supplier)) {
+        if ($supplier === null || ! SupplierAdapterFactory::canPollOutcome($order, $supplier)) {
             return $this->fulfillment->confirmDeliveryFailed($order, $note, $confirmedBy);
         }
 
@@ -149,7 +149,7 @@ final class SupplierDeliveryCheckService
         // status re-submit keyed on our own reference_number
         // (Digiflazz's `ref_id`) — not supplier_ref, which a genuinely
         // Pending order may not have received yet.
-        $result = $this->supplierAdapters->for($order->supplier)->checkStatus(new SupplierStatusCheckRequest(
+        $result = $this->supplierAdapters->forOrder($order, $order->supplier)->checkStatus(new SupplierStatusCheckRequest(
             supplierRef: $order->reference_number,
             productRef: $order->supplier_product_ref,
             playerId: $order->player_id,
@@ -268,7 +268,7 @@ final class SupplierDeliveryCheckService
 
         foreach ($pendingLegs as $leg) {
             $component = $leg->componentPackage;
-            $result = $this->supplierAdapters->for($component->supplier)->checkStatus(new SupplierStatusCheckRequest(
+            $result = $this->supplierAdapters->forOrder($order, $component->supplier)->checkStatus(new SupplierStatusCheckRequest(
                 supplierRef: $leg->reference_number,
                 productRef: $component->supplier_package_ref,
                 playerId: $order->player_id,

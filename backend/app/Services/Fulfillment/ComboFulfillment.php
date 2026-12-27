@@ -369,7 +369,7 @@ final class ComboFulfillment
                 $lockedLeg = OrderDeliveryLeg::query()->lockForUpdate()->findOrFail($legId);
 
                 $component = $lockedLeg->componentPackage;
-                $adapter = $this->supplierAdapters->for($component->supplier);
+                $adapter = $this->supplierAdapters->forOrder($order, $component->supplier);
 
                 $result = $adapter->createOrder(new SupplierOrderRequest(
                     productRef: $component->supplier_package_ref,
@@ -530,7 +530,7 @@ final class ComboFulfillment
      */
     private function parkUnknownLeg(OrderDeliveryLeg $lockedLeg, ?string $reason, array $attemptData, array $reviewColumns = []): bool
     {
-        if (SupplierAdapterFactory::resubmitReplaysOutcome($lockedLeg->componentPackage?->supplier)) {
+        if (SupplierAdapterFactory::canPollOutcome($lockedLeg->order, $lockedLeg->componentPackage?->supplier)) {
             $lockedLeg->update(['status' => DeliveryStatus::Pending->value]);
 
             $this->attempts->closeLeg($lockedLeg->id, 'pending', $attemptData + ['auto_recovery' => RecoveryPoll::NOTE]);

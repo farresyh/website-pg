@@ -6,8 +6,8 @@
  * through the real `SupplierAdapter` server-side — this page edits a
  * typed request's fields, never a raw HTTP body (decision 2).
  * Dry-run (default on) never reaches the network (decision 3);
- * `createOrder` is blocked server-side when live-fired against a
- * supplier not confirmed sandbox/testing (decision 4). PrimeReact-
+ * a call that can place an order is blocked server-side when live-fired
+ * against a supplier not confirmed sandbox/testing (decision 4). PrimeReact-
  * Tailwind only (ADR-038), same testbed pattern as the Backups screen.
  *
  * Layout: pick a supplier first, then a sidebar lists its available
@@ -42,13 +42,17 @@ import {
   testSupplierAdapter,
 } from "@/lib/developer-tools";
 
+// Mirrors DeveloperToolController::CAN_PLACE_ORDER: a supplier's status check
+// re-submits the order, so an unknown reference becomes a real purchase.
+const CAN_PLACE_ORDER: DeveloperToolMethod[] = ["createOrder", "checkStatus"];
+
 const ENDPOINTS: { method: DeveloperToolMethod; label: string; description: string }[] = [
   { method: "checkBalance", label: "Check Balance", description: "Check this supplier's current account balance." },
   { method: "listProducts", label: "List Products", description: "List this supplier's full product/package catalog." },
   {
     method: "checkStatus",
     label: "Check Status",
-    description: "Check the status of a previous order by its supplier reference.",
+    description: "Re-submit an order by its reference to read its status. A reference the supplier has never seen becomes a new order, so this is blocked in production mode.",
   },
   {
     method: "validatePlayer",
@@ -127,7 +131,7 @@ export default function DeveloperToolsPage() {
 
   const supplier = suppliers.find((s) => String(s.id) === supplierId) ?? null;
   const notConfigured = supplier !== null && !supplier.is_fully_configured;
-  const blocksLiveCreateOrder = !dryRun && method === "createOrder" && supplier?.is_sandbox !== true;
+  const blocksLiveOrder = !dryRun && CAN_PLACE_ORDER.includes(method) && supplier?.is_sandbox !== true;
   const endpoint = ENDPOINTS.find((e) => e.method === method)!;
 
   function selectEndpoint(next: DeveloperToolMethod) {
@@ -291,15 +295,15 @@ export default function DeveloperToolsPage() {
                   Dry run (preview only, no network call)
                 </label>
 
-                {blocksLiveCreateOrder && (
+                {blocksLiveOrder && (
                   <p className="rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">
-                    Create Order can&apos;t be live-fired against this supplier while it&apos;s in production mode
-                    (or its sandbox/testing mode is unconfirmed). Switch it to sandbox/testing mode first, or keep
-                    dry-run on.
+                    {endpoint.label} can place a real order, so it can&apos;t run against a supplier in production mode.
+                    Keep dry-run on, or use Check from Supplier on the order&apos;s own page. Never switch a live supplier to
+                    testing mode for this: customers&apos; orders would stop being delivered.
                   </p>
                 )}
 
-                <Button onClick={handleRun} disabled={notConfigured || running || blocksLiveCreateOrder}>
+                <Button onClick={handleRun} disabled={notConfigured || running || blocksLiveOrder}>
                   {running ? "Running…" : dryRun ? "Preview Request" : "Execute Request"}
                 </Button>
               </div>
