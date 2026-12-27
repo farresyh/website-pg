@@ -49,7 +49,7 @@ final class CampaignReport
         $codeCampaign = $campaigns->flatMap(fn (Campaign $c) => $c->promoCodes->mapWithKeys(fn ($p) => [$p->id => $c->id]))->all();
 
         // code * 2 + (attributed only ? 1 : 0): two buckets per code in one grouped query.
-        $key = 'orders.attributed_promo_code_id * 2 + CASE WHEN orders.promo_code_id IS NULL THEN 1 ELSE 0 END';
+        $key = 'orders.attributed_promo_code_id * 2 + CASE WHEN '.Order::REDEEMED_ITS_KOL_CODE_SQL.' THEN 0 ELSE 1 END';
         $sales = $this->query->salesByGroup($this->query->scopedOrders($from, $toExclusive, ReportScope::all())->whereNotNull('attributed_promo_code_id'), $key);
         $profit = $this->query->profitByGroup($from, $toExclusive, ReportScope::all(), $key);
 
@@ -69,7 +69,7 @@ final class CampaignReport
             ->groupBy('promo_code_id');
         // Every later order of a KOL customer, any date: "did they come back?"
         $laterOrders = Order::query()
-            ->whereNotNull('attributed_promo_code_id')->whereNull('promo_code_id')
+            ->attributedOnly()
             ->where('is_test', false)->where('payment_status', PaymentStatus::Paid->value)
             ->with(['game:id,family', 'voucherRedemption.voucher'])
             ->get(['id', 'game_id', 'customer_email', 'customer_phone_msisdn', 'player_id', 'server_id', 'paid_at', 'attributed_promo_code_id', 'selling_price'])
@@ -184,7 +184,7 @@ final class CampaignReport
             ->get()
             ->keyBy('id');
 
-        $unclaimed = $orders->whereNull('promo_code_id');
+        $unclaimed = $orders->filter(fn (Order $o) => $o->promo_code_id !== $o->attributed_promo_code_id);
 
         return PromoCodeRedemption::query()
             ->kept()

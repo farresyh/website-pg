@@ -62,6 +62,30 @@ final readonly class PricingResolution
     ) {}
 
     /**
+     * ADR-118 V7, ADR-158 decisions 10 and 11: the price after a promo, the
+     * discount taken off whoever pays for it. An affiliate's own profit may
+     * go below zero; the platform's cut then stays what it would have been.
+     */
+    public function withPromoDiscount(int $discountSen, bool $paidByAffiliate = false): self
+    {
+        return new self(
+            costPriceSen: $this->costPriceSen,
+            standardSellingPriceSen: $this->standardSellingPriceSen,
+            sellingPriceSen: $this->sellingPriceSen - $discountSen,
+            platformProfitSen: $this->platformProfitSen - ($paidByAffiliate ? 0 : $discountSen),
+            affiliateProfitSen: $this->affiliateProfitSen - ($paidByAffiliate ? $discountSen : 0),
+            basis: $this->basis,
+            normalSellingPriceSen: $this->normalSellingPriceSen,
+            membershipId: $this->membershipId,
+            memberDiscountPercent: $this->memberDiscountPercent,
+            wholesaleMarkupPct: $this->wholesaleMarkupPct,
+            markupPercent: $this->markupPercent,
+            nightMarketCardId: $this->nightMarketCardId,
+            memberQuotaSen: $this->memberQuotaSen,
+        );
+    }
+
+    /**
      * ADR-154 2026-12-14 addendum, decision 2: a foreign order's selling price
      * is booked from its charge, and the profit follows the booked price,
      * never the one before conversion. The difference (the buffer and the

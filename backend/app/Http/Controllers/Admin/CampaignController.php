@@ -222,6 +222,9 @@ class CampaignController extends Controller
 
     public function updateCode(UpdatePromoCodeRequest $request, PromoCode $promoCode): JsonResponse
     {
+        // ADR-158 decision 23: an event promo's budget is checked against the affiliate's balance, on its own route.
+        abort_if($promoCode->campaign->isEvent(), 404);
+
         $data = $request->validated();
 
         // V17: a new offer is a new code, so the scorecard never mixes two offers.

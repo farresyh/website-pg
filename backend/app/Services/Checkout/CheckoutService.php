@@ -187,7 +187,7 @@ final class CheckoutService
                 joki: $request->joki,
                 promoCodeId: $promo?->promoCodeId,
                 promoDiscountSen: $promo?->discountSen ?? 0,
-                attributedPromoCodeId: $promo?->promoCodeId ?? $this->attributionFor($request),
+                attributedPromoCodeId: $promo?->creditsKol ? $promo->promoCodeId : $this->attributionFor($request),
             ));
         } catch (DuplicateOrderException $e) {
             throw new DuplicateCheckoutAttemptException(

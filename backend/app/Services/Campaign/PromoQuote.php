@@ -11,5 +11,7 @@ final readonly class PromoQuote
         public int $promoCodeId,
         public int $discountSen,
         public PricingResolution $pricing,
+        /** ADR-158 decision 7: a KOL code takes the customer for its KOL; an event promo never does. */
+        public bool $creditsKol = true,
     ) {}
 }

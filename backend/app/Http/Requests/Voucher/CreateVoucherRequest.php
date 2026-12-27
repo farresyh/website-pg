@@ -57,7 +57,7 @@ class CreateVoucherRequest extends FormRequest
             // vouchers.idempotency_key are what give it meaning.
             'idempotency_key' => ['required', 'string', 'min:8', 'max:100'],
             // ADR-153 decision 12: the KOL campaign it was given for, on the same brand.
-            'campaign_id' => ['nullable', 'integer', Rule::exists(Campaign::class, 'id')->where('affiliate_id', $this->integer('affiliate_id'))],
+            'campaign_id' => ['nullable', 'integer', Rule::exists(Campaign::class, 'id')->where('affiliate_id', $this->integer('affiliate_id'))->where('kind', Campaign::KIND_KOL)],
         ];
     }
 }

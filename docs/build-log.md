@@ -5567,3 +5567,18 @@ The third fault of the first Live answers (PG-G3DLT4ZD6XQO). Design and stress t
 **Checked.** Tests red first, the backend suite and phpstan. The lookup ran read-only on production over every proven chat. The real Haiku, asked in memory with nothing sent or stored (about USD 0.05): six of six messages about a failed or partial order went to staff, three of three about a late one too, and price, account and thank-you messages were answered without mentioning the order. With no order found, "dapat 3 ribu uc je" was still told to wait 30 minutes first in two of three tries, because knowledge entry 33 said so.
 
 **Entry 33, changed on production the same day** with the founder's approval (a second run changed nothing; the old text is kept off the repo): it asks for the order number and a screenshot first, and no longer says to wait 30 minutes. The live assistant then asked for the number at once in five of six tries; one English answer said to log in again first, then send it.
+
+## 2026-12-27 — Release: CS give-back, order lookup, member saving
+
+`staging`→`main`, PR #1258 (merge `2a7bd3a6`), approved by the founder: #1251 to #1257. **Verified on production (read-only):** the new code is live, both migrations ran (`cs_handovers.returned_at`, the index on `orders.customer_phone_msisdn`), Horizon runs, both WhatsApp sessions are ready, the assistant is still Live, and failed jobs are unchanged at 228. `/api/health` was degraded before and after for one reason: `fx-quote-publish` fails while HitPay does not quote QR Ph, so the Philippine checkout is closed.
+
+## 2026-12-27 — Event promos, PR 1: the engine, the hold and the payout (item 171)
+
+ADR-158 decisions 1 to 14, 23 to 28 in part, and its 2026-12-27 addendum. No screen and no endpoint yet, so no promo can be made after a release; KOL codes behave as before.
+
+- `campaigns.kind`, `funded_by`, `agreement_note`, and `promo_codes.min_order_sen`. `Campaign` reads KOL rows only; `EventPromo` is the other kind.
+- `CampaignService` quotes and reserves both kinds. An event is once per customer inside that promo, under its own code's lock, never credits a KOL, and takes the discount off whoever pays.
+- `AffiliateFunds` is the one place for held and available money. `EventPromoService` is the one writer. The monthly payout leaves the held money and reports it as `held`.
+- The KOL scorecard counts a redemption only when the order's code is the one it is attributed to. An affiliate can't be deleted while a promo holds money.
+
+**Checked.** 31 new tests, including the ADR's worked example to the sen, a promo that costs the affiliate money, and a lapsed tier. Four races in separate processes on real MySQL, run four times: the last of a budget, one customer twice, two promos for one balance, and a payout against a new promo. Backend suite (5,320) and phpstan pass. Not checked here: month close and the statement with real promo orders, which belong to PR 2.

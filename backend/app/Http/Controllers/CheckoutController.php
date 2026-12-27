@@ -17,7 +17,6 @@ use App\Models\PromoCode;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\InvalidPromoCodeException;
 use App\Services\Campaign\PromoCustomer;
-use App\Services\Campaign\PromoRejection;
 use App\Services\Checkout\CheckoutAttemptClosedException;
 use App\Services\Checkout\CheckoutFailedException;
 use App\Services\Checkout\CheckoutInputValidator;
@@ -191,7 +190,7 @@ class CheckoutController extends Controller
         $nightMarket = $this->nightMarketOffer($request, $data, $affiliate, $game, $package, $joki !== null, $promoCode, $platformSettings);
 
         if ($promoCode !== null) {
-            $this->releaseAbandonedPromoCheckout($affiliate->id, $promoCustomer);
+            $this->releaseAbandonedPromoCheckout($affiliate->id, $promoCustomer, $promoCode);
         }
 
         try {
@@ -670,9 +669,9 @@ class CheckoutController extends Controller
      * does not confirm the cancel, the old checkout keeps the code and
      * this one is told to try again later.
      */
-    private function releaseAbandonedPromoCheckout(int $brandId, PromoCustomer $customer): void
+    private function releaseAbandonedPromoCheckout(int $brandId, PromoCustomer $customer, string $promoCode): void
     {
-        $holder = $this->campaigns->abandonedCheckoutOf($brandId, $customer);
+        $holder = $this->campaigns->abandonedCheckoutOf($brandId, $customer, $promoCode);
 
         if ($holder === null) {
             return;
@@ -684,7 +683,7 @@ class CheckoutController extends Controller
         }
 
         if ($holder->fresh()->payment_status === PaymentStatus::Pending) {
-            throw ValidationException::withMessages(['promo_code' => [PromoRejection::NotNewCustomer->message()]]);
+            throw ValidationException::withMessages(['promo_code' => [$this->campaigns->heldElsewhere($promoCode)->message()]]);
         }
 
         Log::info('Abandoned promo checkout cancelled for a new one', ['order_number' => $holder->order_number]);
