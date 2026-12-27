@@ -339,6 +339,35 @@ class HitPayGatewayTest extends TestCase
         Http::assertSent(fn (HttpRequest $r) => $r['payment_methods'] === ['grabpay_paylater'] && $r['generate_direct_link'] === 'true');
     }
 
+    /** ADR-154 2026-12-27 addendum: QR Ph's partner bank was down; GCash carries the same rate. */
+    public function test_the_php_rate_is_read_through_gcash_when_qr_ph_is_down(): void
+    {
+        $asked = [];
+        Http::fake(function (HttpRequest $r) use (&$asked) {
+            if ($r->method() === 'DELETE') {
+                return Http::response(['message' => 'deleted']);
+            }
+            $asked[] = $method = $r['payment_methods'][0];
+
+            return $method === 'qrph_netbank'
+                ? Http::response('', 502)
+                : Http::response(['id' => 'probe-2', 'qr_code_data' => ['qr_currency' => 'php', 'fx_rate' => '15.41']], 201);
+        });
+
+        $this->assertSame('15.41', $this->gateway()->dailyRate('PHP'));
+        $this->assertSame(['qrph_netbank', 'gcash_qr'], array_values(array_unique($asked)));
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/probe-2'));
+    }
+
+    public function test_a_php_rate_no_method_gives_names_each_one_that_failed(): void
+    {
+        Http::fake(fn () => Http::response('', 502));
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessageMatches('/no PHP rate.*qrph_netbank HTTP 502.*gcash_qr HTTP 502/');
+        $this->gateway()->dailyRate('PHP');
+    }
+
     public function test_the_daily_rate_probe_refuses_a_rate_in_another_currency_and_still_deletes_its_request(): void
     {
         Http::fake([

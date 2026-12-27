@@ -5616,3 +5616,9 @@ ADR-158 decisions 16 to 18, 20 and 29, and its third 2026-12-27 addendum. The la
 `staging`→`main`, PR #1262 (merge `222ffc0f`), approved by the founder: #1259 to #1261. Live at 19:12 Malaysia. **Verified on production (read-only):** both migrations ran, Horizon runs, the daily `app:return-expired-vouchers` is scheduled, and all 16 campaigns read as KOL ones. Before and after agree: 59 vouchers with RM71.29 unspent, RM3,826.42 of affiliate balances, 228 failed jobs. An order placed after the deploy was paid and delivered. The admin and portal builds are live; their screens were not opened while signed in. No event promo or affiliate-paid voucher exists yet, so neither has run with real money.
 
 **Still open, unrelated:** `/api/health` stays degraded for `fx-quote-publish`. HitPay's QR Ph rate request has failed since 06:05 (the first with HTTP 502), so the Philippine checkout is closed; Singapore got its rate. The founder has written to HitPay.
+
+## 2026-12-27 — The PHP rate falls back to GCash when QR Ph is down
+
+The Philippine checkout closed at 06:30 on 27 December because the day's rate is read through QR Ph, whose partner bank is in emergency maintenance (HitPay's reply to the founder; no end time given). `HitPayGateway::dailyRate()` now tries QR Ph, then `gcash_qr`, which HitPay says carries the same rate (ADR-154 2026-12-27 addendum). QR Ph itself still can't be paid, so it has to be switched off in Middleware before or as this goes live, and on again when HitPay says it is back.
+
+**Checked.** Two tests, red before the change; the HitPay and quote tests (61) and phpstan. `gcash_qr` was last probed for real on 2026-12-13, not again today.
