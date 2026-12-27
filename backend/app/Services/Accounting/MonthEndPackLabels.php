@@ -12,8 +12,8 @@ use App\Services\Payment\PaymentGatewayFactory;
 final class MonthEndPackLabels
 {
     public const PROFIT = [
-        'gross_sales_sen' => 'Gross sales (before KOL promo)',
-        'promo_discounts_sen' => 'Less: KOL promo code discounts',
+        'gross_sales_sen' => 'Gross sales (before promo codes)',
+        'promo_discounts_sen' => 'Less: promo code discounts',
         'sales_revenue_sen' => 'Revenue (recognised)',
         'membership_revenue_sen' => 'Membership revenue',
         'cogs_sen' => 'COGS (at funded cost)',

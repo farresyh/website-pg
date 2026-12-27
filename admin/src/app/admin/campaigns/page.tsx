@@ -16,8 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { notify } from "@/components/ui/toast";
 import { KpiCard, Pending, ReportCard, ReportTable, SegmentedControl, type ReportColumn } from "@/components/reports/ReportKit";
+import CampaignsHeader from "@/components/campaigns/CampaignsHeader";
 import CampaignSettingsCard from "@/components/campaigns/CampaignSettingsCard";
-import { FeeForm, FormDialog } from "@/components/campaigns/CampaignForms";
+import { FeeForm } from "@/components/campaigns/CampaignForms";
+import { FormDialog } from "@/components/campaigns/form-kit";
 import { useRange } from "@/components/campaigns/RangeFilter";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
@@ -107,16 +109,16 @@ export default function CampaignsPage() {
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-page-title font-semibold tracking-tight text-ink">Campaigns</h1>
-          <p className="mt-1 text-theme-sm text-ink-muted">KOL promo codes and whether each KOL is worth paying again.</p>
-        </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus width={14} height={14} />
-          New campaign
-        </Button>
-      </div>
+      <CampaignsHeader
+        tab="kol"
+        subtitle="KOL promo codes and whether each KOL is worth paying again."
+        action={
+          <Button onClick={() => setCreating(true)}>
+            <Plus width={14} height={14} />
+            New campaign
+          </Button>
+        }
+      />
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         {filter}

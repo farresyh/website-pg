@@ -35,8 +35,10 @@ class CreateVoucherRequest extends FormRequest
             // ADR-060 PR-4d, decision 5: a promo voucher is scoped to one
             // storefront brand and redeemable only there. Required — the
             // CreateVoucherModal picker defaults it to the primary brand.
-            // ADR-153 decision 3: our own brands only — a marketing voucher is our cost.
-            'affiliate_id' => ['required', 'integer', Rule::exists(Affiliate::class, 'id')->where('is_owned', true)],
+            // ADR-158 decision 16: on an affiliate's brand its balance pays, and
+            // VoucherService asks for the agreement note and refuses a campaign.
+            'affiliate_id' => ['required', 'integer', Rule::exists(Affiliate::class, 'id')->where('status', 'active')->whereNull('deleted_at')],
+            'agreement_note' => ['nullable', 'string', 'max:1000'],
             // Ceiling added 2026-08-14 (fresh audit) — a Super Admin fat-
             // fingering an extra digit had no floor/ceiling sanity check
             // the way markup_percent already got one; RM 10,000 comfortably
@@ -57,7 +59,7 @@ class CreateVoucherRequest extends FormRequest
             // vouchers.idempotency_key are what give it meaning.
             'idempotency_key' => ['required', 'string', 'min:8', 'max:100'],
             // ADR-153 decision 12: the KOL campaign it was given for, on the same brand.
-            'campaign_id' => ['nullable', 'integer', Rule::exists(Campaign::class, 'id')->where('affiliate_id', $this->integer('affiliate_id'))],
+            'campaign_id' => ['nullable', 'integer', Rule::exists(Campaign::class, 'id')->where('affiliate_id', $this->integer('affiliate_id'))->where('kind', Campaign::KIND_KOL)],
         ];
     }
 }

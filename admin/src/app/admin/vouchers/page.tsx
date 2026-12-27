@@ -91,13 +91,13 @@ export default function VouchersPage() {
     }
 
     // ADR-060 PR-4d: brand list for the Create-Voucher picker. Only
-    // active, non-deleted brands are scopable targets; ADR-153: our own brands only.
+    // active, non-deleted brands are scopable targets; an affiliate's own is a Super Admin's (ADR-158).
     listAffiliates()
       .then((res) => {
         setBrands(
           res.affiliates
-            .filter((a) => a.status === "active" && a.deleted_at === null && a.is_owned)
-            .map((a) => ({ id: a.id, business_name: a.business_name, is_primary: a.is_primary })),
+            .filter((a) => a.status === "active" && a.deleted_at === null && (a.is_owned || s.role === "super_admin"))
+            .map((a) => ({ id: a.id, business_name: a.business_name, is_primary: a.is_primary, is_owned: a.is_owned })),
         );
       })
       .catch(() => {
@@ -263,7 +263,7 @@ export default function VouchersPage() {
                     return (
                       <DataTableRow key={v.id}>
                         <DataTableCell className="px-5 py-4">
-                          {v.display_status === "active" && (
+                          {v.display_status === "active" && v.charged_affiliate_id === null && (
                             <input
                               type="checkbox"
                               className="accent-cyan-600"
@@ -285,7 +285,10 @@ export default function VouchersPage() {
                             <span className="ml-2 text-theme-xs text-ink-subtle">order #{v.order_id}</span>
                           )}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{v.affiliate?.business_name ?? "—"}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
+                          {v.affiliate?.business_name ?? "—"}
+                          {v.charged_affiliate_id !== null && <p className="text-theme-xs text-ink-subtle">Paid by the affiliate</p>}
+                        </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{v.customer_email}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {formatRm(v.amount)}

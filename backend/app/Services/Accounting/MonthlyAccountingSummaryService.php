@@ -61,7 +61,7 @@ final class MonthlyAccountingSummaryService
         $promo = $this->revenue->promoDiscountSen($from, $toExclusive);
 
         $lines = [
-            // ADR-118 V13 (the accountant): gross − KOL promo discount = net, the recognised revenue below.
+            // ADR-118 V13 (the accountant): gross − promo discount = net, the recognised revenue below.
             'gross_sales_sen' => $profitLines['sales_revenue_sen'] + $promo,
             'promo_discounts_sen' => $promo,
             ...$profitLines,
@@ -370,14 +370,15 @@ final class MonthlyAccountingSummaryService
     private function voucherBreakageLines(Carbon $from, Carbon $toExclusive): array
     {
         $notSandbox = fn ($q) => $q->whereNull('order_id')->orWhereHas('sourceOrder', fn ($o) => $o->where('is_test', false));
-        // ADR-153 decision 9: a marketing voucher's unspent part goes back to its envelope instead.
-        $notMarketing = fn ($q) => $q->where('source', '!=', Voucher::SOURCE_GIFT)->orWhereNotNull('order_id');
+        // ADR-153 decision 9, ADR-158 decision 20: an admin-issued voucher's unspent part goes back to its
+        // payer (our envelope or the affiliate) instead.
+        $notAdminIssued = fn ($q) => $q->where('source', '!=', Voucher::SOURCE_GIFT)->orWhereNotNull('order_id');
 
         $atExpiry = Voucher::query()
             ->where('expires_at', '>=', $from)
             ->where('expires_at', '<', $toExclusive)
             ->where($notSandbox)
-            ->where($notMarketing)
+            ->where($notAdminIssued)
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
             ->get()
             ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code} expired", "voucher:{$v->id}", $v->balanceAsOf($v->expires_at)));
@@ -386,7 +387,7 @@ final class MonthlyAccountingSummaryService
             ->where('status', 'restored')
             ->where('restored_at', '>=', $from)
             ->where('restored_at', '<', $toExclusive)
-            ->whereHas('voucher', fn ($v) => $v->whereColumn('vouchers.expires_at', '<', 'voucher_redemptions.restored_at')->where($notSandbox)->where($notMarketing))
+            ->whereHas('voucher', fn ($v) => $v->whereColumn('vouchers.expires_at', '<', 'voucher_redemptions.restored_at')->where($notSandbox)->where($notAdminIssued))
             ->with('voucher:id,code')
             ->get()
             ->map(fn (VoucherRedemption $r) => AccountingLine::make("Voucher {$r->voucher->code}: restored after it expired", "voucher_redemption:{$r->id}", (int) $r->restored_amount));
@@ -396,7 +397,7 @@ final class MonthlyAccountingSummaryService
             ->where('revoked_at', '>=', $from)
             ->where('revoked_at', '<', $toExclusive)
             ->where($notSandbox)
-            ->where($notMarketing)
+            ->where($notAdminIssued)
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
             ->get()
             ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code} revoked", "voucher:{$v->id}", $v->balanceAsOf($v->revoked_at)));

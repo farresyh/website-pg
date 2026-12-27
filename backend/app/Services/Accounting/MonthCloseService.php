@@ -11,7 +11,7 @@ use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Rebate\RebateMonthService;
-use App\Services\Voucher\MarketingVoucherCost;
+use App\Services\Voucher\VoucherCosts;
 use App\Support\MalaysiaTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +45,7 @@ final class MonthCloseService
         private readonly CampaignFeeSchedule $campaignFees,
         private readonly AccountingEvidenceService $evidence,
         private readonly MonthEndPackService $packs,
-        private readonly MarketingVoucherCost $marketingVouchers,
+        private readonly VoucherCosts $vouchers,
         private readonly CloseJournal $journal,
         private readonly GatewayPayoutSyncService $payouts,
     ) {}
@@ -60,10 +60,10 @@ final class MonthCloseService
         $warnings = [];
         if ($close === null) {
             try {
-                $this->marketingVouchers->sweepExpired();
+                $this->vouchers->sweepExpired();
             } catch (ValidationException $e) {
                 $warnings[] = collect($e->errors())->flatten()->first() ?? $e->getMessage();
-                Log::warning('Month close preview: marketing voucher sweep failed', ['period' => sprintf('%04d-%02d', $year, $month), 'error' => $e->getMessage()]);
+                Log::warning('Month close preview: expired voucher sweep failed', ['period' => sprintf('%04d-%02d', $year, $month), 'error' => $e->getMessage()]);
             }
         }
         $lines = $this->summary->forPeriod($year, $month);
@@ -131,7 +131,7 @@ final class MonthCloseService
     public function close(int $year, int $month, array $allocationLines, array $cashBalances, ?string $gapNote, int $adminUserId): AccountingPeriodClose
     {
         // ADR-153 decision 6: outside the close's envelope lock, which must never be held while a voucher is locked.
-        $this->marketingVouchers->sweepExpired();
+        $this->vouchers->sweepExpired();
 
         // ADR-022 2026-12-10 addendum, decision 4: every synced gateway's payouts read now, not at the last
         // daily run, so a forgotten Sync now or a silently failing job can't reach the books.
@@ -268,7 +268,7 @@ final class MonthCloseService
         }
 
         // ADR-153 decision 6: every marketing voucher charged, every expired one's balance returned.
-        if (($vouchers = $this->marketingVouchers->closeBlocker($year, $month)) !== null) {
+        if (($vouchers = $this->vouchers->marketing->closeBlocker($year, $month)) !== null) {
             return $vouchers;
         }
 

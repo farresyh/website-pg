@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AffiliateMembershipTierController;
 use App\Http\Controllers\Admin\CampaignController;
 use App\Http\Controllers\Admin\ClipReviewController;
 use App\Http\Controllers\Admin\ClipTermsController;
+use App\Http\Controllers\Admin\EventPromoController;
 use App\Http\Controllers\Admin\PartnerApplicationController;
 use App\Http\Controllers\Admin\PartnerSupplierController;
 use App\Http\Controllers\Admin\PekanClipController;
@@ -43,6 +44,13 @@ Route::middleware('admin.role:super_admin')->group(function () {
     Route::post('/campaigns/{campaign}/clip-terms/kol-oks', [ClipTermsController::class, 'storeKolOk']);
     Route::get('/campaigns/{campaign}/clip-terms/kol-oks/{kolOk}', [ClipTermsController::class, 'downloadKolOk']);
     Route::patch('/promo-codes/{promoCode}', [CampaignController::class, 'updateCode']);
+    // ADR-158: the page's second tab. `check` stays above `{eventPromo}`.
+    Route::get('/event-promos', [EventPromoController::class, 'index']);
+    Route::post('/event-promos', [EventPromoController::class, 'store']);
+    Route::get('/event-promos/check', [EventPromoController::class, 'check']);
+    Route::get('/event-promos/{eventPromo}', [EventPromoController::class, 'show']);
+    Route::patch('/event-promos/{eventPromo}', [EventPromoController::class, 'update']);
+    Route::post('/event-promos/{eventPromo}/end', [EventPromoController::class, 'end']);
 });
 
 // ADR-148 W10: the PekanClip panel. Any admin reads and reviews; money and account actions

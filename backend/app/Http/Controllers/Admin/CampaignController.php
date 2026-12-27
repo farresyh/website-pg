@@ -15,14 +15,12 @@ use App\Models\Affiliate;
 use App\Models\Campaign;
 use App\Models\CampaignFee;
 use App\Models\CampaignMonthStatement;
-use App\Models\Package;
 use App\Models\PlatformSettings;
 use App\Models\PromoCode;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\CampaignStatementPdf;
-use App\Services\Pricing\OrderPricingResolver;
-use App\Services\Region\RegionPrice;
+use App\Services\Campaign\PromoPackageCheck;
 use App\Services\Report\CampaignReport;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
@@ -222,6 +220,9 @@ class CampaignController extends Controller
 
     public function updateCode(UpdatePromoCodeRequest $request, PromoCode $promoCode): JsonResponse
     {
+        // ADR-158 decision 23: an event promo's budget is checked against the affiliate's balance, on its own route.
+        abort_if($promoCode->campaign->isEvent(), 404);
+
         $data = $request->validated();
 
         // V17: a new offer is a new code, so the scorecard never mixes two offers.
@@ -242,24 +243,13 @@ class CampaignController extends Controller
     }
 
     /** V10: the packages this percentage (and per-order cap) would refuse under the margin floor. */
-    public function marginCheck(CampaignMarginCheckRequest $request, OrderPricingResolver $resolver): JsonResponse
+    public function marginCheck(CampaignMarginCheckRequest $request, PromoPackageCheck $check): JsonResponse
     {
-        $data = $request->validated();
-        // An unsaved code: id 0 only so the quote can be built; nothing is stored.
-        $probe = (new PromoCode(['discount_percent' => $data['discount_percent'], 'max_discount_sen' => $data['max_discount_sen'] ?? null]))->forceFill(['id' => 0]);
-        $terms = Affiliate::primary()->storefrontPriceTerms();
+        $probe = new PromoCode($request->safe(['discount_percent', 'max_discount_sen']));
 
-        $rejected = Package::query()
-            ->where('is_active', true)
-            ->whereHas('game', fn ($q) => $q->where('is_active', true)->where('is_joki', false))
-            ->with('game:id,name')
-            ->orderBy('game_id')->orderBy('standard_selling_price')
-            ->get()
-            ->filter(fn (Package $p) => $this->campaigns->refusedOn($probe, $resolver->resolveStorefront(
-                // A KOL promo is priced in MYR (ADR-154 decision 10).
-                $p->cost_price, $p->standard_selling_price, (float) $p->markup_percent, $terms['markup'], $terms['tier'], null, RegionPrice::malaysia(),
-            )))
-            ->map(fn (Package $p) => ['package_id' => $p->id, 'game_name' => $p->game->name, 'package_name' => $p->name, 'price_sen' => $p->standard_selling_price])
+        $rejected = $check->run(Affiliate::primary(), $probe)
+            ->whereNull('quote')
+            ->map(fn (array $row) => ['package_id' => $row['package']->id, 'game_name' => $row['package']->game->name, 'package_name' => $row['package']->name, 'price_sen' => $row['price_sen']])
             ->values();
 
         return response()->json(['rejected' => $rejected]);

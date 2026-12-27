@@ -13,10 +13,11 @@ use App\Models\Withdrawal;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Reseller\WalletEntryType;
 use App\Services\Reseller\WalletTopupAttemptStatus;
+use App\Services\Voucher\AffiliateVoucherCost;
 use App\Services\Withdrawal\WithdrawalStatus;
 use Carbon\CarbonInterface;
 
-/** Transaction Register rows for partners: a reseller's wallet, and payouts to affiliates and clippers. */
+/** Transaction Register rows for partners: a reseller's wallet, payouts to affiliates and clippers, and the vouchers an affiliate paid for. */
 final class PartnerRows
 {
     /** @return list<array<string, mixed>> */
@@ -29,6 +30,7 @@ final class PartnerRows
             ...$this->walletRefundRows($from, $toExclusive),
             ...$this->walletRebateRows($from, $toExclusive),
             ...$this->withdrawalRows($from, $toExclusive),
+            ...$this->affiliateVoucherRows($from, $toExclusive),
         ];
     }
 
@@ -223,6 +225,29 @@ final class PartnerRows
         }
 
         return ', RM'.number_format(((int) ($m->ladder?->steps[$m->step - 1]['threshold_sen'] ?? 0)) / 100, 2)." step ({$month})";
+    }
+
+    /**
+     * ADR-158 decision 29: a voucher an affiliate paid for, and its unspent
+     * part coming back. Not cash: it moves what we owe between the affiliate
+     * and a customer, so the year-end record lists it.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function affiliateVoucherRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    {
+        $entries = AffiliateVoucherCost::entriesBetween($from, $toExclusive);
+        $names = Affiliate::withTrashed()->whereIn('id', $entries->pluck('owner_id')->unique())->pluck('business_name', 'id');
+
+        return $entries
+            ->map(fn (LedgerEntry $entry) => RegisterRow::of([
+                'date' => $entry->created_at->toIso8601String(),
+                'type' => $entry->type === AffiliateVoucherCost::LEDGER_ISSUE ? 'affiliate_voucher_issued' : 'affiliate_voucher_returned',
+                'reference' => 'Ledger entry #'.$entry->id,
+                'description' => ($names[$entry->owner_id] ?? 'unknown affiliate')." — {$entry->reason}",
+                'net_sen' => $entry->amount,
+            ]))
+            ->all();
     }
 
     /**

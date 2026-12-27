@@ -3,9 +3,11 @@
 namespace App\Services\Affiliate;
 
 use App\Models\Affiliate;
+use App\Models\Campaign;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\PlatformSettings;
+use App\Models\PromoCodeRedemption;
 use App\Models\Withdrawal;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
@@ -14,6 +16,7 @@ use App\Support\Csv;
 use App\Support\MalaysiaTime;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -89,6 +92,9 @@ final class AffiliateStatementService
         }
 
         $commission = $entries->filter(fn (LedgerEntry $e) => $e->type === 'order_profit' && $e->reason === null);
+        // ADR-158 decision 21: a promo the affiliate pays for is already off the order's commission row.
+        $discounts = $this->promoDiscounts($orders);
+        $discount = fn (LedgerEntry $e) => $discounts[$e->reference_id] ?? 0;
         $dated = fn (LedgerEntry $e, array $extra = []) => ['date' => self::local($e->created_at)->toDateString(), 'amount_sen' => (int) $e->amount] + $extra;
 
         $ticket = Withdrawal::query()->where('owner_type', LedgerOwnerType::Affiliate->value)->where('owner_id', $affiliate->id)
@@ -107,15 +113,16 @@ final class AffiliateStatementService
                     'rate' => $rate,
                     'orders' => $g->count(),
                     'order_amount_sen' => (int) $g->sum(fn (LedgerEntry $e) => $orders[$e->reference_id]->final_amount ?? 0),
-                    'commission_sen' => (int) $g->sum('amount'),
+                    'commission_sen' => (int) $g->sum(fn (LedgerEntry $e) => $e->amount + $discount($e)),
                 ])->values()->all(),
+            'promo_discounts_sen' => -(int) $commission->sum($discount),
             'commission_sen' => (int) $commission->sum('amount'),
             'tier_fees' => $entries->where('type', 'affiliate_tier_fee')->map(fn ($e) => $dated($e))->values()->all(),
             'payouts' => $entries->where('type', 'withdrawal')->map(fn ($e) => $dated($e, ['ticket' => $e->reference_id]))->values()->all(),
             // Anything else, so a future writer can never make the statement fail to tally (decision 3).
             'adjustments' => $entries->diffKeys($commission)
                 ->reject(fn (LedgerEntry $e) => in_array($e->type, ['affiliate_tier_fee', 'withdrawal'], true))
-                ->map(fn ($e) => $dated($e, ['reason' => $e->reason ?? Str::headline($e->type), 'order' => $orders[$e->reference_id]->order_number ?? null]))->values()->all(),
+                ->map(fn ($e) => $dated($e, ['reason' => $e->reason ?? Str::headline($e->type), 'order' => $e->reference_type === 'order' ? $orders[$e->reference_id]->order_number ?? null : null]))->values()->all(),
             'closing_sen' => $closing,
             'note' => match (true) {
                 $ticket !== null => ['kind' => 'ticket', 'ticket' => $ticket->id, 'amount_sen' => (int) $ticket->amount, 'remaining_sen' => $closing - (int) $ticket->amount],
@@ -124,7 +131,26 @@ final class AffiliateStatementService
             },
             'entries' => $entries,
             'orders' => $orders,
+            'order_discounts' => $discounts,
         ];
+    }
+
+    /**
+     * What each order's commission row gave away: the whole discount, or the
+     * kept part of a partly delivered order. A fully returned one still shows
+     * the whole: its delivery row and the reversal are both in the ledger, and
+     * a past month must read the same after it.
+     *
+     * @param  Collection<int, Order>  $orders
+     * @return Collection<int, int> by order id
+     */
+    private function promoDiscounts(Collection $orders): Collection
+    {
+        return PromoCodeRedemption::query()
+            ->whereIn('order_id', $orders->keys())
+            ->whereHas('promoCode.campaign', fn (Builder $q) => $q->where('funded_by', Campaign::FUNDED_BY_AFFILIATE))
+            ->get()
+            ->mapWithKeys(fn (PromoCodeRedemption $r) => [$r->order_id => $r->heldSen() ?: $r->amount_sen]);
     }
 
     /** The statement of account as HTML (the PDF's source; tests read it as text). */
@@ -179,14 +205,14 @@ final class AffiliateStatementService
         $s = $this->figures($affiliate, $month);
 
         return Csv::toString(
-            ['Order', 'Date (Kuala Lumpur)', 'Game', 'Package', 'Order amount (RM)', 'Delivery status', 'Markup %', 'Commission (RM)', 'Customer name', 'Email', 'Phone', 'Player ID', 'Note'],
+            ['Order', 'Date (Kuala Lumpur)', 'Game', 'Package', 'Order amount (RM)', 'Delivery status', 'Markup %', 'Commission (RM)', 'Promo discount, already deducted (RM)', 'Customer name', 'Email', 'Phone', 'Player ID', 'Note'],
             $s['entries']->where('type', 'order_profit')->map(function (LedgerEntry $e) use ($s) {
                 $order = $s['orders'][$e->reference_id] ?? null;
 
                 return [
                     $order?->order_number ?? '', self::local($e->created_at)->toDateString(), $order?->game?->name ?? '', $order?->package?->name ?? '',
                     Csv::rm($order?->final_amount), $order === null ? '' : Str::ucfirst(str_replace('_', ' ', $order->delivery_status->value)),
-                    $order?->affiliate_markup_pct ?? '', Csv::rm((int) $e->amount),
+                    $order?->affiliate_markup_pct ?? '', Csv::rm((int) $e->amount), Csv::rm($e->reason === null ? $s['order_discounts'][$e->reference_id] ?? 0 : 0),
                     $order?->customer_name ?? '', ContactMask::email($order?->customer_email) ?? '', ContactMask::phone($order?->customer_phone) ?? '',
                     $order === null ? '' : ($order->isLoginOrder() ? $order->publicPlayerLabel() : ContactMask::identifier($order->player_id) ?? ''),
                     $e->reason ?? '',

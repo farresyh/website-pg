@@ -9,12 +9,14 @@ use App\Http\Requests\Voucher\RefundVoucherInCashRequest;
 use App\Http\Requests\Voucher\RevokeVoucherRequest;
 use App\Http\Requests\Voucher\StoreVoucherFromOrderRequest;
 use App\Http\Requests\Voucher\UpdateMarketingVoucherSettingsRequest;
+use App\Models\Affiliate;
 use App\Models\BudgetEnvelope;
 use App\Models\Campaign;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
+use App\Services\Affiliate\AffiliateFunds;
 use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderSettlementService;
 use App\Services\Notification\CustomerNotificationService;
@@ -39,10 +41,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   never threshold-gated — the amount is bounded by what the customer
  *   actually paid (ORD-9 principle applied to refunds), not an open
  *   admin choice.
- * Only Path A debits the 'platform' ledger at issuance (type=voucher_issued);
- * Path B is the customer's own cash already held (ADR-024 2026-10-12 addendum).
- * MVP has no Affiliate model yet, so affiliate-wallet issuance (the
- * founder's other stated option) is Phase 2.
+ * Only Path A is charged at issuance: to the platform on an owned brand, to the
+ * affiliate's own balance on its brand (ADR-158 decision 16). Path B is the
+ * customer's own cash already held (ADR-024 2026-10-12 addendum).
  */
 class VoucherController extends Controller
 {
@@ -184,6 +185,14 @@ class VoucherController extends Controller
         ]);
     }
 
+    /** ADR-158 decision 13: what of an affiliate's balance a new voucher may use, for the create form. Super Admin. */
+    public function availableBalance(Affiliate $affiliate, AffiliateFunds $funds): JsonResponse
+    {
+        abort_unless($affiliate->paysForDiscounts(), 404);
+
+        return response()->json(['available_sen' => $funds->availableSen($affiliate->id)]);
+    }
+
     /**
      * ADR-035 — Path A double-submission guard. Two-layer shape,
      * identical to CheckoutController's own idempotency handling: a
@@ -211,6 +220,13 @@ class VoucherController extends Controller
             ]);
         }
 
+        // ADR-158: it spends an affiliate's money, so the same people as an event promo.
+        if ($admin->role !== 'super_admin' && Affiliate::query()->findOrFail($data['affiliate_id'])->paysForDiscounts()) {
+            throw ValidationException::withMessages([
+                'affiliate_id' => ['Only a Super Admin can make a voucher that an affiliate pays for.'],
+            ]);
+        }
+
         try {
             $voucher = $this->vouchers->issue(
                 customerEmail: $data['customer_email'],
@@ -225,6 +241,7 @@ class VoucherController extends Controller
                 customerPhone: CustomerPhone::typed($data['customer_phone'] ?? null, $data['customer_phone_country'] ?? null),
                 idempotencyKey: $data['idempotency_key'],
                 campaignId: $data['campaign_id'] ?? null,
+                agreementNote: $data['agreement_note'] ?? null,
             );
         } catch (UniqueConstraintViolationException) {
             // Lost a genuine race — a concurrent request with the same

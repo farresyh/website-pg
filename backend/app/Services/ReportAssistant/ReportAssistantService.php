@@ -84,7 +84,7 @@ final class ReportAssistantService
             both, say so; the exact month figure is the Monthly Accounting Summary's operating
             profit, not a sum of platform_profit
           - transaction_fee, voucher_discount (sen)
-          - promo_discount_sen (a KOL promo code's discount, sen; already taken off selling_price,
+          - promo_discount_sen (a promo code's discount, sen, from a KOL code or an event promo; already taken off selling_price,
             so never subtract it again)
           - affiliate_markup_pct, wholesale_markup_pct (percent, whichever channel applied)
           - final_amount (what the customer paid, sen, before any wallet refund)
@@ -156,6 +156,7 @@ final class ReportAssistantService
         llm_report_vouchers — store-credit vouchers (never their codes).
           - voucher_id, source, status, currency, amount, remaining (MYR sen book, also for a foreign voucher)
           - expires_at, revoked_at, order_id, affiliate_id, campaign_id, created_at
+          - charged_affiliate_id: the affiliate whose balance paid for it (null: not an affiliate's cost)
 
         llm_report_memberships — one row per membership.
           - membership_id, member_email_masked, plan_name, status, region, affiliate_id, cycle_started_at, quota_remaining_minor, expires_at, created_at

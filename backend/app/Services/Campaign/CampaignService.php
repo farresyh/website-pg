@@ -2,6 +2,7 @@
 
 namespace App\Services\Campaign;
 
+use App\Models\Campaign;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\PromoCode;
@@ -16,18 +17,20 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * ADR-118 (2026-11-04 addendum V1–V20): the one owner of KOL promo codes
- * on the money path.
+ * ADR-118 (2026-11-04 addendum V1–V20): the one owner of promo codes on
+ * the money path, a KOL's and an event promo's (ADR-158) alike.
  *
  * - quote(): read-only. Validates a code for one order and returns the
  *   lowered pricing (V3, V7, V10). Checkout applies it before
  *   computeTotal(), so `selling_price` and `platform_profit` are both
  *   after the promo (R1) and every existing profit writer stays correct.
  * - reserve(): the third instrument in CheckoutService::reserveAll()
- *   (V8), under the brand-level lock that serialises the new-customer rule.
+ *   (V8), under the brand-level lock that serialises the new-customer rule;
+ *   an event promo's under its own code's lock (ADR-158 decision 8).
  * - commit() / restore(): the delivery and failure seams (V9).
  *
  * The budget used is never a counter: it is Σ(amount − restored) over the
@@ -40,14 +43,19 @@ final class CampaignService
      */
     public function quote(string $code, int $brandId, PricingResolution $pricing, PromoCustomer $customer): PromoQuote
     {
-        $promo = PromoCode::query()->with('campaign')->where('code', PromoCode::normalise($code))->first();
+        $promo = $this->onBrand($code, $brandId);
 
-        if ($promo === null || $promo->campaign->affiliate_id !== $brandId) {
+        if ($promo === null) {
             throw new InvalidPromoCodeException(PromoRejection::Invalid);
         }
 
         if (! $promo->isRedeemableNow()) {
-            throw new InvalidPromoCodeException(PromoRejection::Ended);
+            throw new InvalidPromoCodeException($promo->isNotStartedYet() ? PromoRejection::NotStarted : PromoRejection::Ended);
+        }
+
+        // ADR-158 decision 3: on the price before the discount.
+        if ($promo->min_order_sen !== null && $pricing->sellingPriceSen < $promo->min_order_sen) {
+            throw new InvalidPromoCodeException(PromoRejection::BelowMinimum);
         }
 
         $quote = $this->priced($promo, $pricing);
@@ -58,7 +66,11 @@ final class CampaignService
 
         // Read-only, so a same-customer abandoned checkout does not block:
         // checkout cancels it first (V8), and reserve() re-checks under lock.
-        if (! $this->isNewCustomer($brandId, $customer, ignoreAbandonedOf: $customer)) {
+        if ($promo->campaign->isEvent()) {
+            if ($this->hasUsed($promo, $customer, ignoreAbandonedOf: $customer)) {
+                throw new InvalidPromoCodeException(PromoRejection::AlreadyUsed);
+            }
+        } elseif (! $this->isNewCustomer($brandId, $customer, ignoreAbandonedOf: $customer)) {
             throw new InvalidPromoCodeException(PromoRejection::NotNewCustomer);
         }
 
@@ -68,14 +80,29 @@ final class CampaignService
     /**
      * V8: an unpaid Pending checkout on this brand holding a promo
      * redemption, from a customer identical on email, phone and player
-     * account — the one a fresh checkout may cancel and replace.
+     * account — the one a fresh checkout may cancel and replace. A KOL code
+     * looks across the brand's KOL codes, an event promo at itself only
+     * (ADR-158 decision 25).
      */
-    public function abandonedCheckoutOf(int $brandId, PromoCustomer $customer): ?Order
+    public function abandonedCheckoutOf(int $brandId, PromoCustomer $customer, string $code): ?Order
     {
-        return $this->liveRedemptions($brandId)
-            ->map(fn (PromoCodeRedemption $r) => $r->order)
+        $promo = $this->onBrand($code, $brandId);
+
+        $holders = $promo?->campaign->isEvent()
+            ? $this->ordersHolding($promo, $customer)
+            : $this->liveRedemptions($brandId)->map(fn (PromoCodeRedemption $r) => $r->order);
+
+        return $holders
             ->first(fn (Order $order) => $order->payment_status === PaymentStatus::Pending
                 && PromoCustomer::forOrder($order)->identicalTo($customer));
+    }
+
+    /** Why a code its customer's own unpaid checkout still holds is refused, in the words of its kind. */
+    public function heldElsewhere(string $code): PromoRejection
+    {
+        $promo = PromoCode::query()->with('campaign')->where('code', PromoCode::normalise($code))->first();
+
+        return $promo?->campaign->isEvent() ? PromoRejection::AlreadyUsed : PromoRejection::NotNewCustomer;
     }
 
     /**
@@ -95,10 +122,20 @@ final class CampaignService
         }
 
         return DB::transaction(function () use ($order) {
+            // ADR-158 decision 8: an event promo has no rule across codes, so it locks its own row only.
+            $isEvent = Campaign::query()->withoutGlobalScope('kind')
+                ->where('kind', Campaign::KIND_EVENT)
+                ->whereHas('promoCodes', fn (Builder $q) => $q->whereKey($order->promo_code_id))
+                ->exists();
+
             // V5: one lock per brand, so two first orders with two KOLs' codes serialise.
             // ponytail: locks every active code of the brand; a per-brand lock row once codes number in the dozens.
             $codes = PromoCode::query()
-                ->whereHas('campaign', fn (Builder $q) => $q->where('affiliate_id', $order->affiliate_id))
+                ->when(
+                    $isEvent,
+                    fn (Builder $q) => $q->whereKey($order->promo_code_id),
+                    fn (Builder $q) => $q->whereHas('campaign', fn (Builder $q) => $q->where('kind', Campaign::KIND_KOL)->where('affiliate_id', $order->affiliate_id)),
+                )
                 ->where('is_active', true)
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -118,7 +155,12 @@ final class CampaignService
                 return false;
             }
 
-            if (! $this->isNewCustomer($order->affiliate_id, PromoCustomer::forOrder($order->loadMissing('game:id,family')), exceptOrderId: $order->id, locking: true)) {
+            $customer = PromoCustomer::forOrder($order->loadMissing('game:id,family'));
+            $eligible = $isEvent
+                ? ! $this->hasUsed($promo, $customer, locking: true)
+                : $this->isNewCustomer($order->affiliate_id, $customer, exceptOrderId: $order->id, locking: true);
+
+            if (! $eligible) {
                 return false;
             }
 
@@ -243,6 +285,11 @@ final class CampaignService
      */
     private function claimLaterOrders(PromoCodeRedemption $redemption): void
     {
+        // ADR-158 decision 7: an event promo never takes a customer.
+        if ($redemption->promoCode->campaign->isEvent()) {
+            return;
+        }
+
         DB::afterCommit(function () use ($redemption) {
             try {
                 $first = Order::query()->with('game:id,family')->findOrFail($redemption->order_id);
@@ -272,27 +319,33 @@ final class CampaignService
         return (int) PromoCodeRedemption::query()
             ->where('promo_code_id', $promo->id)
             ->when($locking, fn (Builder $q) => $q->sharedLock())
-            ->get(['amount_sen', 'restored_sen'])
-            ->sum(fn (PromoCodeRedemption $r) => $r->heldSen());
+            ->sum(DB::raw('amount_sen - restored_sen'));
     }
 
-    /** V10: the code form's list — would this (unsaved) code be refused on this price? */
-    public function refusedOn(PromoCode $promo, PricingResolution $pricing): bool
+    /** V10: what this (unsaved) code would do to this price; null where it would be refused. */
+    public function preview(PromoCode $promo, PricingResolution $pricing): ?PromoQuote
     {
         try {
-            $this->priced($promo, $pricing);
-
-            return false;
+            return $this->priced($promo, $pricing);
         } catch (InvalidPromoCodeException) {
-            return true;
+            return null;
         }
     }
 
-    /** V3 + V10: the discount on this order, refused below the panel margin floor. */
+    /**
+     * V3 + V10: the discount on this order, refused below the panel margin
+     * floor. ADR-158 decision 11: one the affiliate pays for has no floor,
+     * since its held budget covers a loss, and works on the affiliate's own
+     * basis and on Standard, where a lapsed tier prices.
+     */
     private function priced(PromoCode $promo, PricingResolution $pricing): PromoQuote
     {
-        // V2: Standard only. Member is turned off by checkout before pricing; Fixed is joki.
-        if ($pricing->basis !== PricingBasis::Standard) {
+        // The code form's probe has no campaign yet: a KOL code's rules.
+        $paidByAffiliate = $promo->campaign?->isFundedByAffiliate() ?? false;
+        $allowed = $paidByAffiliate ? [PricingBasis::Standard, PricingBasis::Affiliate] : [PricingBasis::Standard];
+
+        // V2: Member is turned off by checkout before pricing; Fixed is joki.
+        if (! in_array($pricing->basis, $allowed, true)) {
             throw new InvalidPromoCodeException(PromoRejection::NotApplicable);
         }
 
@@ -302,28 +355,15 @@ final class CampaignService
             $discount = min($discount, $promo->max_discount_sen);
         }
 
-        $selling = $pricing->sellingPriceSen - $discount;
-        $profit = $pricing->platformProfitSen - $discount;
-        $floor = (float) PlatformSettings::current()->campaign_min_margin_percent;
+        $after = $pricing->withPromoDiscount($discount, $paidByAffiliate);
+        $belowFloor = ! $paidByAffiliate
+            && $after->platformProfitSen * 100 < (float) PlatformSettings::current()->campaign_min_margin_percent * $after->sellingPriceSen;
 
-        if ($discount <= 0 || $profit * 100 < $floor * $selling) {
+        if ($discount <= 0 || $belowFloor) {
             throw new InvalidPromoCodeException(PromoRejection::NotApplicable);
         }
 
-        return new PromoQuote($promo->id, $discount, new PricingResolution(
-            costPriceSen: $pricing->costPriceSen,
-            standardSellingPriceSen: $pricing->standardSellingPriceSen,
-            sellingPriceSen: $selling,
-            platformProfitSen: $profit,
-            affiliateProfitSen: $pricing->affiliateProfitSen,
-            basis: $pricing->basis,
-            normalSellingPriceSen: $pricing->normalSellingPriceSen,
-            membershipId: $pricing->membershipId,
-            memberDiscountPercent: $pricing->memberDiscountPercent,
-            memberQuotaSen: $pricing->memberQuotaSen,
-            wholesaleMarkupPct: $pricing->wholesaleMarkupPct,
-            markupPercent: $pricing->markupPercent,
-        ));
+        return new PromoQuote($promo->id, $discount, $after, creditsKol: ! ($promo->campaign?->isEvent() ?? false));
     }
 
     /**
@@ -366,6 +406,62 @@ final class CampaignService
             ->contains(fn (Reseller $r) => $customer->matchesContact($r->email, PhoneNumber::canonical($r->phone, 'MY')));
     }
 
+    private function holding(PromoCode $promo): Builder
+    {
+        return PromoCodeRedemption::query()->where('promo_code_id', $promo->id)->whereColumn('restored_sen', '<', 'amount_sen');
+    }
+
+    private function onBrand(string $code, int $brandId): ?PromoCode
+    {
+        $promo = PromoCode::query()->with('campaign')->where('code', PromoCode::normalise($code))->first();
+
+        return $promo?->campaign->affiliate_id === $brandId ? $promo : null;
+    }
+
+    /** ADR-158 decision 4: once per customer per event promo, whatever they bought before. */
+    private function hasUsed(PromoCode $promo, PromoCustomer $customer, ?PromoCustomer $ignoreAbandonedOf = null, bool $locking = false): bool
+    {
+        $orderIds = null;
+
+        if ($locking) {
+            $orderIds = $this->holding($promo)->sharedLock()->pluck('order_id');
+
+            // An order this transaction's snapshot is too old to show can't be compared: refuse, nothing is paid yet.
+            if (Order::query()->whereKey($orderIds)->count() < $orderIds->count()) {
+                return true;
+            }
+        }
+
+        return $this->ordersHolding($promo, $customer, $orderIds)
+            ->reject(fn (Order $order) => $ignoreAbandonedOf !== null
+                && $order->payment_status === PaymentStatus::Pending
+                && PromoCustomer::forOrder($order)->identicalTo($ignoreAbandonedOf))
+            ->isNotEmpty();
+    }
+
+    /**
+     * ADR-158 decisions 4 and 27: this customer's orders that still hold some
+     * of an event promo; a full refund lets go, a partial delivery does not.
+     * SQL narrows, `sameAs()` decides. Only redemptions are ever locked:
+     * locking another buyer's order here would deadlock with its delivery.
+     *
+     * @param  ?Collection<int, int>  $orderIds  read under lock by the caller; null reads them here
+     * @return Collection<int, Order>
+     */
+    private function ordersHolding(PromoCode $promo, PromoCustomer $customer, ?Collection $orderIds = null): Collection
+    {
+        return Order::query()
+            ->with('game:id,family')
+            ->whereIn('id', $orderIds ?? $this->holding($promo)->select('order_id'))
+            ->where(fn (Builder $q) => $q
+                ->whereRaw('LOWER(TRIM(customer_email)) = ?', [Str::lower(trim($customer->email))])
+                ->orWhereRaw('TRIM(player_id) = ?', [trim($customer->playerId)])
+                ->when($customer->phone !== null, fn (Builder $q) => $q->orWhere('customer_phone_msisdn', $customer->phone)))
+            ->get(['id', 'game_id', 'customer_email', 'customer_phone_msisdn', 'player_id', 'server_id', 'payment_status', 'payment_ref', 'payment_gateway', 'order_number'])
+            ->filter(fn (Order $order) => PromoCustomer::forOrder($order)->sameAs($customer))
+            ->values();
+    }
+
     /** @return Collection<int, PromoCodeRedemption> */
     private function liveRedemptions(int $brandId, bool $locking = false): Collection
     {
@@ -383,11 +479,11 @@ final class CampaignService
     {
         return PromoCodeRedemption::query()
             ->with('order:id,game_id,customer_email,customer_phone_msisdn,player_id,server_id,payment_status,payment_ref,payment_gateway,order_number', 'order.game:id,family')
-            ->whereHas('promoCode.campaign', fn (Builder $q) => $q->where('affiliate_id', $brandId));
+            ->whereHas('promoCode.campaign', fn (Builder $q) => $q->where('kind', Campaign::KIND_KOL)->where('affiliate_id', $brandId));
     }
 
     private function brandHasCampaigns(int $brandId): bool
     {
-        return DB::table('campaigns')->where('affiliate_id', $brandId)->exists();
+        return Campaign::query()->where('affiliate_id', $brandId)->exists();
     }
 }

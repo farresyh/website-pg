@@ -1,28 +1,32 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { addMonthsToDateString, todayInKL } from "@/lib/date-range";
 import { SimpleSelect } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { emptyPhone, type Phone } from "@/lib/phone";
-import type { CreateVoucherValues, MarketingVoucherSettings } from "@/lib/vouchers";
+import { formatRm } from "@/lib/money";
+import { getAffiliateAvailable, type CreateVoucherValues, type MarketingVoucherSettings } from "@/lib/vouchers";
 
 /** ADR-060 PR-4d: the storefront brands a voucher can be scoped to. */
 export interface VoucherBrandOption {
   id: number;
   business_name: string;
   is_primary: boolean;
+  /** ADR-158: on a brand that is not ours, the affiliate's balance pays. */
+  is_owned: boolean;
 }
 
 interface CreateVoucherModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (values: CreateVoucherValues) => Promise<void>;
-  /** ADR-153 decision 3: our own brands only. */
+  /** Our own brands, and for a Super Admin the affiliates' too (ADR-158). */
   brands: VoucherBrandOption[];
   marketing: MarketingVoucherSettings | null;
 }
@@ -43,6 +47,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
   const [affiliateId, setAffiliateId] = useState(
     String(brands.find((b) => b.is_primary)?.id ?? brands[0]?.id ?? ""),
   );
+  const [agreementNote, setAgreementNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // ADR-035: one key per modal open, reused across every resubmit of
@@ -54,6 +59,9 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
   if (idempotencyKeyRef.current === null) {
     idempotencyKeyRef.current = crypto.randomUUID();
   }
+
+  const brand = brands.find((b) => String(b.id) === affiliateId);
+  const paidByAffiliate = brand !== undefined && !brand.is_owned;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -73,6 +81,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
     setSubmitting(true);
     try {
       await onSubmit({
+        ...(paidByAffiliate ? { agreement_note: agreementNote.trim() } : {}),
         customer_email: customerEmail,
         customer_phone: customerPhone.number.trim() || null,
         customer_phone_country: customerPhone.country,
@@ -81,7 +90,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
         expires_at: expiresAt,
         idempotency_key: idempotencyKeyRef.current!,
         affiliate_id: Number(affiliateId),
-        campaign_id: campaignId ? Number(campaignId) : null,
+        campaign_id: !paidByAffiliate && campaignId ? Number(campaignId) : null,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -91,23 +100,18 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
   }
 
   const envelopeName = marketing?.envelopes.find((e) => e.id === marketing.envelope_id)?.name;
-  const campaigns = (marketing?.campaigns ?? []).filter((c) => String(c.affiliate_id) === affiliateId);
+  const campaigns = paidByAffiliate ? [] : (marketing?.campaigns ?? []).filter((c) => String(c.affiliate_id) === affiliateId);
 
   return (
     <>
       <p className="mb-5 text-sm text-ink-muted">
-        Marketing voucher, charged to {envelopeName ?? "the marketing voucher envelope"} when created. Its unspent part goes
-        back there when it expires or is revoked. Vouchers above the maker-checker threshold require a Super Admin.
+        {paidByAffiliate
+          ? `${brand.business_name} pays: the full amount leaves its balance when created. The unspent part goes back there when the voucher expires or is revoked.`
+          : `Marketing voucher, charged to ${envelopeName ?? "the marketing voucher envelope"} when created. Its unspent part goes back there when it expires or is revoked. Vouchers above the maker-checker threshold require a Super Admin.`}
       </p>
-      {marketing && marketing.envelope_id === null && (
+      {!paidByAffiliate && marketing && marketing.envelope_id === null && (
         <p className="mb-4 rounded-lg bg-warning-surface px-3 py-2 text-sm text-warning-ink">
           No envelope is set for marketing vouchers yet. A Super Admin sets it under Marketing voucher settings on this page.
-        </p>
-      )}
-
-      {error && (
-        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
-          {error}
         </p>
       )}
 
@@ -140,6 +144,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
         <div>
           <Label htmlFor="amount">Amount (RM)</Label>
           <Input id="amount" type="text" value={amountRm} onChange={(e) => setAmountRm(e.target.value)} placeholder="0.00" required />
+          {paidByAffiliate && <AvailableBalance key={brand.id} affiliateId={brand.id} />}
         </div>
         <div>
           <Label htmlFor="reason">Reason</Label>
@@ -165,6 +170,19 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
           </div>
         )}
 
+        {paidByAffiliate && (
+          <div>
+            <Label htmlFor="voucher_agreement">How the affiliate agreed</Label>
+            <Textarea id="voucher_agreement" value={agreementNote} onChange={(e) => setAgreementNote(e.target.value)} maxLength={1000} rows={2} placeholder="WhatsApp, 9 Dec: agreed to a RM30 voucher for this customer" required />
+            <p className="mt-1 text-theme-xs text-ink-muted">Its balance pays for this voucher, so keep a record. Only admins see it.</p>
+          </div>
+        )}
+
+        {error && (
+          <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
+            {error}
+          </p>
+        )}
         <div className="flex items-center justify-end gap-3 pt-2">
           <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>
             Cancel
@@ -175,6 +193,25 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
         </div>
       </form>
     </>
+  );
+}
+
+/** ADR-158 decision 13: the server refuses more than this; it is shown so nobody has to find out by trying. */
+function AvailableBalance({ affiliateId }: { affiliateId: number }) {
+  const [sen, setSen] = useState<number | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    getAffiliateAvailable(affiliateId).then((r) => current && setSen(r.available_sen), () => {});
+    return () => {
+      current = false;
+    };
+  }, [affiliateId]);
+
+  return sen === null ? null : (
+    <p className="mt-1 text-theme-xs text-ink-muted">
+      Available in the affiliate&apos;s balance: <b className="font-medium text-ink">{formatRm(sen)}</b>, after payouts, event promos and tier fees.
+    </p>
   );
 }
 

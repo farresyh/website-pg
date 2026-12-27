@@ -62,6 +62,8 @@ const typeSeverity: Record<TransactionRegisterRow["type"], "info" | "success" | 
   reseller_wallet_closure: "warn",
   reseller_rebate: "secondary",
   reseller_rebate_forfeit: "secondary",
+  affiliate_voucher_issued: "secondary",
+  affiliate_voucher_returned: "secondary",
   withdrawal_payout: "warn",
 };
 
@@ -81,6 +83,8 @@ const typeLabel: Record<TransactionRegisterRow["type"], string> = {
   reseller_wallet_closure: "Reseller account closed (refund)",
   reseller_rebate: "Reseller rebate claimed",
   reseller_rebate_forfeit: "Reseller rebate forfeited",
+  affiliate_voucher_issued: "Affiliate-paid voucher issued",
+  affiliate_voucher_returned: "Affiliate-paid voucher returned",
   withdrawal_payout: "Withdrawal payout",
 };
 

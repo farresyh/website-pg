@@ -59,7 +59,7 @@ export type PayoutSkip = "no_bank" | "below_min" | "open_ticket";
 /** ADR-132 decision 10: the admin worklist beyond the tickets themselves. */
 export interface PayoutRunResponse {
   period: string;
-  skipped: { affiliate_id: number; name: string; balance: number; reserve: number; amount: number; skip: PayoutSkip }[];
+  skipped: { affiliate_id: number; name: string; balance: number; reserve: number; held: number; amount: number; skip: PayoutSkip }[];
   stale_tickets: { id: number; affiliate_id: number; name: string | null; amount: number; payout_period: string }[];
 }
 

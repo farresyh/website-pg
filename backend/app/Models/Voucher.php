@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\Payment\Charge;
 use App\Services\Region\Region;
+use App\Services\Voucher\AffiliateVoucherCost;
 use App\Support\CustomerPhone;
 use App\Support\Money;
 use Carbon\CarbonInterface;
@@ -29,6 +30,7 @@ class Voucher extends Model
         'order_id',
         'source',
         'affiliate_id',
+        'charged_affiliate_id',
         'code',
         'idempotency_key',
         'customer_email',
@@ -45,6 +47,7 @@ class Voucher extends Model
         'revoked_by',
         'expires_at',
         'reason',
+        'agreement_note',
         'created_by',
         'approved_by',
         'campaign_id',
@@ -53,6 +56,7 @@ class Voucher extends Model
     protected $casts = [
         'amount' => 'integer',
         'remaining' => 'integer',
+        'charged_affiliate_id' => 'integer',
         'charge_amount_minor' => 'integer',
         'charge_remaining_minor' => 'integer',
         'expires_at' => 'datetime',
@@ -233,16 +237,37 @@ class Voucher extends Model
      * vouchers, which `merge()` never mixes with anything else. A sandbox
      * order's gift voucher has an `order_id`, so it is never one. Its cost
      * sits on an envelope (`MarketingVoucherCost`), not in operating profit.
+     * One an affiliate paid for is never ours (ADR-158 decision 18).
      */
     public function isMarketing(): bool
     {
-        return $this->source === self::SOURCE_GIFT && $this->order_id === null;
+        return $this->source === self::SOURCE_GIFT && $this->order_id === null && ! $this->isAffiliatePaid();
+    }
+
+    /** ADR-158 decision 16: gift credit charged to an affiliate's balance (`AffiliateVoucherCost`), frozen at issue. */
+    public function isAffiliatePaid(): bool
+    {
+        return $this->charged_affiliate_id !== null;
+    }
+
+    public function scopeAffiliatePaid(Builder $query): Builder
+    {
+        return $query->whereNotNull('vouchers.charged_affiliate_id');
+    }
+
+    /** ADR-158 decision 17: the row that gave an affiliate-paid voucher's unspent part back, on a revoke or after expiry. */
+    public function affiliateCloseOut(): HasOne
+    {
+        return $this->hasOne(LedgerEntry::class, 'reference_id')
+            ->where('type', AffiliateVoucherCost::LEDGER_RETURN)
+            ->where('reference_type', 'voucher')
+            ->where('idempotency_key', 'like', AffiliateVoucherCost::CLOSE_OUT_KEYS);
     }
 
     /** The SQL twin of isMarketing(), for the Monthly Summary and the scorecard. */
     public function scopeMarketing(Builder $query): Builder
     {
-        return $query->where('vouchers.source', self::SOURCE_GIFT)->whereNull('vouchers.order_id');
+        return $query->where('vouchers.source', self::SOURCE_GIFT)->whereNull('vouchers.order_id')->whereNull('vouchers.charged_affiliate_id');
     }
 
     /** ADR-153 decision 12: the KOL campaign a marketing voucher was given for. */
@@ -318,16 +343,30 @@ class Voucher extends Model
     }
 
     /**
-     * ADR-127 invariant 9: the vouchers whose balance a customer could still
-     * spend at `$at` — created by then, not expired, not from a sandbox
-     * order. Sum `balanceAsOf($at)` over them (eager-load `redemptions` and
-     * `mergeAsSource`). Cash Position and Reports read store credit through this.
+     * What the books owe for this voucher at `$at`. An expired one that is
+     * still owed (scopeOutstandingAt()) is owed what it held at its expiry: a
+     * restore after that already went back to the payer on its own.
+     */
+    public function owedAt(CarbonInterface $at): int
+    {
+        return $this->balanceAsOf($this->expires_at !== null && $this->expires_at < $at ? $this->expires_at : $at);
+    }
+
+    /**
+     * ADR-127 invariant 9: the vouchers the books owe for at `$at` — created
+     * by then, not expired, not from a sandbox order. One an affiliate paid
+     * for stays owed after its expiry until its unspent part is back in that
+     * affiliate's balance (ADR-158 decision 20), so the two claims move
+     * together. Sum `owedAt($at)` over them. Cash Position and Reports read
+     * store credit through this.
      */
     public function scopeOutstandingAt(Builder $query, CarbonInterface $at): Builder
     {
         return $query
             ->where('created_at', '<', $at)
-            ->where(fn (Builder $q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', $at))
+            ->where(fn (Builder $q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', $at)
+                ->orWhere(fn (Builder $paid) => $paid->whereNotNull('vouchers.charged_affiliate_id')
+                    ->whereDoesntHave('affiliateCloseOut', fn (Builder $r) => $r->where('created_at', '<', $at))))
             ->where(fn (Builder $q) => $q->whereNull('order_id')->orWhereHas('sourceOrder', fn (Builder $o) => $o->where('is_test', false)))
             ->with(['redemptions', 'mergeAsSource', 'cashRefund']);
     }

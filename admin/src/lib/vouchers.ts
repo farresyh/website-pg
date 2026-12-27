@@ -12,6 +12,8 @@ export interface Voucher {
   // ADR-060 PR-4d: the storefront brand this voucher is scoped to —
   // redeemable only on that brand.
   affiliate_id: number;
+  /** ADR-158: the affiliate whose balance paid for it, frozen at issue; null is ours (or a failed order's refund). */
+  charged_affiliate_id: number | null;
   affiliate?: { id: number; business_name: string } | null;
   code: string;
   /** Only `gift` can be revoked; only `customer_cash` can be refunded in cash. */
@@ -87,6 +89,8 @@ export interface VoucherMergeRef {
 
 export interface VoucherDetail extends Voucher {
   customer_phone: string | null;
+  /** ADR-158: how the affiliate agreed to pay for it. */
+  agreement_note: string | null;
   redemptions: VoucherRedemption[];
   source_order: { id: number; order_number: string } | null;
   // ADR-036 — provenance: which source codes fed into this voucher
@@ -147,8 +151,10 @@ export interface CreateVoucherValues {
   // ADR-153 decision 3: required, so the unspent part comes back to the envelope.
   expires_at: string;
   idempotency_key: string;
-  // ADR-060 PR-4d: required — the brand this voucher is redeemable on (ADR-153: our own brands only).
+  // ADR-060 PR-4d: required — the brand this voucher is redeemable on.
   affiliate_id: number;
+  // ADR-158: required on an affiliate's brand, whose balance pays.
+  agreement_note?: string | null;
   // ADR-153 decision 12: the KOL campaign it was given for, if any.
   campaign_id?: number | null;
 }
@@ -159,6 +165,11 @@ export function listVouchers() {
 
 export function getVoucher(id: number) {
   return apiFetch<VoucherShowResponse>(`/api/vouchers/${id}`);
+}
+
+/** ADR-158: what of an affiliate's balance a new voucher may use. Super Admin. */
+export function getAffiliateAvailable(affiliateId: number) {
+  return apiFetch<{ available_sen: number }>(`/api/vouchers/affiliates/${affiliateId}/available`);
 }
 
 export function createVoucher(values: CreateVoucherValues) {

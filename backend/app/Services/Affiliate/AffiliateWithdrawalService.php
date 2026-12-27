@@ -4,7 +4,6 @@ namespace App\Services\Affiliate;
 
 use App\Models\Affiliate;
 use App\Models\AffiliateSubscription;
-use App\Models\LedgerAccount;
 use App\Models\Withdrawal;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
@@ -41,16 +40,19 @@ final class AffiliateWithdrawalService
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly AffiliateTierFeeService $fees,
+        private readonly AffiliateFunds $funds,
     ) {}
 
     /**
-     * @return array{period: string, balance: int, reserve: int, fee_due_at: ?string, amount: int, skip: ?string}
+     * @return array{period: string, balance: int, reserve: int, held: int, fee_due_at: ?string, amount: int, skip: ?string}
      *
      * `skip` is null when a ticket would open, else one of `already_opened`,
      * `open_ticket` (an undebited Pending ticket), `no_bank`, `below_min`.
      * `balance` is what the payout is drawn from: the lower of the cut-off
      * and the current balance, so a fee charged after the cut-off or a later
      * debit can never make the ticket bigger than what is there at approve.
+     * `held` is the money kept for the affiliate's event promos (ADR-158
+     * decision 13); what a promo frees later waits for the next payout.
      */
     public function plan(Affiliate $affiliate, ?CarbonImmutable $now = null): array
     {
@@ -67,7 +69,8 @@ final class AffiliateWithdrawalService
             ? 0
             : $this->fees->feesDueBetween($subscription, $cutoff, $cutoff->addMonthNoOverflow());
 
-        $amount = max(0, $balance - $reserve);
+        $held = $this->funds->heldSen($affiliate->id);
+        $amount = max(0, $balance - $reserve - $held);
 
         $owned = Withdrawal::query()
             ->where('owner_type', LedgerOwnerType::Affiliate->value)
@@ -83,7 +86,7 @@ final class AffiliateWithdrawalService
 
         $fee_due_at = $reserve > 0 ? $subscription?->next_charge_at?->toIso8601String() : null;
 
-        return compact('period', 'balance', 'reserve', 'fee_due_at', 'amount', 'skip');
+        return compact('period', 'balance', 'reserve', 'held', 'fee_due_at', 'amount', 'skip');
     }
 
     public function openMonthly(Affiliate $affiliate, ?CarbonImmutable $now = null): ?Withdrawal
@@ -93,11 +96,7 @@ final class AffiliateWithdrawalService
         $this->ledger->openAccount(LedgerOwnerType::Affiliate, $affiliate->id);
 
         return DB::transaction(function () use ($affiliate, $now) {
-            LedgerAccount::query()
-                ->where('owner_type', LedgerOwnerType::Affiliate->value)
-                ->where('owner_id', $affiliate->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $this->funds->lock($affiliate->id);
 
             $plan = $this->plan($affiliate, $now);
             if ($plan['skip'] !== null) {
@@ -164,6 +163,7 @@ final class AffiliateWithdrawalService
                     'name' => $affiliate->business_name,
                     'balance' => $plan['balance'],
                     'reserve' => $plan['reserve'],
+                    'held' => $plan['held'],
                     'amount' => $plan['amount'],
                     'skip' => $plan['skip'],
                 ];

@@ -44,7 +44,7 @@ final class AdminOrderDetail
             // voucher issued because this order failed). Powers the
             // Order Detail "Voucher Used to Pay" refund-information card.
             'paidWithVoucher',
-            // ADR-118 V18: the KOL code behind `promo_discount_sen`.
+            // ADR-118 V18: the promo code behind `promo_discount_sen`.
             'promoCode:id,code',
             'attributedPromoCode:id,code,campaign_id',
             'attributedPromoCode.campaign:id,name',

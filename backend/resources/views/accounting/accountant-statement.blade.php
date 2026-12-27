@@ -57,7 +57,7 @@
         @endforeach
         <tr class="grand"><td></td><td>Profit before tax</td><td class="num">{{ $rm($p['profit_before_tax']['month']) }}</td>@if($hasPrev)<td class="num">{{ $rm($p['profit_before_tax']['previous']) }}</td>@endif<td class="num">{{ $rm($p['profit_before_tax']['ytd']) }}</td></tr>
     </table>
-    <p class="note muted">Income tax is computed at the year end (decision 23). Contra-revenue lines (KOL promo discounts, marketing vouchers, reseller rebates) read negative under Income.</p>
+    <p class="note muted">Income tax is computed at the year end (decision 23). Contra-revenue lines (promo discounts, marketing vouchers, reseller rebates) read negative under Income.</p>
 @elseif($kind === 'cash_flow')
     @php $c = $s['cash_flow']; $hasPrev = $s['previous_label'] !== null; $cols = $hasPrev ? 4 : 3; @endphp
     <table>

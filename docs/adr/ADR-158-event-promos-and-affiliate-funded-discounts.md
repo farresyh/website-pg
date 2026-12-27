@@ -1,6 +1,6 @@
 # ADR-158: Event promos and affiliate-paid discounts — a short campaign anyone can use once, paid by our margin on an owned brand and by a held part of the affiliate's balance on theirs; an affiliate's voucher is taken from its balance
 
-> **Standing (2026-12-26):** In force; design only, not built. Revises [ADR-118](./ADR-118-marketing-campaigns.md) (V1, V2 and V5, for event promos only) and [ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) (decision 2: an affiliate's brand may get a voucher, paid by that affiliate). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-26):** In force. Revises [ADR-118](./ADR-118-marketing-campaigns.md) (V1, V2 and V5, for event promos only) and [ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) (decision 2: an affiliate's brand may get a voucher, paid by that affiliate). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted, 2026-12-26. Grilled with the founder and stress-tested against real code and read-only production data the same day (trace below). A second stress test after the founder's yes added decisions 22–28; none changes the founder's answers. **Build starts only after the CS assistant is Live and steady** (founder).
 
@@ -120,3 +120,45 @@ At 10% off, the order costs the affiliate RM3.56 net.
 - **Tests before money code:** "available" under two racing writers (payout against a new promo; two vouchers), two checkouts for the last of a budget, the same customer twice at once, late failure after close, partial delivery with a negative affiliate profit, a voucher expiring at a month end, a statement that tallies, and platform profit equal to the sen with and without an affiliate promo (Malaysian orders; a foreign order's rounding stays with the platform, as today).
 - **Build in three PRs, released together:** (1) the engine, the hold and the payout, money code with no screen; (2) the admin form and list, the portal, the statement line and the storefront messages; (3) the affiliate's voucher.
 - KOL campaigns, their fees and marketing vouchers on owned brands do not change.
+
+### 2026-12-27 addendum: decided while building PR 1 (engine, hold, payout)
+
+None changes the founder's answers.
+
+1. **A closed promo stays closed.** Once ended, past its end date, or switched off, it can't be edited or reopened; a new offer is a new promo with a new code. So a closed promo's hold can only fall. Its budget running out does not close it: a refund frees room again.
+2. **An edit is refused only when it holds more.** The rule compares the hold before and after the change with what was available before it. Lowering a budget or renaming a promo passes even when the balance has since fallen below the hold.
+3. **Ending also switches the code itself off**, in the same transaction. A checkout waiting for the code's row reads that row fresh, but reads the campaign from its older snapshot, and would have taken the discount after the end.
+4. **`AffiliateFunds::lock()` takes three locks:** the ledger account, the affiliate's promos, then their codes. The codes make a checkout that is taking a discount finish before the hold is read. Everything after them is one plain snapshot, so the balance and the redemptions can't come from two different moments.
+5. **The once-per-customer check fails closed.** If a redemption's order is too new for this transaction to see, the checkout is refused before anything is paid. It locks redemptions, never another buyer's order, which would deadlock with that order's delivery.
+6. **Two more KOL readers found outside Eloquent's scope:** the report assistant's `llm_report_campaigns` view, and the voucher form's campaign rule (it checks the table directly). Both now read KOL campaigns only.
+7. **The existing new-customer rule does not run for an event**, so a reseller's own email or phone may use one too ("every customer", decision 4).
+
+### 2026-12-27 second addendum: decided while building PR 2 (screens, statement)
+
+None changes the founder's answers.
+
+1. **The two tabs are two routes:** `/admin/campaigns` and `/admin/campaigns/events`, so each has its own link, list and detail page (decision 22).
+2. **Used and held are sums in SQL,** one grouped query for any number of promos (`PromoCodeRedemption::usageOf()`, `AffiliateFunds::heldFor()`). PR 1 loaded every redemption into PHP, on each total preview and each list. Still never a stored counter.
+3. **One package check for both kinds** (`PromoPackageCheck`): the form's preview runs the checkout's own discount rule on every package the brand sells, at that brand's price. The KOL form uses it too, so it now leaves out games hidden from the shop.
+4. **`EventPromoReport` feeds the admin and the portal,** on Reports' own sales and ledger profit. The portal never receives our profit.
+5. **The statement reads the redemption, not only `promo_discount_sen`** (decision 21): a partly delivered order gave away only the part it kept. A discount given back in full later still shows in its month, because the delivery row and the reversal are both in the ledger; so a past statement never changes. The headline commission stays the net figure, and the CSV has the discount as its own column.
+6. **A code before its start says "has not started yet",** not "has ended".
+7. **No share link without a live domain:** the shop's address then falls back to ours, where the code is refused.
+8. **The hold starts when the promo is made, not on its start date,** so the form's payout warning counts from today to the end date (decision 28).
+
+The accounting proof above is now a permanent test (`EventPromoAccountingTest`): a promo that leaves a profit, one that costs money, a failed and refunded order, and one paid in September and delivered in October. Both months close with a gap of 0, the journal and bridges balance, the statement tallies, and our profit per order equals an order without a promo.
+
+### 2026-12-27 third addendum: decided while building PR 3 (the affiliate's voucher)
+
+None changes the founder's answers.
+
+1. **One lifecycle, two payers.** ADR-153's rules for giving back the unspent part (revoke, expiry sweep, restore after expiry, once per key) moved to an abstract `VoucherCost`. `MarketingVoucherCost` and `AffiliateVoucherCost` say only which vouchers are theirs and write their own books. `VoucherCosts` holds both, so revoke, restore, the daily task and the month close never ask who paid. The task is now `app:return-expired-vouchers` (`voucher-expiry`).
+2. **The payer is read from the brand inside `VoucherService::issue()`,** not passed in, so no caller can charge the wrong book. `Affiliate::paysForDiscounts()` is the one rule for promos and vouchers.
+3. **Only a Super Admin can issue one,** as for an event promo: it spends an affiliate's money. The form shows what is available.
+4. **A double submit is one voucher.** The second request waits for the affiliate's lock, then finds the first one's voucher; without that it would be refused for the money the first had just taken.
+5. **A restore is in the close-out or on its own, never both.** Both sides now compare the same stored `restored_at` with the expiry. ADR-153 asked the clock a second time, which could give a restore in the expiry's last second back twice.
+6. **No close check for it.** The claim lasts until the return row exists (decision 20), so a voucher that was not swept leaves no gap; a marketing voucher still has its check, because its envelope posting is dated the expiry day. A voucher that ends with a month's last second therefore comes back in the next month's books and statement.
+7. **The affiliate reads the voucher's code, never the customer or the admin's reason.**
+8. **The statement printed an unrelated order's number** on a row whose reference had the same id as an order. It now reads an order number only from a row about an order.
+
+`EventPromoAccountingTest` has a second case: one voucher spent in part and then expired, and one never used that ends on 30 September. Both months close with a gap of 0, nothing is breakage, our profit per order is unchanged, and "Paid to affiliates" is 0 when no payout was made.
