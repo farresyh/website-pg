@@ -5651,3 +5651,15 @@ First step of [ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md), whose design 
 
 - `OneTimeCode`: the emailed 6-digit code's rules, out of the membership `OtpService`, which now only says whose code it is.
 - `ResellerPlayerCheck`: the bot's `.checkid` and `.order` each held a copy of the same ID, region and zone check; one class now, ready for the portal. The storefront's check has different states and stays as it is.
+
+## 2026-12-28 — Portal ordering, step 2: the sign-in, the emailed code and the 24-hour wait
+
+[ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md) decisions 1 to 9, for resellers. Nothing for an affiliate changes.
+
+- **Sign-in:** a reseller's token is in an `HttpOnly` cookie (`PortalSignIn`, `UsePortalCookie`), shared by every tab. It ends after 2 days unused and 30 days at most.
+- **Emailed code:** `portal.code:each` on a new API key, its IP list, the webhook address and its secret. `portal.code:once` waits for ordering. One dialog in the portal shell answers for every screen and sends the refused call again.
+- **After a password reset:** those changes wait 24 hours; the login, the business email and the admins are told. A super admin can end the wait from the reseller's Portal Users (MFA code).
+- **Release in two steps, API first.** Vercel puts the portal live before Forge has the new API, and the new sign-in page against the old API fails for affiliates too. So the release up to the API's merge goes first, then the portal's. In between, the old portal keeps working on bearer tokens and only a new key or webhook change is refused.
+- One migration: two columns on `personal_access_tokens`, one on `affiliate_users`, and `portal_email_codes`.
+
+**Checked.** `PortalSignInAndCodeTest` (14) and the existing portal, step-up and CORS tests. In a throwaway system in the browser: sign-in with no token readable by scripts, a key refused without a code, a wrong code, the right code, a second key asking again, a second tab already signed in, and sign-out.

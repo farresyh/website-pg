@@ -58,10 +58,17 @@ return [
     'max_age' => 7200,
 
     // Never true globally: a custom affiliate domain (ADR-078) must not get
-    // credentials. ADR-121: AllowAdminCorsCredentials turns it on per
-    // request for the origins below only (the admin app's cookie session).
+    // credentials. ADR-121: AllowCorsCredentials turns it on per
+    // request for the origins below only.
     'supports_credentials' => false,
 
-    'credentialed_origins' => array_filter(explode(',', env('ADMIN_URL', 'http://localhost:3000'))),
+    // ADR-159 adds the partner portal, whose sign-in travels in a cookie.
+    'credentialed_origins' => array_filter(array_merge(
+        explode(',', env('ADMIN_URL', 'http://localhost:3000')),
+        explode(',', env('RESELLER_PORTAL_URL', 'http://localhost:3002')),
+    )),
+
+    // The only origins whose portal cookie is honoured (UsePortalCookie).
+    'portal_origins' => array_filter(explode(',', env('RESELLER_PORTAL_URL', 'http://localhost:3002'))),
 
 ];

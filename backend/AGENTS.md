@@ -216,7 +216,8 @@ a session before.
    arrives. Point the **admin** app at `http://localhost:8000` (the
    `php artisan serve` that `composer run dev` / `./scripts/dev.sh` start):
    `NEXT_PUBLIC_API_URL=http://localhost:8000` in `admin/.env.local`. The
-   storefront and portal use bearer tokens and can stay on the Herd site
+   storefront uses no cookie and can stay on the Herd site; so can the portal,
+   except to sign in as a reseller, whose cookie (ADR-159) needs `localhost:8000` too
    (`https://kedairuncit-backend.test`, Herd must be running; the dev scripts
    pass `NODE_OPTIONS=--use-system-ca` so Node trusts Herd's certificate,
    `docs/build-log-archive.md`, 2026-10-09).

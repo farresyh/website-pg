@@ -176,6 +176,8 @@ Route::middleware('admin.role:super_admin')->group(function () {
         // mirrors AffiliateController's own staff-login actions.
         Route::post('/{reseller}/users', [ResellerController::class, 'storeUser']);
         Route::post('/{reseller}/users/{affiliateUser}/resend-invite', [ResellerController::class, 'resendInvite']);
+        // ADR-159 decision 8: end the 24-hour wait after a password reset early.
+        Route::post('/{reseller}/users/{affiliateUser}/release-hold', [ResellerController::class, 'releaseHold'])->middleware(['admin.role:super_admin', 'mfa.stepup']);
 
         // ADR-073 decision 3(b) (PR-C) — admin manual-credit. Self-serve
         // CHIP top-up (decision 3a) deferred to whichever PR first gives

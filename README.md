@@ -25,7 +25,7 @@ behind them, not left implicit.
 | `docs-site/` | Astro 7 + Starlight | Public Reseller API developer docs → `docs.pekangame.space` (ADR-084). OpenAPI spec is generated from the backend, not hand-written |
 
 Auth is Laravel Sanctum: the admin uses a cookie session with CSRF (ADR-121), the
-partner portal a bearer token (ADR-009), the Reseller API per-account keys
+partner portal a token (a reseller's in a cookie, ADR-159; an affiliate's a bearer, ADR-009), the Reseller API per-account keys
 (ADR-074); the storefront is guest-only (see `docs/foundation-security.md`).
 
 ## Getting started

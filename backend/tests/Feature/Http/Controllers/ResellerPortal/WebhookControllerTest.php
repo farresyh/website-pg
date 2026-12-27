@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\ResellerPortal;
 
+use App\Http\Middleware\RequirePortalEmailCode;
 use App\Models\AffiliateUser;
 use App\Models\Order;
 use App\Models\Reseller;
@@ -21,6 +22,8 @@ class WebhookControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The emailed code has its own test: PortalSignInAndCodeTest.
+        $this->withoutMiddleware(RequirePortalEmailCode::class);
         $this->fakeOutboundDns(['internal.example' => ['10.0.0.5']]);
     }
 

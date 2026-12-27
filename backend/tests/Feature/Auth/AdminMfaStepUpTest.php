@@ -49,6 +49,7 @@ class AdminMfaStepUpTest extends TestCase
             'POST api/rebate/ladders mfa.stepup',
             'POST api/resellers/internal mfa.stepup',
             'POST api/resellers/{reseller}/close mfa.stepup',
+            'POST api/resellers/{reseller}/users/{affiliateUser}/release-hold mfa.stepup',
             'POST api/resellers/{reseller}/wallet/credit mfa.stepup',
             'POST api/vouchers/{voucher}/cash-refund mfa.stepup',
             'POST api/withdrawals/{withdrawal}/complete mfa.stepup',
