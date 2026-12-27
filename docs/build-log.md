@@ -5610,3 +5610,9 @@ ADR-158 decisions 16 to 18, 20 and 29, and its third 2026-12-27 addendum. The la
 **Found on the way.** The commission statement could print an unrelated order's number beside a voucher row (same id, different table); fixed. The revoke dialog said the balance becomes this month's income, untrue for a marketing voucher since ADR-153; it now says where the money goes.
 
 **Checked.** Tests written with the code, the accounting proof over two month closes, the backend suite (5,346) and phpstan. On real MySQL in separate processes: two vouchers for one balance (one refused), and the same form sent twice at once (one voucher). In a throwaway system through the real screens: RM280 taken from RM300, a RM50 one refused with RM20 available, and after a revoke the balance back at RM300 in the portal. The revoke itself ran from the console there, since the screen needs MFA.
+
+## 2026-12-27 — Release: event promos and affiliate-paid vouchers
+
+`staging`→`main`, PR #1262 (merge `222ffc0f`), approved by the founder: #1259 to #1261. Live at 19:12 Malaysia. **Verified on production (read-only):** both migrations ran, Horizon runs, the daily `app:return-expired-vouchers` is scheduled, and all 16 campaigns read as KOL ones. Before and after agree: 59 vouchers with RM71.29 unspent, RM3,826.42 of affiliate balances, 228 failed jobs. An order placed after the deploy was paid and delivered. The admin and portal builds are live; their screens were not opened while signed in. No event promo or affiliate-paid voucher exists yet, so neither has run with real money.
+
+**Still open, unrelated:** `/api/health` stays degraded for `fx-quote-publish`. HitPay's QR Ph rate request has failed since 06:05 (the first with HTTP 502), so the Philippine checkout is closed; Singapore got its rate. The founder has written to HitPay.
