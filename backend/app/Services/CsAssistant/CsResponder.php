@@ -75,15 +75,20 @@ final class CsResponder
 
         // The burst is the question of the turn this message ends (it is the chat's last, so nothing answered it yet).
         $answers = CsBotDraft::query()->where('chat_hash', $last->chat_hash)->answered()->get();
-        $turn = CsConversation::turnEndingWith($chat, $last->id, $answers->pluck('last_message_id')->all());
+        // A question staff took and gave back is theirs, not part of the next one (2026-12-27 addendum).
+        $settled = CsBotDraft::query()->where('chat_hash', $last->chat_hash)->givenBack()->pluck('last_message_id');
+        $turn = CsConversation::turnEndingWith($chat, $last->id, $answers->pluck('last_message_id')->concat($settled)->all());
         $burst = collect($turn['question'] ?? [])->reject(fn (CsMessage $m) => $answered && $m->id === $last->id)->values();
         if ($burst->isEmpty()) {
             return null;
         }
 
-        $recent = CsChatContext::recent($chat, $answers, $burst->first());
+        $recent = CsChatContext::recent($chat, $answers, $burst->first(), CsHandover::query()->where('chat_hash', $last->chat_hash)->whereNotNull('returned_at')->pluck('returned_at'));
         // "Dah sejam ni" is about the order named a moment ago.
         $orderNumbers = $burst->flatMap(fn (CsMessage $m) => $m->order_numbers ?? [])->unique()->values()->all() ?: $recent['order_numbers'];
+        // Named none: their own open order, if they have one (2026-12-27 third addendum).
+        $found = $orderNumbers === [] ? CsChatContext::openOrderOf($customer) : null;
+        $orderNumbers = $found === null ? $orderNumbers : [$found];
         $burstData = [
             'first_message_id' => $burst->first()->id,
             'question' => $burst->map(fn (CsMessage $m) => filled($m->body) ? $m->body : "[{$m->type}]")->implode("\n"),
@@ -96,7 +101,7 @@ final class CsResponder
             // Only what WhatsApp sent late, or a queue that stood still; the burst wait itself is not lateness.
             $settings->live() && $last->sent_at->lt(now()->subMinutes(self::TOO_LATE_MINUTES)->subSeconds($settings->burst_wait_seconds)) => self::handover('model_error'),
             $answers->where('created_at', '>=', now()->subHour())->count() >= self::REPLIES_PER_HOUR => self::handover('reply_cap'),
-            default => $this->decide($settings, CsBurst::of($burst), $burstData, $recent, CsChatContext::isForeign($orderNumbers, $customer->phone)),
+            default => $this->decide($settings, CsBurst::of($burst), $burstData, $recent, CsChatContext::isForeign($orderNumbers, $customer->phone), $found !== null),
         };
 
         if ($decision === null) {
@@ -163,9 +168,10 @@ final class CsResponder
      *
      * @param  array<string, mixed>  $burst
      * @param  array{lines: list<string>, order_numbers: list<string>, answered: bool}  $recent
+     * @param  bool  $found  the order was looked up; the customer named none
      * @return array<string, mixed>|null null: nothing to answer
      */
-    private function decide(CsAssistantSettings $settings, CsBurst $kind, array $burst, array $recent, bool $foreign): ?array
+    private function decide(CsAssistantSettings $settings, CsBurst $kind, array $burst, array $recent, bool $foreign, bool $found): ?array
     {
         $facts = CsChatContext::orderFacts($burst['order_numbers'] ?? []);
         $forced = $facts === null ? null : CsOrderSituation::of($facts)->forcedHandover;
@@ -181,7 +187,7 @@ final class CsResponder
             $kind === CsBurst::Picture => $burst['order_numbers'] !== null || $recent['answered']
                 ? self::handover('unreadable')
                 : ['action' => 'reply', 'reply' => $settings->picture_text, 'category' => null],
-            default => $this->ask($settings, $burst, $facts, $recent['lines']),
+            default => $this->ask($settings, $burst, $facts, $recent['lines'], $found),
         };
     }
 
@@ -191,7 +197,7 @@ final class CsResponder
      * @param  list<string>  $recent
      * @return array<string, mixed>|null
      */
-    private function ask(CsAssistantSettings $settings, array $burst, ?array $facts, array $recent): ?array
+    private function ask(CsAssistantSettings $settings, array $burst, ?array $facts, array $recent, bool $found): ?array
     {
         $model = $settings->answer_model;
         // Decision 14: in Live the customer still reaches a person, without any AI.
@@ -202,7 +208,7 @@ final class CsResponder
             return $settings->live() ? self::handover('model_error') : null;
         }
 
-        $result = $this->answerer->draft($model, explode("\n", $burst['question']), $burst['affiliate_id'], $facts, $recent);
+        $result = $this->answerer->draft($model, explode("\n", $burst['question']), $burst['affiliate_id'], $facts, $recent, $found);
 
         return [
             'model' => $model,

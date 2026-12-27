@@ -2,31 +2,60 @@
 
 /**
  * ADR-136 2026-12-26 addendum, decisions 8 and 9: the chats waiting for staff,
- * longest wait first, and the group that is told about them. Read only: staff
- * take a chat by replying to the customer on the support number.
+ * longest wait first, the ones staff hold, and the group that is told about
+ * them. Staff take a chat by replying to the customer on the support number,
+ * and give it back here or in the group (2026-12-27 addendum).
  */
 
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SimpleSelect } from "@/components/ui/select";
+import { notify } from "@/components/ui/toast";
 import { StatusText } from "@/components/orders/StatusText";
 import WhatsAppGroupLinker from "@/components/whatsapp/WhatsAppGroupLinker";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
-import { linkStaffGroup, listHandovers, listStaffGroups, reasonLabel, setStaffGroupActive, type Handover, type HandoverStatus } from "@/lib/cs-handovers";
+import { ApiError } from "@/lib/api-client";
+import { giveBack, linkStaffGroup, listHandovers, listStaffGroups, reasonLabel, setStaffGroupActive, type Handover, type HandoverStatus } from "@/lib/cs-handovers";
 
 function State({ handover }: { handover: Handover }) {
+  if (handover.closed_by === "returned" || handover.returned_at) return <StatusText severity="info">Given back</StatusText>;
   if (handover.closed_by === "staff") return <StatusText severity="success">Staff replied</StatusText>;
   if (handover.closed_by === "not_attended") return <StatusText severity="danger">Not attended</StatusText>;
   return handover.reminded_at ? <StatusText severity="danger">Waiting, reminded</StatusText> : <StatusText severity="warn">Waiting</StatusText>;
 }
 
+const HINTS: Record<HandoverStatus, string> = {
+  open: "Reply to the customer on the support number to take the chat.",
+  with_staff: "The assistant is silent in these chats until the silence time in Settings passes, or you give them back.",
+  closed: "Kept for 90 days.",
+};
+const EMPTY: Record<HandoverStatus, string> = {
+  open: "No chat is waiting for staff.",
+  with_staff: "Staff hold no chat. The assistant has them all.",
+  closed: "No closed handovers yet.",
+};
+
 export default function HandoversPanel() {
   const [status, setStatus] = useState<HandoverStatus>("open");
   const [page, setPage] = useState(1);
+  const [busyId, setBusyId] = useState<number | null>(null);
   const list = useListQuery(JSON.stringify({ status, page }), () => listHandovers(status, page));
   const error = listErrorMessage(list.error, "Could not load handovers.");
   const meta = list.data?.meta;
+
+  async function returnChat(id: number) {
+    setBusyId(id);
+    try {
+      await giveBack(id);
+      notify.success("Given back. The assistant answers the customer's next message.");
+    } catch (err) {
+      notify.error(err instanceof ApiError ? err.message : "Could not give the chat back.");
+    } finally {
+      list.reload();
+      setBusyId(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -40,6 +69,7 @@ export default function HandoversPanel() {
             }}
             options={[
               { value: "open", label: "Waiting for staff" },
+              { value: "with_staff", label: "With staff" },
               { value: "closed", label: "Closed" },
             ]}
           />
@@ -47,7 +77,7 @@ export default function HandoversPanel() {
         <Button size="small" variant="outlined" onClick={list.reload}>
           Refresh
         </Button>
-        <p className="text-theme-xs text-ink-muted">Reply to the customer on the support number and the chat closes here by itself.</p>
+        <p className="text-theme-xs text-ink-muted">{HINTS[status]}</p>
       </div>
 
       {error && <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
@@ -56,8 +86,10 @@ export default function HandoversPanel() {
         {(list.data?.data ?? []).map((h) => (
           <div key={h.id} className="rounded-lg border border-border bg-surface p-4">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium text-ink">{reasonLabel(h.reason)}</p>
-              <State handover={h} />
+              <p className="text-sm font-medium text-ink">
+                #{h.id} · {reasonLabel(h.reason)}
+              </p>
+              {status === "with_staff" ? <StatusText severity="success">With staff</StatusText> : <State handover={h} />}
             </div>
             <p className="text-theme-sm whitespace-pre-line text-ink">{h.summary || "—"}</p>
             <p className="mt-2 text-theme-xs text-ink-muted">
@@ -73,11 +105,18 @@ export default function HandoversPanel() {
                 </>
               )}
             </p>
+            {status !== "closed" && (
+              <div className="mt-3">
+                <Button size="small" variant="outlined" disabled={busyId !== null} onClick={() => returnChat(h.id)}>
+                  {busyId === h.id ? "Giving back…" : "Give back to the assistant"}
+                </Button>
+              </div>
+            )}
           </div>
         ))}
         {list.data?.data.length === 0 && (
           <p className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-ink-muted">
-            {status === "open" ? "No chat is waiting for staff." : "No closed handovers yet."}
+            {EMPTY[status]}
           </p>
         )}
         {!list.data && !error && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
@@ -101,7 +140,7 @@ export default function HandoversPanel() {
 
       <div className="rounded-lg border border-border bg-surface p-5">
         <h2 className="mb-1 text-sm font-semibold text-ink">CS Staff WhatsApp group</h2>
-        <p className="mb-4 text-theme-xs text-ink-muted">One active group. Each handover and its reminder are posted there by the reseller bot number.</p>
+        <p className="mb-4 text-theme-xs text-ink-muted">One active group. Each handover and its reminder are posted there by the reseller bot number. Type .bantu in the group to see its commands.</p>
         <WhatsAppGroupLinker ownerNoun="support team" loadGroups={listStaffGroups} link={linkStaffGroup} setActive={setStaffGroupActive} />
       </div>
     </div>

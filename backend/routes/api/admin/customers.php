@@ -96,6 +96,7 @@ Route::middleware('admin.role:super_admin')->prefix('cs-knowledge')->group(funct
     Route::patch('/answers/{draft}/wrong', [CsAnswersController::class, 'mark']);
     // ADR-136 2026-12-26 addendum, decisions 8 and 9: chats waiting for staff, and the group told about them.
     Route::get('/handovers', [CsHandoverController::class, 'index']);
+    Route::post('/handovers/{handover}/give-back', [CsHandoverController::class, 'giveBack']);
     Route::get('/staff-groups', [CsHandoverController::class, 'groups']);
     Route::post('/staff-groups', [CsHandoverController::class, 'linkGroup']);
     Route::patch('/staff-groups/{group}/status', [CsHandoverController::class, 'updateGroupStatus']);

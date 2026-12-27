@@ -5,6 +5,7 @@ namespace App\Services\CsAssistant\Handover;
 use App\Models\CsAssistantSettings;
 use App\Models\CsHandover;
 use App\Services\CsAssistant\CsOrderSituation;
+use App\Services\CsAssistant\CsTakeover;
 use App\Services\CsAssistant\CsTextRedactor;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\WhatsAppOutbox;
@@ -26,7 +27,8 @@ use Illuminate\Support\Str;
  * The customer gets one fixed text and the CS Staff group one post. Staff
  * take the chat by replying in it: CsMessageRecorder reports every staff
  * message here. No reply within the reminder time (counted in staff hours):
- * one reminder. None in the give-up time: closed as not attended.
+ * one reminder. None in the give-up time: closed as not attended. Staff who
+ * are done early give the chat back (2026-12-27 addendum).
  */
 final class CsHandovers
 {
@@ -104,6 +106,47 @@ final class CsHandovers
     }
 
     /**
+     * Staff are done with this chat: the assistant answers the customer's next
+     * message, until staff write in it again. False when the assistant already
+     * has it. Always acts on the chat's newest handover, so an old number in
+     * the group cannot leave a newer one open.
+     */
+    public function giveBack(CsHandover $handover): bool
+    {
+        return DB::transaction(function () use ($handover) {
+            $chat = $handover->chat_hash;
+            $waiting = $this->close(CsHandover::query()->where('open_key', $chat), CsHandover::CLOSED_RETURNED);
+
+            if ($waiting === 0 && ! CsTakeover::at($chat, now())) {
+                return false;
+            }
+
+            CsHandover::query()->where('chat_hash', $chat)->latest('id')->firstOrFail()->update(['returned_at' => now()]);
+
+            return true;
+        });
+    }
+
+    /**
+     * The chats staff have answered and still hold, one row each: the newest handover.
+     *
+     * @return Builder<CsHandover>
+     */
+    public function withStaff(): Builder
+    {
+        return CsHandover::query()
+            ->whereNotNull('closed_at')
+            ->whereIn('id', CsHandover::query()->selectRaw('max(id)')->groupBy('chat_hash'))
+            ->whereIn('chat_hash', CsTakeover::chats());
+    }
+
+    /** One line for the group: the number staff type, who, why and which order. */
+    public function describe(CsHandover $handover): string
+    {
+        return "#{$handover->id} · ".$this->customer($handover).' · '.$this->reason($handover).' · '.($handover->order_number ?? $this->brand($handover));
+    }
+
+    /**
      * Reminds once about each handover nobody has answered. Time offline does
      * not count: one opened at night is due the moment the shift starts.
      */
@@ -178,12 +221,12 @@ final class CsHandovers
     private function groupText(CsHandover $handover): string
     {
         return implode("\n", array_filter([
-            '🔔 *'.$this->reason($handover).'* · '.$this->brand($handover),
+            '🔔 *'.$this->reason($handover).'* · '.$this->brand($handover)." · #{$handover->id}",
             $handover->order_number === null ? null : "Order: {$handover->order_number}",
             'Pelanggan: '.$this->customer($handover),
             $handover->summary === '' ? null : "\"{$handover->summary}\"",
             '',
-            'Balas terus dalam chat pelanggan untuk ambil alih.',
+            "Balas terus dalam chat pelanggan untuk ambil alih. Dah selesai: .bot {$handover->id}",
         ], fn (?string $line) => $line !== null));
     }
 
@@ -192,7 +235,7 @@ final class CsHandovers
     {
         return implode("\n", [
             "⏰ *Belum dibalas ({$due->count()})*",
-            ...$due->map(fn (CsHandover $h) => '• '.$this->customer($h).' · '.$this->reason($h).' · '.($h->order_number ?? $this->brand($h))),
+            ...$due->map(fn (CsHandover $h) => '• '.$this->describe($h)),
         ]);
     }
 

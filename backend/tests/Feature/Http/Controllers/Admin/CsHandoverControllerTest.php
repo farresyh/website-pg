@@ -4,6 +4,7 @@ namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
 use App\Models\CsHandover;
+use App\Models\CsMessage;
 use App\Models\WhatsAppGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -27,6 +28,21 @@ class CsHandoverControllerTest extends TestCase
 
         $this->getJson(self::BASE.'/handovers')->assertForbidden();
         $this->postJson(self::BASE.'/staff-groups', ['whatsapp_group_id' => 'g@g.us'])->assertForbidden();
+        $this->postJson(self::BASE."/handovers/{$this->handover('a')->id}/give-back")->assertForbidden();
+    }
+
+    public function test_a_chat_staff_hold_is_listed_and_given_back_once(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->superAdmin()->create());
+        $this->handover('a', ['open_key' => null, 'closed_at' => now()->subDays(2), 'closed_by' => 'staff']);
+        $held = $this->handover('b', ['open_key' => null, 'closed_at' => now(), 'closed_by' => 'staff']);
+        CsMessage::query()->create(['wa_message_id' => 'S', 'chat_hash' => 'b', 'direction' => 'out', 'sender' => 'staff', 'type' => 'text', 'body' => 'ok', 'source' => 'webhook', 'sent_at' => now()]);
+
+        $this->assertSame([$held->id], $this->getJson(self::BASE.'/handovers?status=with_staff')->assertOk()->json('data.*.id'));
+
+        $this->postJson(self::BASE."/handovers/{$held->id}/give-back")->assertOk();
+        $this->postJson(self::BASE."/handovers/{$held->id}/give-back")->assertUnprocessable();
+        $this->assertSame([], $this->getJson(self::BASE.'/handovers?status=with_staff')->json('data'));
     }
 
     public function test_waiting_chats_come_oldest_first_and_closed_ones_apart(): void

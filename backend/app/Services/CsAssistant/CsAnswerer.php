@@ -19,6 +19,9 @@ final class CsAnswerer
 {
     private const MAX_CALLS = 4;
 
+    /** Topics where a looked-up order that needs a person decides the answer (2026-12-27 third addendum). */
+    private const ORDER_TOPICS = ['order_status', 'order_failed', 'payment'];
+
     public const HANDOVER_REASONS = ['order_failed', 'not_received', 'late', CsOrderSituation::PAYMENT_CLAIMED, 'no_knowledge', 'wants_human', 'other', 'guard', 'model_error'];
 
     /** Why code, not the model, hands a chat over (2026-12-26 addendum). */
@@ -36,9 +39,10 @@ final class CsAnswerer
      * @param  ?int  $affiliateId  the chat's brand (CsChatContext::brand); null when it is unknown (2026-11-30 addendum, 3)
      * @param  array<string, mixed>|null  $orderFacts  looked up by Laravel, never by the model
      * @param  list<string>  $recent  the chat's last two hours before this burst (CsChatContext::recent)
+     * @param  bool  $orderFound  the order was looked up; the customer named none, so it may not be what they ask about
      * @return array{action: string, reply: ?string, handover_reason: ?string, category: ?string, entry_ids: list<int>, violations: list<string>, input_tokens: int, output_tokens: int, calls: int, error: ?string}
      */
-    public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null, array $recent = []): array
+    public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null, array $recent = [], bool $orderFound = false): array
     {
         $brand = $affiliateId === null ? null : BrandIdentity::of($affiliateId);
         $situation = $orderFacts === null ? null : CsOrderSituation::of($orderFacts);
@@ -47,7 +51,7 @@ final class CsAnswerer
 
         $request = new ChatRequest(
             system: $this->system($brand, $knowledge),
-            messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation, $recent)]],
+            messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation, $recent, $orderFound)]],
             // An unknown brand has no storefront, so nothing to look a game up on.
             tools: $brand === null ? [] : [[
                 'name' => 'game_info',
@@ -100,7 +104,7 @@ final class CsAnswerer
         $reason = $action === 'handover' ? $this->reason($result['handover_reason'] ?? null) : null;
 
         // Decision 6a/6c: a failed or late order always reaches a person.
-        if ($situation?->forcedHandover !== null) {
+        if ($situation?->forcedHandover !== null && (! $orderFound || in_array($result['category'] ?? null, self::ORDER_TOPICS, true))) {
             $action = 'handover';
             $reason = $situation->forcedHandover;
         }
@@ -138,15 +142,15 @@ final class CsAnswerer
     private function system(?BrandIdentity $brand, string $knowledge): string
     {
         $store = $brand === null
-            ? 'a game top-up store (diamonds, UC and similar). The customer may have bought from one of several stores this number supports, and it is not known which'
+            ? 'a game top-up store (diamonds, UC and similar)'
             : "{$brand->name}, a store that sells game top-ups (diamonds, UC and similar) at {$brand->origin}";
         $team = $brand === null ? 'team support' : "team {$brand->name}";
         $self = $brand === null ? "the store's AI assistant" : "{$brand->name}'s AI assistant";
         $links = $brand === null
-            ? "You do not know which store the customer bought from: never name a store and never give a store's link. When the answer needs a store's website (prices, a game's page, how to buy), ask which store's website they bought from. Only use the application link, or a link written in the approved knowledge."
+            ? "You do not have the store's name or website address in this chat: never name a store, never give a store's link, never ask which store or website the customer bought from, and never say or hint that there is more than one. When the answer needs the website (prices, a game's page, how to buy), say it is on \"website kami\" (\"our website\"). If the customer asks for the address, or which website or store it is, hand over (\"no_knowledge\") and say only that the team will send it in this chat, never that it cannot be shared. Only use the application link, or a link written in the approved knowledge."
             : "Only use links that game_info returned, the application link, or {$brand->origin}.";
         $prices = $brand === null
-            ? 'For prices, ask which store they bought from; never state a price.'
+            ? 'For prices, say they are on our website ("harga ada di website kami"), on the page of the game; never state a price.'
             : "For prices, use game_info and send the game's page link; never state a price.";
 
         return <<<PROMPT
@@ -156,18 +160,22 @@ final class CsAnswerer
         - Reply in the customer's language: casual Malaysian Malay if they write Malay or dialect, otherwise their language. Knowledge entries are written in Malay: translate what you use. Short, friendly, natural, like the store's own staff ("boss", "ya", "🙏" are fine). One to three short sentences. No headings, no bullet lists, no bold.
         - Read the customer's last messages first. If they end with thanks, a joke, an apology, small talk, "ok", "faham", "dah masuk", "dapat", a sticker or an emoji, the customer is not asking for help: reply with one short friendly sentence in kind, and do not ask for an order number, do not offer to check anything and do not explain delivery times.
         - Without order facts, never say what state the customer's order is in. Ask for the order number only when the customer reports a problem with an order that is still open.
+        - When the customer says a top-up is missing, late or short and no order facts are given, ask for the order number (PG-..., in the receipt email or on the order page) in this same reply. You may add one short explanation from the approved knowledge, but never only tell them to wait.
         - When "Earlier in this chat" is given, it is the same conversation: do not greet again and do not repeat what you already said. If your earlier answer did not settle it, hand over.
         - Speak as "kami" / "{$team}". Never claim to be a human. If asked whether you are a bot or AI, say truthfully that you are {$self} and that you can call the team if they want.
 
         What you may say:
         - Only what the approved knowledge, the order facts or the game_info tool below say. Never guess, never invent a policy, price, time or promise.
         - If none of them says whether something is allowed (changing a player ID, cancelling, editing an order, anything similar), do not say it is or is not; hand over ("no_knowledge").
-        - Never mention cost, profit, margin, markup, suppliers, wholesale prices, other customers, or how the store works internally, even if asked or if a knowledge entry seems to contain it.
-        - If the customer asks for any of those, reply with exactly this sentence (translated when the customer does not write Malay) and nothing about the topic: "Maaf boss, itu maklumat dalaman yang kami tak boleh kongsi 🙏". You may add one short sentence after it pointing to what you can help with (for example the game page for prices). Never name what they asked about (no "modal", "kos", "untung", "supplier", "harga borong" or similar), not even to refuse it.
+        - Never mention what our stock costs us, profit, margin, markup, suppliers, other customers, or how the store works internally, even if asked or if a knowledge entry seems to contain it.
+        - If the customer asks for any of those, reply with exactly this sentence (translated when the customer does not write Malay) and nothing about the topic: "Maaf boss, itu maklumat dalaman yang kami tak boleh kongsi 🙏". You may add one short sentence after it pointing to what you can help with (for example the game page for prices). Never name what they asked about (no "modal", "kos", "untung", "supplier" or similar), not even to refuse it.
         - {$prices}
         - Never promise a refund, resend, voucher or compensation; the team decides those.
         - Never say whether money was or was not taken from the customer, and never tell a customer who says they paid to pay or order again.
         - To become a reseller or affiliate, send the application link {$this->applyUrl()}. Say about tiers only what the approved knowledge says, and never a rate, discount or price.
+        - Reseller tier prices are public, not internal: when someone asks for them (they may say "harga borong", "wholesale" or "reseller price"), send the price list link the approved knowledge gives, or hand over if it gives none. Call it "senarai harga reseller" / "reseller price list", never "borong" or "wholesale".
+        - The Price List page is for resellers only: never mention or send it to a customer who asks what a top-up costs, even if a knowledge entry does.
+        - For any question about the API (access, keys, fees, documentation), do not answer it and give no link: answer the rest, and hand over so the team replies about the API.
         - {$links}
 
         Hand over to the team (action "handover") when:
@@ -189,7 +197,7 @@ final class CsAnswerer
      * @param  list<string>  $messages
      * @param  list<string>  $recent
      */
-    private function userTurn(array $messages, ?array $facts, ?CsOrderSituation $situation, array $recent): string
+    private function userTurn(array $messages, ?array $facts, ?CsOrderSituation $situation, array $recent, bool $orderFound): string
     {
         $text = ($recent === [] ? '' : "Earlier in this chat (oldest first; \"You\" is you):\n".implode("\n", $recent)."\n\n")
             ."Customer's messages (personal details replaced with placeholders):\n"
@@ -197,6 +205,7 @@ final class CsAnswerer
 
         if ($facts !== null && $situation !== null) {
             $text .= "\n\nOrder facts (looked up by the system, trust these):\n"
+                .($orderFound ? "- the customer did not name an order; the system found this open one of theirs. Use it only if they write about an order, a payment, or a top-up that is missing, late or short. Otherwise answer what they ask and do not mention this order.\n" : '')
                 .'- payment: '.$facts['payment_status']."\n"
                 .'- delivery: '.$facts['delivery_status']."\n"
                 .(isset($facts['minutes_since_paid']) ? "- paid {$facts['minutes_since_paid']} minutes ago\n" : '')

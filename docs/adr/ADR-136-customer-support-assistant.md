@@ -1,6 +1,6 @@
 # ADR-136: Customer-support assistant on the CS WhatsApp number — answers from approved knowledge, learns only through admin approval, hands order problems to a human
 
-> **Standing (2026-12-26):** In force; Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-27):** In force; staff may give a chat back before the takeover ends, in Admin or in the CS Staff group (2026-12-27 addendum); an unknown store is "our website" and reseller tier prices are public (2026-12-27 second addendum); the open order of a customer who named none is looked up (2026-12-27 third addendum); Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-11-03, by the founder after four grill rounds (Q1–Q18) and a stress test against the real code (Q19–Q21 and the fixes in decision 33). Decisions 1–34 were made with the founder in Malay. The model itself is chosen at build time by decision 28's test. Not money-critical: the assistant reads order status and never writes money, orders or vouchers. PRD §16 item 158.
 
@@ -396,3 +396,48 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 **Scale.** One worker handles the busiest day many times over (an answer takes about 3 seconds; 38 a day). More volume needs more workers on the `cs-assistant` lane, not a new design; the send-time check and the unique key are what keep two workers safe. Knowledge is 55 entries against decision 17's limit of about 150.
 
 **To prove while building.** The WhatsApp name's field in a real OpenWA payload; two workers on one chat open one handover and send one reply (real MySQL and Redis); a staff reply typed during the model call stops the send. Known limit: a staff message is recognised about 10 seconds after it is typed, so a reply in that gap can still cross.
+
+### 2026-12-27 addendum — staff give a chat back to the assistant
+
+**Context.** After a staff reply the assistant stays silent for 12 hours, and an unanswered handover for 24. The only way to shorten that was the panel setting, which changes every chat. The founder asked for a way to return one chat, in Admin and in the CS Staff group.
+
+**Decision.**
+1. **F. One action, two doors:** "Give back to the assistant" on Admin → CS Knowledge → Handovers, and `.bot 12` in the CS Staff group. Both call `CsHandovers::giveBack()`. Taking a chat still needs no command (2026-12-26 addendum, 8): staff reply to the customer.
+2. **What it does.** A waiting handover closes as `returned`; one staff answered keeps `staff`. `cs_handovers.returned_at` records the moment, and `CsTakeover` ignores staff messages sent up to it. A staff message sent after it takes the chat again. The comparison uses when a message was sent, not stored, because a staff message is recorded some seconds after it is typed.
+3. **The assistant answers the customer's next message**, not an earlier one: the chat's address is not kept (2026-12-26 addendum, 5). The confirmation says so.
+4. **A question that was handed over and given back is settled.** Without this, "nak cakap dengan orang" would join the customer's next question within two hours and hand the chat over again. The chat history the model reads also says that staff dealt with it and gave the chat back: on the real Haiku, six of six ordinary questions after an unanswered "nak cakap dengan orang" were handed over without that line, and none of 24 with it, while a new request for a person still was (6 of 6).
+5. **It acts on the chat, through its newest handover**, so an old number typed in the group cannot leave a newer handover open.
+6. **The number is in every post and reminder.** `.senarai` lists the chats waiting and those staff hold; `.bantu` lists the commands. Other text in the group stays unanswered.
+7. **Permission.** In Admin, super_admin. In the group, being in the linked group, as for a supplier's group (ADR-125). The commands show only what the group's posts already show and never write to a customer. Who gave a chat back is logged.
+
+**Consequence to track.** A chat staff started without a handover has no number, so it waits out the 12 hours. An order that is still failed or late is handed over again when the customer asks about it, by design (decision 6).
+
+### 2026-12-27 second addendum: "our website", reseller prices and the API
+
+**Context.** The first real answers after going Live. A customer asking what RM50 buys was asked twice which store they buy from. A reseller applicant asking for tier prices was told they are internal, although approved knowledge links the public price list. The prompt caused both.
+
+**Decision (founder).**
+1. **An unknown store is "website kami"** (revises the 2026-11-30 addendum, point 3). The assistant never asks which store, and never says or hints that the number serves several. Prices are "on our website". The Price List page holds wholesale prices, so it is never mentioned to a customer asking what a top-up costs (founder, the same day). It still gives no storefront link and names no store, since it does not know which one; a customer who asks for the address goes to staff.
+2. **Reseller tier prices are public.** The assistant sends the price list link from the approved knowledge. What our stock costs us, our margin and our suppliers stay secret, and the text check is unchanged.
+3. **The API is for staff, for now.** The assistant answers the rest and hands over any question about API access, keys, fees or documentation.
+
+### 2026-12-27 third addendum: the open order of a customer who named none
+
+**Context.** PG-G3DLT4ZD6XQO (RM259.29) was delivered in part. Its customer wrote "kenapa dapat 3 ribu uc je" with no order number, so decision 6 (a failed order always reaches a person) had nothing to read. The assistant said to wait, and staff learned of it from the panel, nine hours after payment.
+
+**Decision** (approved by the founder on the condition of a stress test).
+1. **The lookup.** When neither the burst nor the last two hours name an order, `CsChatContext::openOrderOf()` finds the sender's open order by checkout phone: the number WhatsApp shows, else the one OpenWA has proven the hidden chat to be (`whatsapp_contacts`, ADR-116 2026-11-03 addendum). Nothing new is stored and nobody is newly opted in.
+2. **Open** means paid, storefront, not a test, and not `closed()` (delivered or compensated, ADR-124). An order that failed and got its voucher is over. The one that needs a person wins, else the newest.
+3. **It joins the existing path** as the burst's order number: the same facts, brand, region and handover, with the order's number in the group post.
+4. **A looked-up order may not be the subject.** The model is told the customer named none. Decision 6 is still applied by code, but only when the answer's topic is order status, order failed or payment, so "660 uc berapa?" is answered.
+5. **A named order always wins.** Nothing is looked up then.
+6. **No proven number, or no open order:** the assistant asks for the order number in its first reply, and never only says to wait.
+
+**Stress test (read-only production, 535 questions since 2026-11-27).** 311 named no order. A proven chat with an order open at that moment: 35.
+- *First design, rejected:* following order numbers named earlier in the chat to that customer's newest order. It adds 2 cases to the 35, needs a second identity rule, and rests on whoever typed the number, not on proof.
+- *Rejected:* asking OpenWA for the number behind every hidden chat. It only answers phone to chat, and each question is a contact query on an unofficial number.
+- *The wrong person:* a chat is tied only by OpenWA's own answer, and that account already receives the order's receipts.
+- *A customer who checks out with another number* is not found; rule 6 covers them.
+- *Load:* one indexed read per question without a number. `orders.customer_phone_msisdn` gets its index here; the admin order search reads the same column.
+
+**Consequence to track.** 250 of the 311 came from chats with no proven number. Each order number a customer sends proves one more.

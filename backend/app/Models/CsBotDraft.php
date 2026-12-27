@@ -52,6 +52,13 @@ class CsBotDraft extends Model
         $query->whereHas('notification', fn (Builder $q) => $q->whereIn('status', self::ANSWERED));
     }
 
+    /** @param  Builder<self>  $query */
+    #[Scope]
+    protected function givenBack(Builder $query): void
+    {
+        $query->whereIn('cs_handover_id', CsHandover::query()->whereNotNull('returned_at')->select('id'));
+    }
+
     public function notification(): BelongsTo
     {
         return $this->belongsTo(CustomerNotification::class, 'customer_notification_id');

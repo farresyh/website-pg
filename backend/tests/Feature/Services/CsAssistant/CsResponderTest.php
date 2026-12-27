@@ -14,10 +14,13 @@ use App\Models\CsMessage;
 use App\Models\CustomerNotification;
 use App\Models\Order;
 use App\Models\PlatformSettings;
+use App\Models\Voucher;
+use App\Models\WhatsappContact;
 use App\Models\WhatsAppGroup;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\CsAssistant\CsChatContext;
 use App\Services\CsAssistant\CsResponder;
+use App\Services\CsAssistant\Handover\CsHandovers;
 use App\Services\Llm\ChatModel;
 use App\Services\Llm\ChatModelException;
 use App\Services\Llm\ChatModels;
@@ -181,6 +184,78 @@ class CsResponderTest extends TestCase
 
         $this->assertSame('handover', $draft->action);
         $this->assertSame('order_failed', $draft->handover_reason);
+    }
+
+    /** A paid order of the customer in chat 99@lid, whose number WhatsApp hides but has proven to be PHONE. */
+    private function openOrder(array $extra = []): Order
+    {
+        WhatsappContact::query()->firstOrCreate(['chat_id' => '99@lid'], ['phone' => self::PHONE, 'opted_in_at' => now(), 'opt_in_source' => WhatsappContact::SOURCE_LID_MATCH]);
+
+        return Order::factory()->create($extra + [
+            'customer_phone_msisdn' => self::PHONE, 'payment_status' => PaymentStatus::Paid, 'paid_at' => now()->subMinutes(82),
+            'delivery_status' => DeliveryStatus::PartiallyDelivered,
+        ]);
+    }
+
+    private function asks(string $text, ?string $phone = null): ?CsBotDraft
+    {
+        return $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, $text, '2026-11-05 03:59:00'), $phone);
+    }
+
+    /** PG-G3DLT4ZD6XQO, 2026-12-27: half the order failed, the bot said to wait and staff heard nothing. */
+    public function test_a_failed_order_the_customer_did_not_name_still_reaches_staff(): void
+    {
+        $order = $this->openOrder();
+        $fake = $this->answer(['reply' => 'Tunggu beberapa minit ya', 'category' => 'order_status']);
+
+        $draft = $this->asks('kenapa dapat 3 ribu uc je');
+
+        $this->assertSame(['handover', 'order_failed'], [$draft->action, $draft->handover_reason]);
+        $this->assertSame([$order->order_number], $draft->order_numbers);
+        $this->assertSame($order->affiliate_id, $draft->affiliate_id);
+        $this->assertStringContainsString('did not name an order', $fake->requests[0]->messages[0]['text']);
+        $this->assertStringNotContainsString($order->order_number, $fake->requests[0]->messages[0]['text']);
+    }
+
+    public function test_a_found_order_never_takes_over_a_question_about_something_else(): void
+    {
+        $this->openOrder();
+        $this->answer(['reply' => 'Harga ada di website kami boss', 'category' => 'price_package']);
+
+        $this->assertSame('reply', $this->asks('660 uc berapa?')->action);
+    }
+
+    public function test_only_an_open_order_of_the_proven_customer_is_found(): void
+    {
+        $this->openOrder(['delivery_status' => DeliveryStatus::Delivered, 'delivered_at' => now()]);
+        $this->openOrder(['payment_status' => PaymentStatus::Pending, 'paid_at' => null, 'delivery_status' => DeliveryStatus::NotStarted]);
+        $this->openOrder(['is_test' => true]);
+        $this->openOrder(['customer_phone_msisdn' => '60199999999']);
+        $refunded = $this->openOrder(['delivery_status' => DeliveryStatus::Failed]);
+        Voucher::query()->create(['order_id' => $refunded->id, 'affiliate_id' => $refunded->affiliate_id, 'code' => 'VC-TEST000001', 'customer_email' => 'a@example.com', 'amount' => 1000, 'remaining' => 1000, 'status' => 'active', 'reason' => 'order failed']);
+
+        $this->assertNull(CsChatContext::openOrderOf(new WhatsAppRecipient(null, '99@lid')));
+
+        $processing = $this->openOrder(['delivery_status' => DeliveryStatus::Pending, 'paid_at' => now()]);
+        $this->assertSame($processing->order_number, CsChatContext::openOrderOf(new WhatsAppRecipient(null, '99@lid')));
+        $this->assertSame($processing->order_number, CsChatContext::openOrderOf(WhatsAppRecipient::phone(self::PHONE)), 'a number WhatsApp shows needs no proof');
+        $this->assertNull(CsChatContext::openOrderOf(new WhatsAppRecipient(null, '77@lid')), 'a chat nobody has proven finds nothing');
+
+        $failed = $this->openOrder(['delivery_status' => DeliveryStatus::Failed]);
+        $this->openOrder(['delivery_status' => DeliveryStatus::Pending, 'paid_at' => now()]);
+        $this->assertSame($failed->order_number, CsChatContext::openOrderOf(new WhatsAppRecipient(null, '99@lid')), 'the one that needs a person wins');
+    }
+
+    public function test_an_order_the_customer_named_is_never_swapped_for_another(): void
+    {
+        $this->openOrder();
+        $named = Order::factory()->create(['payment_status' => PaymentStatus::Paid, 'delivery_status' => DeliveryStatus::Delivered]);
+        $this->answer(['category' => 'order_status']);
+        $last = $this->msg(CsMessage::SENDER_CUSTOMER, '[ORDER] dah siap ke', '2026-11-05 03:59:00', ['order_numbers' => [$named->order_number]]);
+
+        $draft = $this->respond($last, null);
+
+        $this->assertSame([[$named->order_number], 'reply'], [$draft->order_numbers, $draft->action]);
     }
 
     public function test_reaching_the_daily_cap_switches_the_mode_off_and_drafts_nothing(): void
@@ -475,6 +550,28 @@ class CsResponderTest extends TestCase
         $this->live();
 
         $this->assertSame('model_error', $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'hai', now()->subMinutes(20)->toDateTimeString()))->handover_reason);
+    }
+
+    public function test_a_question_staff_gave_back_is_not_asked_again_with_the_next_one(): void
+    {
+        Queue::fake();
+        $this->live();
+        $this->answer(['action' => 'handover', 'handover_reason' => 'wants_human', 'reply' => null]);
+        $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'nak cakap dengan orang', '2026-11-05 03:59:30'));
+        $handover = CsHandover::query()->sole();
+
+        $this->travelTo('2026-11-05 04:10:00');
+        $this->assertNull($this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'hello?', '2026-11-05 04:09:50')), 'staff have the chat');
+        $this->assertTrue(app(CsHandovers::class)->giveBack($handover));
+
+        $this->travelTo('2026-11-05 04:11:00');
+        $fake = $this->answer();
+        $draft = $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'boleh bayar guna fpx?', '2026-11-05 04:10:30'));
+
+        $this->assertSame("hello?\nboleh bayar guna fpx?", $draft->question);
+        $this->assertStringContainsString("Customer: nak cakap dengan orang\nTeam: (dealt with the request above", $fake->requests[0]->messages[0]['text']);
+        $this->assertNotNull($draft->customer_notification_id);
+        $this->assertSame(1, CsHandover::query()->count());
     }
 
     public function test_an_answer_that_never_went_out_is_handed_over_once(): void

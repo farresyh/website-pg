@@ -5520,3 +5520,50 @@ Model test run 4, the first with the credit back and 55 approved entries: no err
 - "Hello ..saya order 345 diamond" got an English answer. An opening greeting no longer decides the language.
 
 **Fixed (`fix/cs-failed-payment-wording`).** The new wording against real Haiku: 45 of 45 right over nine questions, five times each. Not proven: a real answer reaching a customer, and a real post in the CS Staff group; both need Live.
+
+## 2026-12-27 — The CS assistant is Live (item 158)
+
+**Release.** `staging`→`main`, PR #1250 (merge `a80e26e5`), approved by the founder: #1249 only. Verified on production (read-only): the new code is live, health is green, Horizon runs, failed jobs unchanged at 228.
+
+**Live.** The founder switched it on at 00:01 (Malaysia), every category on. Proven with the founder's test chat:
+- A first message was answered in 38 seconds (30 of them the wait for the customer to finish), status sent.
+- "nak cakap dengan orang" opened handover 1; the customer got the handover text and the founder saw the post in the CS Staff group.
+- A message in a chat the CS number had written in that day got no answer: the 12-hour takeover works.
+
+**Not proven yet:** a staff reply closing a handover, and the 30-minute reminder.
+
+## 2026-12-27 — Staff give a chat back to the assistant (item 158)
+
+Asked by the founder after the first real handover. Design: ADR-136 2026-12-27 addendum. A button in Admin → CS Knowledge → Handovers (with a new "With staff" list), and `.bot 12`, `.senarai` and `.bantu` in the CS Staff group. One nullable column, `cs_handovers.returned_at`.
+
+**Found while building.** A handed-over question stayed open in the conversation, so a chat given back within two hours would have been handed over again by the same old words. A test covers it, and fails without the fix. The real Haiku, asked in memory with nothing sent or stored, then showed the same fault through the chat history; one line there fixes it (ADR-136 2026-12-27 addendum, 4).
+
+**Checked.** The handover tests on sqlite and on real MySQL, the existing two-worker test, phpstan, and the Admin screen in a browser against made-up data.
+
+**Also proven on production (read-only):** a staff reply closed handover 1 (00:25 Malaysia), 11 seconds after it was sent. **Not proven yet:** the 30-minute reminder, and the new commands in the real group.
+
+## 2026-12-27 — The member saving on a promo-code order (item 238)
+
+`BuyerPromo::membership()` took the promo off `selling_price`, which is already after it, in the MYR figure and in the order's own currency. The order status page, the payment receipt email and the WhatsApp receipt therefore showed too small a saving, or none. Display only: no price, charge, profit or ledger row reads it (ADR-055 2026-12-27 addendum).
+
+**Checked.** Every reader of `promo_discount_sen` and `chargeMoney()['promo']` was read: the receipt email adds the promo back on purpose, and no other place takes it off twice. The old test built an order checkout never stores (price before the promo, plus a promo); it now uses a real one, with a second test for a Singapore order. Both failed before the fix. Backend suite (5,282) and phpstan pass. Not seen on a real promo order.
+
+## 2026-12-27 — CS assistant: "our website", the reseller price list (item 158)
+
+The first nine Live answers were read with the founder: no errors, but none of the three real customers was helped well. Two causes were in the prompt and are fixed (ADR-136 2026-12-27 second addendum).
+
+**The third is open.** A customer whose PUBG order had one part failed (PG-G3DLT4ZD6XQO) wrote "kenapa dapat 3 ribu uc je" with no order number, was told to wait, and staff heard nothing. The order was completed at 11:55, nine hours after payment. It gets its own PR.
+
+**Checked.** Tests red first. The real Haiku answered eight invented questions, three times each, and three of them again after a wording change, in memory on production with nothing sent or stored (about USD 0.05): no store question, no hint of several stores, the price list each time a reseller price was asked, the API to staff, cost still refused.
+
+**Knowledge:** two knowledge entries, changed on production the same day with the founder's approval (a second run changed nothing; the old text is kept off the repo): 19 said where the API docs are, and 58 sent every customer who asks a price to the Price List page, which is wholesale (and does not exist on PajoStore). The prompt alone does not overrule 58: with it unchanged, two of three English questions were still sent there; with it corrected, none of 18.
+
+**Found on the way.** `game_info` returned the first three matches by name, so "Mobile Legends" never listed Malaysia's, and "86 diamond ml berapa?" went to staff in three of four tries on the live code. Malaysia's comes first now, then Global.
+
+## 2026-12-27 — CS assistant: a failed order reaches staff without its number (item 158)
+
+The third fault of the first Live answers (PG-G3DLT4ZD6XQO). Design and stress test: ADR-136 2026-12-27 third addendum. The stress test replaced the first design with the chat-to-phone proof already kept in `whatsapp_contacts`. One migration: an index on `orders.customer_phone_msisdn`.
+
+**Checked.** Tests red first, the backend suite and phpstan. The lookup ran read-only on production over every proven chat. The real Haiku, asked in memory with nothing sent or stored (about USD 0.05): six of six messages about a failed or partial order went to staff, three of three about a late one too, and price, account and thank-you messages were answered without mentioning the order. With no order found, "dapat 3 ribu uc je" was still told to wait 30 minutes first in two of three tries, because knowledge entry 33 said so.
+
+**Entry 33, changed on production the same day** with the founder's approval (a second run changed nothing; the old text is kept off the repo): it asks for the order number and a screenshot first, and no longer says to wait 30 minutes. The live assistant then asked for the number at once in five of six tries; one English answer said to log in again first, then send it.
