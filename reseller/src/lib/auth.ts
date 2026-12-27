@@ -2,8 +2,8 @@
  * Cookie + client-session shapes for the reseller portal. Mirrors
  * `admin/src/lib/auth.ts` — the httpOnly cookie is presence-only (drives
  * `proxy.ts`'s optimistic redirect, never a security boundary; Laravel's
- * `affiliate` guard enforces on every request), the real bearer token
- * lives in `sessionStorage` (`lib/session.ts`), per ADR-009.
+ * `affiliate` guard enforces on every request); where the real sign-in
+ * lives is in `lib/session.ts`.
  */
 
 // ADR-072 PR-A: kept as-is deliberately — renaming the storage/cookie key
@@ -21,6 +21,7 @@ export const SESSION_COOKIE_NAME = "kerox_reseller_session";
  * response happened to be non-null.
  */
 export interface AffiliateSessionPayload {
+  /** Empty for a reseller: its sign-in is in a cookie (ADR-159). */
   token: string;
   affiliate_user_id: number;
   owner_type: "affiliate" | "reseller";

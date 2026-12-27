@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api-client";
-import { clearClientSession, getClientSession } from "@/lib/session";
+import { signOut } from "@/lib/sign-out";
 
 // PasswordBroker collapses wrong / expired (24h) / already-used token into
 // one identical 422 on the `email` field — there is nothing to distinguish
@@ -90,17 +90,9 @@ export default function SetPasswordPage() {
       // An invite can be opened while another partner is signed in. Clear
       // that old token and the presence-only cookie before visiting /login;
       // otherwise proxy.ts redirects straight back to the old dashboard.
-      const previousSession = getClientSession();
-      const logoutResponse = await fetch("/api/logout", {
-        method: "POST",
-        headers: previousSession
-          ? { Authorization: `Bearer ${previousSession.token}` }
-          : {},
-      });
-      if (!logoutResponse.ok) {
+      if (!(await signOut())) {
         throw new Error("Could not clear the previous portal session.");
       }
-      clearClientSession();
       router.replace("/login?message=Password+set.+You+can+now+sign+in.");
     } catch (err) {
       if (saved) {
