@@ -1219,7 +1219,8 @@ before building.
 
      **Later:** drop the old grading columns once their rows have aged out (about
      2027-03-26, PR 3 build notes). Local OCR of receipts (decision 34).
-     **Optional:** match the sender's WhatsApp number to the checkout phone.
+     **Not possible:** matching the sender's WhatsApp number to the checkout phone
+     (WhatsApp hides it; ADR-136 2026-12-27 second addendum).
 
 162. **Gamevion v2 API** ([ADR-137](./adr/ADR-137-gamevion-v2-api.md), money-critical). All code is live: #701–#704 released via #705, and the sync scope fix (#706) via #707. **Trigger: the founder decides to use Gamevion.** Decided 2026-11-07: not yet, so the repoint stops at 6 of 71 packages, and all 71 stay off.
 

@@ -1,6 +1,6 @@
 # ADR-136: Customer-support assistant on the CS WhatsApp number — answers from approved knowledge, learns only through admin approval, hands order problems to a human
 
-> **Standing (2026-12-27):** In force; staff may give a chat back before the takeover ends, in Admin or in the CS Staff group (2026-12-27 addendum); Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-27):** In force; staff may give a chat back before the takeover ends, in Admin or in the CS Staff group (2026-12-27 addendum); an unknown store is "our website" and reseller tier prices are public (2026-12-27 second addendum); Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-11-03, by the founder after four grill rounds (Q1–Q18) and a stress test against the real code (Q19–Q21 and the fixes in decision 33). Decisions 1–34 were made with the founder in Malay. The model itself is chosen at build time by decision 28's test. Not money-critical: the assistant reads order status and never writes money, orders or vouchers. PRD §16 item 158.
 
@@ -411,3 +411,14 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 7. **Permission.** In Admin, super_admin. In the group, being in the linked group, as for a supplier's group (ADR-125). The commands show only what the group's posts already show and never write to a customer. Who gave a chat back is logged.
 
 **Consequence to track.** A chat staff started without a handover has no number, so it waits out the 12 hours. An order that is still failed or late is handed over again when the customer asks about it, by design (decision 6).
+
+### 2026-12-27 second addendum: "our website", reseller prices and the API
+
+**Context.** The first real answers after going Live. A customer asking what RM50 buys was asked twice which store they buy from. A reseller applicant asking for tier prices was told they are internal, although approved knowledge links the public price list. The prompt caused both.
+
+**Decision (founder).**
+1. **An unknown store is "website kami"** (revises the 2026-11-30 addendum, point 3). The assistant never asks which store, and never says or hints that the number serves several. Prices are "on the Price List page of our website". It still gives no storefront link and names no store, since it does not know which one; a customer who asks for the address goes to staff.
+2. **Reseller tier prices are public.** The assistant sends the price list link from the approved knowledge. What our stock costs us, our margin and our suppliers stay secret, and the text check is unchanged.
+3. **The API is for staff, for now.** The assistant answers the rest and hands over any question about API access, keys, fees or documentation.
+
+**Rejected.** Finding the customer's order by their WhatsApp number: WhatsApp gives us only a privacy id, never the number, in all 323 chats of the last 30 days.
