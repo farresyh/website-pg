@@ -5644,3 +5644,10 @@ An audit of the reseller backlog (items 104, 151, 152) found two ways the test t
 - **API tester:** Check Status is a re-submit on Digiflazz, so it is blocked live in production mode like Create Order, and the message no longer advises switching a live supplier to testing mode ([ADR-054](./adr/ADR-054-developer-raw-api-tester-dev-1-2-mui-11.md) 2026-12-27 addendum).
 - **Partner docs and the API-key message** said a new reseller can order in the portal; it can't. They now name the API and the WhatsApp bot. The examples gained the missing `held_until` and `available_at`.
 - **Backlog:** the founder's order for the reseller work, with 239 (ordering in the portal), 240 (partnership page) and 241 (new API tester).
+
+## 2026-12-28 — Portal ordering, step 1: two shared seams, no behaviour change
+
+First step of [ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md), whose design was settled with the founder the same day (an emailed code instead of an authenticator app, a two-day sign-in, a 24-hour wait after a password reset).
+
+- `OneTimeCode`: the emailed 6-digit code's rules, out of the membership `OtpService`, which now only says whose code it is.
+- `ResellerPlayerCheck`: the bot's `.checkid` and `.order` each held a copy of the same ID, region and zone check; one class now, ready for the portal. The storefront's check has different states and stays as it is.
