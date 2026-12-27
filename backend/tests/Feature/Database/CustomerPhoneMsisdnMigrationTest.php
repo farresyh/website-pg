@@ -19,6 +19,9 @@ class CustomerPhoneMsisdnMigrationTest extends TestCase
         // The masked report view (ADR-155) reads the column; put the earlier view back around the rerun.
         $views = require database_path('migrations/2026_12_25_100006_mask_contact_in_llm_report_views.php');
         $views->down();
+        // SQLite does not drop a column an index still reads (ADR-136 2026-12-27 third addendum's index).
+        $index = require database_path('migrations/2026_12_31_110000_index_orders_customer_phone_msisdn.php');
+        $index->down();
         $migration = require database_path('migrations/2026_12_13_100000_add_customer_phone_msisdn.php');
         $migration->down();
 
@@ -36,6 +39,7 @@ class CustomerPhoneMsisdnMigrationTest extends TestCase
         }
 
         $migration->up();
+        $index->up();
         $views->up();
 
         foreach ($phones as $raw => $msisdn) {
