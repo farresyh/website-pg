@@ -156,6 +156,7 @@ final class ReportAssistantService
         llm_report_vouchers — store-credit vouchers (never their codes).
           - voucher_id, source, status, currency, amount, remaining (MYR sen book, also for a foreign voucher)
           - expires_at, revoked_at, order_id, affiliate_id, campaign_id, created_at
+          - charged_affiliate_id: the affiliate whose balance paid for it (null: not an affiliate's cost)
 
         llm_report_memberships — one row per membership.
           - membership_id, member_email_masked, plan_name, status, region, affiliate_id, cycle_started_at, quota_remaining_minor, expires_at, created_at

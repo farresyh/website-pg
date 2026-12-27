@@ -4,6 +4,7 @@ namespace App\Services\Accounting;
 
 use App\Models\AccountingPeriodClose;
 use App\Models\BudgetEnvelopePosting;
+use App\Services\Voucher\AffiliateVoucherCost;
 use Illuminate\Support\Collection;
 
 /**
@@ -257,7 +258,8 @@ final class AccountantStatements
      * Decision 17, direct method: each journal line but Bank, sign flipped (a
      * credit is cash in), summed by its cash flow line. An expense a director
      * paid personally moved no cash, so it is taken out of both its expense
-     * line and the director loans and listed as a non-cash item (IAS 7.43).
+     * line and the director loans and listed as a non-cash item (IAS 7.43);
+     * a voucher an affiliate paid for is treated the same (ADR-158).
      * Marketing vouchers and tier fees taken from earnings net to nothing
      * within their own line, and are listed too.
      *
@@ -318,8 +320,21 @@ final class AccountantStatements
             $out[$line] = ($out[$line] ?? 0) + $sen;
             $out['director_loans'] = ($out['director_loans'] ?? 0) - $sen;
         }
+        $vouchers = $this->affiliateVouchers($close);
+        $out['affiliates'] = ($out['affiliates'] ?? 0) + $vouchers;
+        $out['customers'] = ($out['customers'] ?? 0) - $vouchers;
 
         return $out;
+    }
+
+    /**
+     * ADR-158 decision 29: vouchers affiliates paid for in the month, less
+     * what came back. The claim moved from the affiliate to a customer; no
+     * cash did. A closed month's ledger rows can't change.
+     */
+    private function affiliateVouchers(AccountingPeriodClose $close): int
+    {
+        return -(int) AffiliateVoucherCost::entriesBetween(...MonthlyAccountingSummaryService::monthBounds($close->period_month->year, $close->period_month->month))->sum('amount');
     }
 
     /**
@@ -352,6 +367,7 @@ final class AccountantStatements
         return array_values(array_filter([
             ['label' => 'Expenses paid personally by directors, added to their loans', 'month' => array_sum($this->directorPaid($close))],
             ['label' => 'Marketing vouchers issued to customers, net of balances returned', 'month' => (int) ($lines['marketing_vouchers_envelope_sen'] ?? 0)],
+            ['label' => 'Vouchers affiliates paid for from their earnings, net of balances returned', 'month' => $this->affiliateVouchers($close)],
             ['label' => 'Affiliate tier fees taken from affiliate earnings', 'month' => (int) ($lines['affiliate_tier_fees_sen'] ?? 0)],
         ], fn (array $l) => $l['month'] !== 0));
     }

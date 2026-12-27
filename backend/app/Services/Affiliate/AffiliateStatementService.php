@@ -122,7 +122,7 @@ final class AffiliateStatementService
             // Anything else, so a future writer can never make the statement fail to tally (decision 3).
             'adjustments' => $entries->diffKeys($commission)
                 ->reject(fn (LedgerEntry $e) => in_array($e->type, ['affiliate_tier_fee', 'withdrawal'], true))
-                ->map(fn ($e) => $dated($e, ['reason' => $e->reason ?? Str::headline($e->type), 'order' => $orders[$e->reference_id]->order_number ?? null]))->values()->all(),
+                ->map(fn ($e) => $dated($e, ['reason' => $e->reason ?? Str::headline($e->type), 'order' => $e->reference_type === 'order' ? $orders[$e->reference_id]->order_number ?? null : null]))->values()->all(),
             'closing_sen' => $closing,
             'note' => match (true) {
                 $ticket !== null => ['kind' => 'ticket', 'ticket' => $ticket->id, 'amount_sen' => (int) $ticket->amount, 'remaining_sen' => $closing - (int) $ticket->amount],

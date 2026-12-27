@@ -38,7 +38,7 @@ class EventPromoController extends Controller
             'promos' => $promos->map(fn (EventPromo $p) => [...$this->terms($p), ...$figures[$p->id]]),
             // The brands a new one can be made on.
             'brands' => Affiliate::query()->where('status', 'active')->orderByDesc('is_primary')->orderBy('business_name')->get()
-                ->map(fn (Affiliate $a) => ['id' => $a->id, 'name' => $a->business_name, 'paid_by_affiliate' => EventPromoService::affiliatePays($a)]),
+                ->map(fn (Affiliate $a) => ['id' => $a->id, 'name' => $a->business_name, 'paid_by_affiliate' => $a->paysForDiscounts()]),
         ]);
     }
 
@@ -95,7 +95,7 @@ class EventPromoController extends Controller
     {
         $data = $request->validated();
         $brand = Affiliate::query()->findOrFail($data['affiliate_id']);
-        $paidByAffiliate = EventPromoService::affiliatePays($brand);
+        $paidByAffiliate = $brand->paysForDiscounts();
 
         $probe = new PromoCode($request->safe(['discount_percent', 'max_discount_sen']));
         $probe->setRelation('campaign', (new Campaign)->forceFill([

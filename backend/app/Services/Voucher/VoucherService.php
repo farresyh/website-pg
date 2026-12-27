@@ -2,6 +2,7 @@
 
 namespace App\Services\Voucher;
 
+use App\Models\Affiliate;
 use App\Models\Order;
 use App\Models\Voucher;
 use App\Models\VoucherCashRefund;
@@ -36,16 +37,15 @@ use LogicException;
  * (the storefront brand it was issued on) and is redeemable only on
  * that brand — issue() records it, preview()/redeem() take the
  * `Host`-resolved brand and reject a foreign-brand code, merge()
- * refuses to combine across brands. The liability itself always sits
- * on Platform regardless of the brand (issue()'s debit is unchanged) —
- * "which ledger absorbs a voucher on a reseller sale" is settled:
- * Platform does, always.
+ * refuses to combine across brands. An owned brand's voucher is paid by the
+ * platform; one on an affiliate's brand by that affiliate (ADR-158 decision
+ * 16). `VoucherCosts` holds both, and returns the unspent part to the payer.
  */
 final class VoucherService
 {
     public function __construct(
         private readonly LedgerService $ledger,
-        private readonly MarketingVoucherCost $marketingCost,
+        private readonly VoucherCosts $costs,
     ) {}
 
     /**
@@ -72,6 +72,8 @@ final class VoucherService
         ?int $campaignId = null,
         // ADR-154 2026-12-15 PR 5 addendum, point 1: a foreign order's compensation in its own units; `$amount` is its MYR book.
         ?Charge $charge = null,
+        // ADR-158 decision 16: how the affiliate agreed, when its balance pays.
+        ?string $agreementNote = null,
     ): Voucher {
         $foreign = $charge !== null && $charge->currency !== 'MYR';
         // Point 5: an admin-issued voucher stays MYR.
@@ -79,7 +81,19 @@ final class VoucherService
             throw new LogicException('Only a foreign order\'s compensation is issued in another currency.');
         }
 
-        return DB::transaction(function () use ($customerEmail, $customerPhone, $amount, $reason, $expiresAt, $createdBy, $approvedBy, $affiliateId, $orderId, $idempotencyKey, $campaignId, $charge, $foreign) {
+        $payerId = $orderId === null ? $this->affiliatePayer($affiliateId, $expiresAt, $agreementNote, $campaignId) : null;
+
+        return DB::transaction(function () use ($customerEmail, $customerPhone, $amount, $reason, $expiresAt, $createdBy, $approvedBy, $affiliateId, $orderId, $idempotencyKey, $campaignId, $charge, $foreign, $payerId, $agreementNote) {
+            if ($payerId !== null) {
+                $this->costs->affiliate->lock($payerId);
+                // A double submit waited here: the first one's voucher is the answer, not a refusal for the money it took.
+                $twin = $idempotencyKey === null ? null : Voucher::query()->where('idempotency_key', $idempotencyKey)->first();
+                if ($twin !== null) {
+                    return $twin;
+                }
+                $this->costs->affiliate->assertCanPay($payerId, $amount);
+            }
+
             $voucher = Voucher::query()->create([
                 'order_id' => $orderId,
                 // ADR-004 2026-11-12 addendum, decision 2: a sandbox order moved no real money.
@@ -87,6 +101,7 @@ final class VoucherService
                     ? Voucher::SOURCE_CUSTOMER_CASH
                     : Voucher::SOURCE_GIFT,
                 'affiliate_id' => $affiliateId,
+                'charged_affiliate_id' => $payerId,
                 'code' => $this->generateCode(),
                 'idempotency_key' => $idempotencyKey,
                 'customer_email' => $customerEmail,
@@ -100,6 +115,7 @@ final class VoucherService
                 'status' => 'active',
                 'expires_at' => self::endOfMalaysiaDay($expiresAt),
                 'reason' => $reason,
+                'agreement_note' => $payerId === null ? null : $agreementNote,
                 'created_by' => $createdBy,
                 'approved_by' => $approvedBy,
                 'campaign_id' => $campaignId,
@@ -109,14 +125,43 @@ final class VoucherService
             // voucher is a platform cost. A compensation voucher (issued for
             // an order, `Voucher::scopeCompensation()`) is the customer's own
             // cash already held, so it never debits the platform ledger.
-            if ($orderId === null) {
+            if ($payerId !== null) {
+                // ADR-158 decision 16: an affiliate's voucher leaves its own balance, and none of our books.
+                $this->costs->affiliate->charge($voucher, $createdBy);
+            } elseif ($orderId === null) {
                 $this->ledger->credit(LedgerOwnerType::Platform, null, -$amount, 'voucher_issued', 'voucher', $voucher->id, $createdBy);
                 // ADR-153 decision 4: a marketing voucher's face comes out of its envelope at once.
-                $this->marketingCost->charge($voucher, $createdBy);
+                $this->costs->marketing->charge($voucher, $createdBy);
             }
 
             return $voucher;
         });
+    }
+
+    /**
+     * ADR-158 decisions 16 and 18: the affiliate whose balance pays for an
+     * admin-issued voucher on this brand, or null on our own. Outside the
+     * issue's transaction: its first read must be the balance lock.
+     */
+    private function affiliatePayer(int $affiliateId, ?string $expiresAt, ?string $agreementNote, ?int $campaignId): ?int
+    {
+        if (! Affiliate::query()->findOrFail($affiliateId)->paysForDiscounts()) {
+            return null;
+        }
+
+        $refusals = array_filter([
+            'expires_at' => $expiresAt === null ? 'A voucher the affiliate pays for needs an expiry date, so its unspent part always goes back.' : null,
+            'agreement_note' => blank($agreementNote) ? 'Write how the affiliate agreed: its balance pays for this voucher.' : null,
+            'campaign_id' => $campaignId !== null ? 'A voucher the affiliate pays for can\'t be part of a KOL campaign.' : null,
+        ]);
+        if ($refusals !== []) {
+            throw ValidationException::withMessages($refusals);
+        }
+
+        // A balance can come from credits alone, with no account row to lock.
+        $this->ledger->openAccount(LedgerOwnerType::Affiliate, $affiliateId);
+
+        return $affiliateId;
     }
 
     /**
@@ -193,13 +238,18 @@ final class VoucherService
                 throw new InvalidVoucherException('These vouchers include credit with no expiry date, so the merged voucher can\'t have one.');
             }
 
+            // ADR-158 decision 18: its unspent part belongs to one affiliate's balance, on its own expiry.
+            if ($vouchers->contains(fn (Voucher $v) => $v->isAffiliatePaid())) {
+                throw new InvalidVoucherException('A voucher an affiliate paid for can\'t be merged.');
+            }
+
             // ADR-153 decision 1: a marketing voucher merges only with marketing vouchers charged to the same envelope.
             $marketing = $vouchers->map(fn (Voucher $v) => $v->isMarketing())->unique();
             if ($marketing->count() > 1) {
                 throw new InvalidVoucherException('A marketing voucher can only be merged with other marketing vouchers.');
             }
             if ($marketing->sole()) {
-                $envelopes = $vouchers->map(fn (Voucher $v) => $this->marketingCost->chargeEnvelopeId($v))->unique();
+                $envelopes = $vouchers->map(fn (Voucher $v) => $this->costs->marketing->chargeEnvelopeId($v))->unique();
                 if ($envelopes->count() !== 1 || $envelopes->first() === null) {
                     throw new InvalidVoucherException('These marketing vouchers were charged to different envelopes (or not charged yet), so they can\'t be merged.');
                 }
@@ -380,8 +430,8 @@ final class VoucherService
 
             $this->assertNoOpenRedemption($locked);
 
-            // ADR-153 decision 5: before the revoke is saved, so the balance is still the customer's.
-            $this->marketingCost->closeOut($locked, null, $adminUserId);
+            // ADR-153 decision 5, ADR-158 decision 17: before the revoke is saved, so the balance is still the customer's.
+            $this->costs->closeOut($locked, $adminUserId);
 
             $locked->update(['status' => 'revoked', 'revoked_at' => now(), 'revoked_reason' => $reason, 'revoked_by' => $adminUserId]);
 
@@ -630,8 +680,8 @@ final class VoucherService
                 'restored_at' => now(),
             ]);
 
-            // ADR-153 decision 5: after expiry nobody can spend it, so a marketing voucher's share comes back.
-            $this->marketingCost->returnRestored($redemption, $voucher, $restoredAmount);
+            // After expiry nobody can spend it, so the share goes back to whoever paid for the voucher.
+            $this->costs->returnRestored($redemption, $voucher);
         });
     }
 

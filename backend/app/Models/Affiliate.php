@@ -251,6 +251,16 @@ class Affiliate extends Model
     }
 
     /**
+     * ADR-158 decisions 9 and 16: an event promo or an admin's voucher on this
+     * brand is paid from its own balance. Asked once, when either is made, and
+     * frozen on it.
+     */
+    public function paysForDiscounts(): bool
+    {
+        return ! $this->is_owned;
+    }
+
+    /**
      * ADR-126 addendum decision 1: the global Joki switch AND this brand's
      * own `joki_enabled`, on an owned brand only (the admin forces it off
      * elsewhere; checked again here so no stale row sells joki).

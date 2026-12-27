@@ -39,7 +39,7 @@ class MarketingVoucherReturnConcurrencyTest extends TestCase
         $voucher = app(VoucherService::class)->issue('race@example.com', 4300, 'Room UC', now()->addDay()->toDateString(), $admin->id, null, $this->primaryAffiliate()->id);
         $voucher->forceFill(['expires_at' => now()->subMinute()])->save();
 
-        $runs = array_map(fn () => Process::path(base_path())->env(self::ENV)->start([PHP_BINARY, 'artisan', 'app:return-expired-marketing-vouchers']), [1, 2]);
+        $runs = array_map(fn () => Process::path(base_path())->env(self::ENV)->start([PHP_BINARY, 'artisan', 'app:return-expired-vouchers']), [1, 2]);
         foreach ($runs as $run) {
             $this->assertSame(0, $run->wait()->exitCode(), $run->errorOutput());
         }

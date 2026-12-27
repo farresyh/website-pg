@@ -290,7 +290,7 @@ final class CashPositionService
         return Voucher::query()
             ->outstandingAt($toExclusive)
             ->get()
-            ->map(fn (Voucher $voucher) => AccountingLine::make($voucher->code, "voucher:{$voucher->id}", $voucher->balanceAsOf($toExclusive), ['customer_email' => $voucher->customer_email]))
+            ->map(fn (Voucher $voucher) => AccountingLine::make($voucher->code, "voucher:{$voucher->id}", $voucher->owedAt($toExclusive), ['customer_email' => $voucher->customer_email]))
             ->filter(fn (array $l) => $l['amount_sen'] !== 0)
             ->values()->all();
     }

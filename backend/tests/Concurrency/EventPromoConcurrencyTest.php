@@ -2,6 +2,7 @@
 
 namespace Tests\Concurrency;
 
+use App\Models\AdminUser;
 use App\Models\Affiliate;
 use App\Models\EventPromo;
 use App\Models\Game;
@@ -9,6 +10,7 @@ use App\Models\LedgerEntry;
 use App\Models\Package;
 use App\Models\PromoCodeRedemption;
 use App\Models\Supplier;
+use App\Models\Voucher;
 use App\Models\Withdrawal;
 use App\Services\Affiliate\AffiliateFunds;
 use App\Services\Ledger\LedgerOwnerType;
@@ -86,6 +88,23 @@ class EventPromoConcurrencyTest extends TestCase
         $this->assertSame(30_000, app(LedgerService::class)->balance(LedgerOwnerType::Affiliate, $brand->id));
         $this->assertLessThanOrEqual(30_000, $paid + $held, json_encode($outcomes));
         $this->assertGreaterThan(0, $paid);
+    }
+
+    public function test_two_vouchers_racing_one_balance_never_take_more_than_it(): void
+    {
+        $brand = $this->affiliateWithBalance(30_000, feeSen: 0);
+        $admin = AdminUser::factory()->superAdmin()->create();
+        $voucher = fn (string $key) => fn (string $file) => ['app:affiliate-voucher-test-issue', (string) $brand->id, (string) $admin->id, '20000', $key, $file];
+
+        $outcomes = $this->race([$voucher('voucher-race-a'), $voucher('voucher-race-b')]);
+        $this->assertSame([1, 1], [$this->tally($outcomes, 'created'), $this->tally($outcomes, 'refused')], json_encode($outcomes));
+        $this->assertSame(10_000, app(LedgerService::class)->balance(LedgerOwnerType::Affiliate, $brand->id));
+
+        // The same form sent twice at once is one voucher, and no refusal.
+        $twice = fn (string $file) => ['app:affiliate-voucher-test-issue', (string) $brand->id, (string) $admin->id, '8000', 'voucher-race-same', $file];
+        $this->assertSame(['created', 'created'], $this->race([$twice, $twice]));
+        $this->assertSame(2_000, app(LedgerService::class)->balance(LedgerOwnerType::Affiliate, $brand->id));
+        $this->assertSame(2, Voucher::query()->count());
     }
 
     /** @return array{Game, Package} */

@@ -433,7 +433,7 @@ final class ReportService
      * (Path A) voucher counts too: the Monthly Summary expensed it when
      * issued, so what is unspent is owed. The affiliate filter is the
      * voucher's own brand; the region filter is its currency (a voucher is
-     * spent only in its own, ADR-154 decision 23). `balanceAsOf()` is the
+     * spent only in its own, ADR-154 decision 23). `owedAt()` is the
      * MYR book, so the sum never mixes currencies.
      */
     public function outstandingStoreCredit(ReportScope $scope): int
@@ -446,7 +446,7 @@ final class ReportService
             ->when($scope->affiliateId !== null, fn (Builder $q) => $q->where('affiliate_id', $scope->affiliateId))
             ->when($scope->region !== null, fn (Builder $q) => $q->where('currency', $scope->region->currency()))
             ->get()
-            ->sum(fn (Voucher $voucher) => $voucher->balanceAsOf($now));
+            ->sum(fn (Voucher $voucher) => $voucher->owedAt($now));
     }
 
     /**
