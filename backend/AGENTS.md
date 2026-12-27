@@ -14,7 +14,10 @@ Laravel-specific, loaded only when working inside `backend/`.
   `App\Services\Ledger\LedgerService` is the sole writer to `ledger_entries`.
   Anything that moves money (withdrawal approval, an admin-issued voucher,
   order profit) goes through it. A compensation voucher (issued for an
-  order) writes no ledger row (ADR-024 2026-10-12 addendum).
+  order) writes no ledger row (ADR-024 2026-10-12 addendum). An admin-issued
+  one is charged to our envelope or, on an affiliate's brand, to that
+  affiliate's balance; both payers are a `VoucherCost`, reached through
+  `VoucherCosts` (ADR-153, ADR-158).
 - **No refund in code to the payment method** (ADR-004) — a failed/refundable
   order becomes a store-credit `Voucher`, not a reversed payment. Since the
   2026-11-12 addendum a Super Admin may pay a `customer_cash` voucher's balance

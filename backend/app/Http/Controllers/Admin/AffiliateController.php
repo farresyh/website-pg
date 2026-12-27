@@ -32,6 +32,7 @@ use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipStatus;
 use App\Services\Partner\PartnerReadinessService;
 use App\Services\Seo\IndexNow;
+use App\Services\Voucher\AffiliateVoucherCost;
 use App\Services\Withdrawal\WithdrawalStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -516,6 +517,13 @@ class AffiliateController extends Controller
         if (app(AffiliateFunds::class)->heldSen($affiliate->id) > 0) {
             throw ValidationException::withMessages([
                 'affiliate' => ['This affiliate has an event promo that still holds money. End it and let its open orders finish before deleting.'],
+            ]);
+        }
+
+        // ADR-158: its unspent part would come back to an affiliate that is gone.
+        if (app(AffiliateVoucherCost::class)->affiliateHasOpenVouchers($affiliate->id)) {
+            throw ValidationException::withMessages([
+                'affiliate' => ['A customer can still use a voucher this affiliate paid for. Revoke it or wait until it is spent or expires, before deleting.'],
             ]);
         }
 

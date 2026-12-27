@@ -77,3 +77,9 @@ test("an order that earned less than nothing is a promo's cost, unless a reason 
   assert.equal(ledgerRow(row).detail, "Delivered order, promo discount above your margin");
   assert.equal(ledgerRow({ ...row, reason: "Wrong markup" }).detail, "Wrong markup");
 });
+
+test("a customer's voucher paid from the balance reads as one, and its row names it", () => {
+  const issued = ledgerRow({ type: "voucher_issued", amount: -3000, reference_type: "voucher", reason: "Voucher VC-ABC issued to a customer" });
+  assert.deepEqual(issued, { badge: { tone: "neutral", label: "Customer voucher" }, detail: "Voucher VC-ABC issued to a customer" });
+  assert.deepEqual(ledgerRow({ type: "voucher_returned", amount: 3000, reference_type: "voucher", reason: null }).badge, { tone: "success", label: "Voucher returned" });
+});

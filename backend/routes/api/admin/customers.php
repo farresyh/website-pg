@@ -47,6 +47,8 @@ Route::middleware('admin.role:super_admin,admin')->group(function () {
 Route::middleware('admin.role:super_admin')->prefix('vouchers')->group(function () {
     // ADR-153: which envelope pays marketing vouchers, and their default expiry.
     Route::patch('/marketing-settings', [VoucherController::class, 'updateMarketingSettings']);
+    // ADR-158: what an affiliate's balance can still pay, for the create form.
+    Route::get('/affiliates/{affiliate}/available', [VoucherController::class, 'availableBalance']);
     Route::patch('/{voucher}/revoke', [VoucherController::class, 'revoke'])->middleware('mfa.stepup');
     Route::post('/{voucher}/cash-refund', [VoucherController::class, 'refundInCash'])->middleware('mfa.stepup');
     Route::get('/{voucher}/cash-refund/proof', [VoucherController::class, 'downloadCashRefundProof']);

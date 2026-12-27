@@ -155,7 +155,7 @@ function PackageCheck({ brandId, percent, max, min }: { brandId: number; percent
     <div className="space-y-2 rounded-lg border border-border bg-subtle p-3 text-theme-xs text-ink-muted" aria-live="polite">
       {check.available_sen !== null && (
         <p>
-          Available in the affiliate&apos;s balance: <b className="font-medium text-ink">{rm(check.available_sen)}</b>, after payouts, other promos and tier fees.
+          Available in the affiliate&apos;s balance: <b className="font-medium text-ink">{rm(check.available_sen)}</b>, after payouts, event promos and tier fees.
         </p>
       )}
       {check.packages === 0 ? (

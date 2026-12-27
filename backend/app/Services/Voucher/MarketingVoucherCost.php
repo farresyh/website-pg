@@ -5,13 +5,13 @@ namespace App\Services\Voucher;
 use App\Models\BudgetEnvelopePosting;
 use App\Models\PlatformSettings;
 use App\Models\Voucher;
-use App\Models\VoucherRedemption;
 use App\Services\Accounting\BudgetEnvelopeService;
 use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,17 +19,21 @@ use Illuminate\Validation\ValidationException;
 /**
  * ADR-153: the one writer of a marketing voucher's cost. Issuing charges
  * its face to an envelope (decision 4); revoke, expiry and a restore after
- * expiry give the unspent part back to the envelope that was charged and
- * to the platform ledger, in one transaction, at most once per key
- * (decision 5). Per merge lineage both books always hold
+ * expiry give the unspent part back (VoucherCost) to the envelope that was
+ * charged and to the platform ledger, in one transaction, at most once per
+ * key (decision 5). Per merge lineage both books always hold
  * −(Σ face − Σ returned).
  *
  * Lock order: redemption → voucher → envelopes. `BudgetEnvelopeService::post()`
  * takes the envelope lock; callers here already hold the voucher.
  */
-final class MarketingVoucherCost
+final class MarketingVoucherCost extends VoucherCost
 {
-    public const LEDGER_RETURN = 'voucher_returned';
+    protected const KEY = 'marketing-voucher';
+
+    protected const LABEL = 'Marketing voucher';
+
+    private const CLOSE_OUT_KEYS = self::KEY.':%:close-out';
 
     public function __construct(
         private readonly BudgetEnvelopeService $envelopes,
@@ -49,61 +53,8 @@ final class MarketingVoucherCost
             "Marketing voucher {$voucher->code} issued — {$voucher->reason}",
             $by,
             voucherId: $voucher->id,
-            idempotencyKey: "marketing-voucher:{$voucher->id}:charge",
+            idempotencyKey: self::KEY.":{$voucher->id}:charge",
         );
-    }
-
-    /**
-     * Decision 5: what the customer could still spend comes back. A revoke
-     * (`$expiredAt` null) closes it now: call it before the revoke is saved;
-     * `remaining` is exact there, since revoke() refuses an open redemption.
-     * An expiry returns the balance at `expires_at`, dated that day. Nothing
-     * to return writes nothing.
-     */
-    public function closeOut(Voucher $voucher, ?CarbonInterface $expiredAt, ?int $by): ?BudgetEnvelopePosting
-    {
-        if (! $voucher->isMarketing()) {
-            return null;
-        }
-
-        $amount = $expiredAt === null ? $voucher->remaining : $voucher->load(['redemptions', 'mergeAsSource', 'cashRefund'])->balanceAsOf($expiredAt);
-
-        return $amount <= 0 ? null : $this->giveBack($voucher, $amount, $expiredAt ?? now(), "marketing-voucher:{$voucher->id}:close-out", "Marketing voucher {$voucher->code}: unspent part returned", $by);
-    }
-
-    /** Decision 5: a reserved redemption given back after the voucher expired. */
-    public function returnRestored(VoucherRedemption $redemption, Voucher $voucher, int $amount, ?int $by = null): ?BudgetEnvelopePosting
-    {
-        if (! $voucher->isMarketing() || ! $voucher->isExpired() || $amount <= 0) {
-            return null;
-        }
-
-        return $this->giveBack($voucher, $amount, now(), "marketing-voucher-restore:{$redemption->id}", "Marketing voucher {$voucher->code}: restored after it expired", $by);
-    }
-
-    /**
-     * Decision 6: every marketing voucher past its expiry, one per
-     * transaction. Run daily and before every month close.
-     *
-     * ponytail: rechecks every expired, not-yet-returned marketing voucher
-     * each run; a few hundred at most. Skip ones whose balance at expiry
-     * was zero if that ever grows.
-     *
-     * @return int how many returned something
-     */
-    public function sweepExpired(?CarbonInterface $until = null): int
-    {
-        $ids = Voucher::query()->marketing()
-            ->where('expires_at', '<', $until ?? now())
-            ->whereNotIn('status', ['merged', 'revoked'])
-            ->whereDoesntHave('envelopePostings', fn ($q) => $q->where('idempotency_key', 'like', 'marketing-voucher:%:close-out'))
-            ->pluck('id');
-
-        return $ids->filter(fn (int $id) => DB::transaction(function () use ($id) {
-            $voucher = Voucher::query()->lockForUpdate()->findOrFail($id);
-
-            return $this->closeOut($voucher, $voucher->expires_at, null) !== null;
-        }))->count();
     }
 
     /**
@@ -124,17 +75,16 @@ final class MarketingVoucherCost
             return 'Charge the marketing voucher'.($uncharged->count() > 1 ? 's' : '').' '.$uncharged->implode(', ').' to an envelope first (php artisan app:charge-marketing-vouchers).';
         }
 
-        $unreturned = Voucher::query()->marketing()
+        $unreturned = $this->withoutCloseOut($this->vouchers())
             ->where('expires_at', '<', $end)
             ->whereNotIn('status', ['merged', 'revoked'])
-            ->whereDoesntHave('envelopePostings', fn ($q) => $q->where('idempotency_key', 'like', 'marketing-voucher:%:close-out'))
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
             ->get()
             ->filter(fn (Voucher $v) => $v->balanceAsOf($v->expires_at) > 0)
             ->pluck('code');
 
         return $unreturned->isEmpty() ? null
-            : 'Return the unspent part of the expired marketing voucher'.($unreturned->count() > 1 ? 's' : '').' '.$unreturned->implode(', ').' first (php artisan app:return-expired-marketing-vouchers).';
+            : 'Return the unspent part of the expired marketing voucher'.($unreturned->count() > 1 ? 's' : '').' '.$unreturned->implode(', ').' first (php artisan app:return-expired-vouchers).';
     }
 
     /**
@@ -143,11 +93,7 @@ final class MarketingVoucherCost
      */
     public function envelopeHasOpenVouchers(int $envelopeId): bool
     {
-        return Voucher::query()->marketing()
-            ->where(fn ($q) => $q->where('status', 'active')->orWhereHas('redemptions', fn ($r) => $r->where('status', 'reserved')))
-            ->whereDoesntHave('envelopePostings', fn ($q) => $q->where('idempotency_key', 'like', 'marketing-voucher:%:close-out'))
-            ->get()
-            ->contains(fn (Voucher $v) => $this->chargeEnvelopeId($v) === $envelopeId);
+        return $this->open()->get()->contains(fn (Voucher $v) => $this->chargeEnvelopeId($v) === $envelopeId);
     }
 
     /**
@@ -158,7 +104,7 @@ final class MarketingVoucherCost
      */
     public function chargeEnvelopeId(Voucher $voucher): ?int
     {
-        $charge = BudgetEnvelopePosting::query()->where('idempotency_key', "marketing-voucher:{$voucher->id}:charge")->with('lines')->first();
+        $charge = BudgetEnvelopePosting::query()->where('idempotency_key', self::KEY.":{$voucher->id}:charge")->with('lines')->first();
         if ($charge !== null) {
             return $charge->lines->sole()->budget_envelope_id;
         }
@@ -173,12 +119,27 @@ final class MarketingVoucherCost
         return $ids->count() === 1 ? $ids->first() : null;
     }
 
-    private function giveBack(Voucher $voucher, int $amount, CarbonInterface $at, string $key, string $description, ?int $by): BudgetEnvelopePosting
+    protected function pays(Voucher $voucher): bool
+    {
+        return $voucher->isMarketing();
+    }
+
+    protected function vouchers(): Builder
+    {
+        return Voucher::query()->marketing();
+    }
+
+    protected function withoutCloseOut(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('envelopePostings', fn (Builder $q) => $q->where('idempotency_key', 'like', self::CLOSE_OUT_KEYS));
+    }
+
+    protected function giveBack(Voucher $voucher, int $amount, CarbonInterface $at, string $key, string $description, ?int $by): void
     {
         $envelopeId = $this->chargeEnvelopeId($voucher)
             ?? throw ValidationException::withMessages(['voucher' => ["Voucher {$voucher->code} was never charged to an envelope. Run php artisan app:charge-marketing-vouchers first."]]);
 
-        return DB::transaction(function () use ($voucher, $amount, $at, $key, $description, $by, $envelopeId) {
+        DB::transaction(function () use ($voucher, $amount, $at, $key, $description, $by, $envelopeId) {
             $posting = $this->envelopes->post(
                 EnvelopePostingType::MarketingVoucher,
                 [['budget_envelope_id' => $envelopeId, 'amount_sen' => $amount]],
@@ -192,8 +153,6 @@ final class MarketingVoucherCost
             if ($posting->wasRecentlyCreated) {
                 $this->ledger->credit(LedgerOwnerType::Platform, null, $amount, self::LEDGER_RETURN, 'voucher', $voucher->id, $by, $description, $key);
             }
-
-            return $posting;
         });
     }
 }

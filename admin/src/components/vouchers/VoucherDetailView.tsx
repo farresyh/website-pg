@@ -111,6 +111,12 @@ export default function VoucherDetailView({ detail, error, canRefund, canRevoke,
             <p className="text-theme-xs text-ink-muted">Brand</p>
             <p className="text-theme-sm text-ink">{voucher.affiliate?.business_name ?? "—"}</p>
           </div>
+          {voucher.charged_affiliate_id !== null && (
+            <div>
+              <p className="text-theme-xs text-ink-muted">Paid by</p>
+              <p className="text-theme-sm text-ink">The affiliate&apos;s balance</p>
+            </div>
+          )}
           <div>
             <p className="text-theme-xs text-ink-muted">Customer Email</p>
             <p className="text-theme-sm text-ink">{voucher.customer_email}</p>
@@ -142,6 +148,12 @@ export default function VoucherDetailView({ detail, error, canRefund, canRevoke,
             {voucher.reason}
           </p>
         </div>
+        {voucher.agreement_note && (
+          <div className="mt-4">
+            <p className="text-theme-xs text-ink-muted">How the affiliate agreed</p>
+            <p className="mt-1 rounded-lg bg-subtle px-3 py-2 text-theme-sm text-ink">{voucher.agreement_note}</p>
+          </div>
+        )}
       </div>
 
       {voucher.cash_refund && (

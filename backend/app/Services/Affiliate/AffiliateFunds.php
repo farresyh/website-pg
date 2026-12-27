@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 
 /**
@@ -77,6 +78,18 @@ final class AffiliateFunds
             - $openTickets
             - $this->heldSen($affiliateId)
             - ($subscription === null ? 0 : $this->fees->feesDueBetween($subscription, $now, $now->startOfMonth()->addMonthNoOverflow()));
+    }
+
+    /** Decision 13: the one refusal of a change that needs more than is available; `$field` is the form's. */
+    public static function refuseAbove(int $neededSen, int $availableSen, string $field): void
+    {
+        if ($neededSen > $availableSen) {
+            throw ValidationException::withMessages([$field => [sprintf(
+                'This needs RM%s of the affiliate\'s balance, and only RM%s is available after payouts, event promos and tier fees.',
+                number_format($neededSen / 100, 2),
+                number_format(max(0, $availableSen) / 100, 2),
+            )]]);
+        }
     }
 
     /** Every promo this affiliate pays for: what its orders may still take from the balance. */

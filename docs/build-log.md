@@ -5596,3 +5596,17 @@ ADR-158 decisions 11, 15, 21, 22 and 28, and its second 2026-12-27 addendum. Rel
 **Found in the browser.** A refused save showed its message above a scrolled form, out of sight; it is beside the button now. An order that cost the affiliate money read "Correction to an order's margin" in its history; it says the discount was above the margin.
 
 **Checked.** Red-first API, statement and preview tests; the accounting proof as a permanent test; the backend suite; the four races again on real MySQL. In a throwaway system, through the real screens: a budget above the balance refused, a promo made, two orders paid and delivered and one left unpaid, a second use refused, then an edit and an end. The balance (RM298.70), the hold (RM24.58, then RM0.55) and available agreed in the admin and the portal.
+
+## 2026-12-27 — Event promos, PR 3: the affiliate's voucher (item 171)
+
+ADR-158 decisions 16 to 18, 20 and 29, and its third 2026-12-27 addendum. The last of the three; they release together.
+
+- **Admin:** Create Voucher offers the affiliates' shops to a Super Admin. The form says who pays, shows what is available and asks how the affiliate agreed. The list and the detail page show "Paid by the affiliate"; such a voucher has no merge box.
+- **Money:** the face leaves the affiliate's balance at issue; the unspent part comes back once, on a revoke, on expiry or on a late restore. No platform row, no envelope, no profit.
+- **Accounting:** the voucher stays a customer's claim until its return is written. The cash flow lists it as a non-cash item, and the Transaction Register (so the month-end pack too) has a row for each issue and return.
+- **Portal and statement:** "Customer voucher" and "Voucher returned" rows, with the voucher's code only.
+- One migration: `vouchers.charged_affiliate_id` and `agreement_note`; the report assistant's voucher view shows the payer.
+
+**Found on the way.** The commission statement could print an unrelated order's number beside a voucher row (same id, different table); fixed. The revoke dialog said the balance becomes this month's income, untrue for a marketing voucher since ADR-153; it now says where the money goes.
+
+**Checked.** Tests written with the code, the accounting proof over two month closes, the backend suite (5,346) and phpstan. On real MySQL in separate processes: two vouchers for one balance (one refused), and the same form sent twice at once (one voucher). In a throwaway system through the real screens: RM280 taken from RM300, a RM50 one refused with RM20 available, and after a revoke the balance back at RM300 in the portal. The revoke itself ran from the console there, since the screen needs MFA.
