@@ -8,11 +8,14 @@ use App\Models\CsBotDraft;
 use App\Models\CsMessage;
 use App\Models\CustomerNotification;
 use App\Models\Order;
+use App\Models\WhatsappContact;
 use App\Services\Affiliate\AffiliateStatus;
+use App\Services\Notification\WhatsAppRecipient;
 use App\Services\Order\PaymentStatus;
 use App\Services\Region\Region;
 use App\Support\BrandIdentity;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -157,6 +160,35 @@ final class CsChatContext
         return $facts->first(fn (array $f) => CsOrderSituation::of($f)->forcedHandover !== null)
             ?? $facts->firstWhere('payment_status', PaymentStatus::Paid->value)
             ?? $facts->first();
+    }
+
+    /**
+     * 2026-12-27 third addendum: the open order of a customer who named none.
+     * Open: paid, and neither delivered nor compensated. The number is what
+     * WhatsApp shows, else the one OpenWA has proven this hidden chat to be
+     * (ADR-116 2026-11-03 addendum); a chat nobody has proven finds nothing.
+     * One that needs a person wins, else the newest.
+     */
+    public static function openOrderOf(WhatsAppRecipient $customer): ?string
+    {
+        $phone = $customer->phone
+            ?? ($customer->chatId === null ? null : WhatsappContact::query()->where('chat_id', $customer->chatId)->value('phone'));
+
+        if ($phone === null) {
+            return null;
+        }
+
+        $orders = Order::query()
+            ->where('customer_phone_msisdn', $phone)
+            ->where('is_test', false)
+            ->whereNull('wallet_reseller_id')
+            ->where('payment_status', PaymentStatus::Paid)
+            ->whereNot(fn (Builder $q) => $q->closed())
+            ->with(['game:id,name,delivery_mode', 'package:id,name'])
+            ->latest('id')
+            ->get();
+
+        return ($orders->first(fn (Order $order) => CsOrderSituation::of(self::factsOf($order))->forcedHandover !== null) ?? $orders->first())?->order_number;
     }
 
     /** @return array{payment_status: string, delivery_status: string, minutes_since_paid: ?int, expected_minutes: ?int, package: ?string, game: ?string} */

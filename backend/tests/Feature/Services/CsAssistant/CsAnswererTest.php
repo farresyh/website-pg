@@ -325,6 +325,16 @@ class CsAnswererTest extends TestCase
         $this->assertSame(['Mobile Legends Malaysia', 'Mobile Legends Global', 'Mobile Legends Brazil'], array_column($games, 'name'));
     }
 
+    public function test_a_missing_top_up_with_no_order_asks_for_its_number_at_once(): void
+    {
+        $fake = $this->fake([FakeChatModel::json(['action' => 'reply', 'reply' => 'Boleh bagi nombor order boss?', 'category' => 'order_status', 'entry_ids' => []])]);
+
+        $this->draft(['uc tak cukup']);
+
+        $this->assertStringContainsString('ask for the order number', $fake->requests[0]->system);
+        $this->assertStringContainsString('never only tell them to wait', $fake->requests[0]->system);
+    }
+
     public function test_a_reply_with_no_words_is_a_model_error(): void
     {
         $this->fake([FakeChatModel::json(['action' => 'reply', 'reply' => ' ', 'category' => 'other', 'entry_ids' => []])]);

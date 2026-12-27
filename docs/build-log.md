@@ -5556,6 +5556,12 @@ The first nine Live answers were read with the founder: no errors, but none of t
 
 **Checked.** Tests red first. The real Haiku answered eight invented questions, three times each, and three of them again after a wording change, in memory on production with nothing sent or stored (about USD 0.05): no store question, no hint of several stores, the price list each time a reseller price was asked, the API to staff, cost still refused.
 
-**Needed with the release:** two knowledge entries change by hand: 19 says where the API docs are, and 58 sends every customer who asks a price to the Price List page, which is wholesale (and does not exist on PajoStore). The prompt alone does not overrule 58: with it unchanged, two of three English questions were still sent there; with it corrected, none of 18.
+**Knowledge:** two knowledge entries, changed on production the same day with the founder's approval (a second run changed nothing; the old text is kept off the repo): 19 said where the API docs are, and 58 sent every customer who asks a price to the Price List page, which is wholesale (and does not exist on PajoStore). The prompt alone does not overrule 58: with it unchanged, two of three English questions were still sent there; with it corrected, none of 18.
 
 **Found on the way.** `game_info` returned the first three matches by name, so "Mobile Legends" never listed Malaysia's, and "86 diamond ml berapa?" went to staff in three of four tries on the live code. Malaysia's comes first now, then Global.
+
+## 2026-12-27 — CS assistant: a failed order reaches staff without its number (item 158)
+
+The third fault of the first Live answers (PG-G3DLT4ZD6XQO). Design and stress test: ADR-136 2026-12-27 third addendum. The stress test replaced the first design with the chat-to-phone proof already kept in `whatsapp_contacts`. One migration: an index on `orders.customer_phone_msisdn`.
+
+**Checked.** Tests red first, the backend suite and phpstan. The lookup ran read-only on production over every proven chat. The real Haiku, asked in memory with nothing sent or stored (about USD 0.05): six of six messages about a failed or partial order went to staff, three of three about a late one too, and price, account and thank-you messages were answered without mentioning the order. **Weak spot:** with no order found, "dapat 3 ribu uc je" was still told to wait 30 minutes first in two of three tries, because knowledge entry 33 says so.

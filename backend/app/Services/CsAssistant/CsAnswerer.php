@@ -19,6 +19,9 @@ final class CsAnswerer
 {
     private const MAX_CALLS = 4;
 
+    /** Topics where a looked-up order that needs a person decides the answer (2026-12-27 third addendum). */
+    private const ORDER_TOPICS = ['order_status', 'order_failed', 'payment'];
+
     public const HANDOVER_REASONS = ['order_failed', 'not_received', 'late', CsOrderSituation::PAYMENT_CLAIMED, 'no_knowledge', 'wants_human', 'other', 'guard', 'model_error'];
 
     /** Why code, not the model, hands a chat over (2026-12-26 addendum). */
@@ -36,9 +39,10 @@ final class CsAnswerer
      * @param  ?int  $affiliateId  the chat's brand (CsChatContext::brand); null when it is unknown (2026-11-30 addendum, 3)
      * @param  array<string, mixed>|null  $orderFacts  looked up by Laravel, never by the model
      * @param  list<string>  $recent  the chat's last two hours before this burst (CsChatContext::recent)
+     * @param  bool  $orderFound  the order was looked up; the customer named none, so it may not be what they ask about
      * @return array{action: string, reply: ?string, handover_reason: ?string, category: ?string, entry_ids: list<int>, violations: list<string>, input_tokens: int, output_tokens: int, calls: int, error: ?string}
      */
-    public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null, array $recent = []): array
+    public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null, array $recent = [], bool $orderFound = false): array
     {
         $brand = $affiliateId === null ? null : BrandIdentity::of($affiliateId);
         $situation = $orderFacts === null ? null : CsOrderSituation::of($orderFacts);
@@ -47,7 +51,7 @@ final class CsAnswerer
 
         $request = new ChatRequest(
             system: $this->system($brand, $knowledge),
-            messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation, $recent)]],
+            messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation, $recent, $orderFound)]],
             // An unknown brand has no storefront, so nothing to look a game up on.
             tools: $brand === null ? [] : [[
                 'name' => 'game_info',
@@ -100,7 +104,7 @@ final class CsAnswerer
         $reason = $action === 'handover' ? $this->reason($result['handover_reason'] ?? null) : null;
 
         // Decision 6a/6c: a failed or late order always reaches a person.
-        if ($situation?->forcedHandover !== null) {
+        if ($situation?->forcedHandover !== null && (! $orderFound || in_array($result['category'] ?? null, self::ORDER_TOPICS, true))) {
             $action = 'handover';
             $reason = $situation->forcedHandover;
         }
@@ -156,6 +160,7 @@ final class CsAnswerer
         - Reply in the customer's language: casual Malaysian Malay if they write Malay or dialect, otherwise their language. Knowledge entries are written in Malay: translate what you use. Short, friendly, natural, like the store's own staff ("boss", "ya", "🙏" are fine). One to three short sentences. No headings, no bullet lists, no bold.
         - Read the customer's last messages first. If they end with thanks, a joke, an apology, small talk, "ok", "faham", "dah masuk", "dapat", a sticker or an emoji, the customer is not asking for help: reply with one short friendly sentence in kind, and do not ask for an order number, do not offer to check anything and do not explain delivery times.
         - Without order facts, never say what state the customer's order is in. Ask for the order number only when the customer reports a problem with an order that is still open.
+        - When the customer says a top-up is missing, late or short and no order facts are given, ask for the order number (PG-..., in the receipt email or on the order page) in this same reply. You may add one short explanation from the approved knowledge, but never only tell them to wait.
         - When "Earlier in this chat" is given, it is the same conversation: do not greet again and do not repeat what you already said. If your earlier answer did not settle it, hand over.
         - Speak as "kami" / "{$team}". Never claim to be a human. If asked whether you are a bot or AI, say truthfully that you are {$self} and that you can call the team if they want.
 
@@ -192,7 +197,7 @@ final class CsAnswerer
      * @param  list<string>  $messages
      * @param  list<string>  $recent
      */
-    private function userTurn(array $messages, ?array $facts, ?CsOrderSituation $situation, array $recent): string
+    private function userTurn(array $messages, ?array $facts, ?CsOrderSituation $situation, array $recent, bool $orderFound): string
     {
         $text = ($recent === [] ? '' : "Earlier in this chat (oldest first; \"You\" is you):\n".implode("\n", $recent)."\n\n")
             ."Customer's messages (personal details replaced with placeholders):\n"
@@ -200,6 +205,7 @@ final class CsAnswerer
 
         if ($facts !== null && $situation !== null) {
             $text .= "\n\nOrder facts (looked up by the system, trust these):\n"
+                .($orderFound ? "- the customer did not name an order; the system found this open one of theirs. Use it only if they write about an order, a payment, or a top-up that is missing, late or short. Otherwise answer what they ask and do not mention this order.\n" : '')
                 .'- payment: '.$facts['payment_status']."\n"
                 .'- delivery: '.$facts['delivery_status']."\n"
                 .(isset($facts['minutes_since_paid']) ? "- paid {$facts['minutes_since_paid']} minutes ago\n" : '')
