@@ -2,8 +2,9 @@
 
 /**
  * ADR-004 2026-11-12 addendum, decision 8: revoking gift credit is a
- * confirmed step with a reason. The unspent balance becomes income
- * (breakage) of this month. A failed order's refund can't be revoked.
+ * confirmed step with a reason. The unspent balance goes back to whoever paid
+ * for it: our envelope (ADR-153) or the affiliate (ADR-158). A failed order's
+ * refund can't be revoked.
  */
 
 import React, { useState } from "react";
@@ -49,8 +50,8 @@ function Content({ voucher, onRevoked }: { voucher: Voucher; onRevoked: () => vo
     <form onSubmit={handleSubmit} className="space-y-4">
       <p className="text-sm text-ink-muted">
         <span className="font-medium">{voucher.code}</span> ({voucher.customer_email}) still has{" "}
-        <span className="font-medium">{formatRm(voucher.remaining)}</span>. Revoking it cancels that balance for good, and the books count it as
-        this month&apos;s income. This cannot be undone.
+        <span className="font-medium">{formatRm(voucher.remaining)}</span>. Revoking it cancels that balance for good, and it goes back to{" "}
+        {voucher.charged_affiliate_id !== null ? "the affiliate's balance" : "the envelope that paid for it"}. This cannot be undone.
       </p>
       {error && (
         <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>

@@ -39,6 +39,9 @@ const LEDGER_TYPE_LABELS: Record<string, string> = {
   withdrawal: "Withdrawal",
   reseller_tier_fee: "Wholesale-tier fee",
   adjustment: "Adjustment",
+  // ADR-158: a voucher for a customer, paid from this balance; its unspent part comes back.
+  voucher_issued: "Customer voucher",
+  voucher_returned: "Voucher returned",
   // ADR-073 — a Reseller (wallet) account's own ledger entry types.
   wallet_topup: "Balance added",
   wallet_debit: "Order",
@@ -172,6 +175,8 @@ export function ledgerRow(entry: {
     withdrawal: { tone: "neutral", detail: "Sent to your bank" },
     reseller_tier_fee: { tone: "neutral", detail: "Monthly wholesale-tier fee" },
     adjustment: { tone: "review", detail: "Adjustment by PekanGame" },
+    voucher_issued: { tone: "neutral", detail: "Voucher given to a customer" },
+    voucher_returned: { tone: "success", detail: "Unspent part of a customer's voucher" },
     wallet_rebate: { tone: "success", detail: entry.rebate ? rebateEntryLabel(entry.rebate) : "Rebate reward claimed" },
     wallet_rebate_forfeit: { tone: "neutral", detail: "Unspent rebate removed when the account was closed" },
   };

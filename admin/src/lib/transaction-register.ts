@@ -37,6 +37,9 @@ export interface TransactionRegisterRow {
     /** ADR-139: a rebate claimed into Purchase Balance, and unspent rebate forfeited at closure. Neither is cash. */
     | "reseller_rebate"
     | "reseller_rebate_forfeit"
+    /** ADR-158: a voucher an affiliate paid for from its balance, and its unspent part back. Neither is cash. */
+    | "affiliate_voucher_issued"
+    | "affiliate_voucher_returned"
     | "withdrawal_payout";
   reference: string;
   description: string;
