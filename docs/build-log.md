@@ -5682,3 +5682,12 @@ No behaviour change; the portal's order page needs all three ([ADR-159](./adr/AD
 - One migration: a switch on `platform_settings` and one on `resellers`.
 
 **Checked.** `OrderingControllerTest` (14). `PortalOrderingConcurrencyTest` on MySQL, three runs: a double click gives one order and one charge, and two orders cannot spend one balance. In a throwaway system in the browser: closed, then open; a wrong ID; the code asked at the first order and not at the second; the repeat warning; too little balance; a price that rose between screen and click; and an answer lost on the way, where pressing again returned the same order. Three orders, charges matching the balance to the sen. **Not checked:** the admin's two switches by hand, a phone screen, and a real supplier.
+
+## 2026-12-28 — Release in two steps: the reseller portal's sign-in and ordering (closed), and the Philippine checkout fix
+
+Approved by the founder. API first, so the new sign-in page never met the old API.
+
+- **1 of 2:** #1274 (merge `972c9feb`): #1264, #1267, #1269, #1270 and docs. Live by 02:34 Malaysia.
+- **2 of 2:** #1275 (merge `8b97a01f`): #1271, #1272, #1273. Live by 03:07 Malaysia.
+
+**Verified on production (read-only):** the three migrations ran; health went from degraded to ok; the Philippine rate was published at 02:35 through GCash on the new code's first run, and QR Ph was hidden at 02:50 after its second failure; no new failed job (228); the live sign-in page sends its cookie request and the API answers it; portal ordering is closed with no pilot reseller. **Not yet seen:** a real reseller signing in, or a Philippine customer paying.
