@@ -25,6 +25,7 @@ use App\Observers\PriceSyncRunObserver;
 use App\Services\Affiliate\Domain\AffiliateDomainProvider;
 use App\Services\Affiliate\Domain\NullDomainProvider;
 use App\Services\Affiliate\Domain\VercelDomainProvider;
+use App\Services\Auth\PortalSignIn;
 use App\Services\Fraud\CheckoutVelocityGuard;
 use App\Services\Llm\ChatModels;
 use App\Services\Mail\PlunkProvider;
@@ -53,6 +54,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Intervention\Image\ImageManager;
 use Laravel\Horizon\Events\LongWaitDetected;
+use Laravel\Sanctum\Events\TokenAuthenticated;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Backup\Events\CleanupHasFailed;
@@ -197,6 +199,9 @@ class AppServiceProvider extends ServiceProvider
                 && ! $token->tokenable instanceof AdminUser
                 && ($token->expires_at !== null || $token->created_at->gt(now()->subMinutes(config('sanctum.default_token_minutes')))),
         );
+
+        // ADR-159 decision 1: a portal sign-in lasts while it is used.
+        Event::listen(TokenAuthenticated::class, fn (TokenAuthenticated $event) => PortalSignIn::renew($event->token));
 
         // ADR-039 decision 7: listens to spatie/laravel-backup's own raw
         // domain events (config/backup.php disables its built-in

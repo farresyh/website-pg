@@ -16,6 +16,7 @@ use App\Models\Reseller;
 use App\Models\ResellerStatusChange;
 use App\Services\Affiliate\AffiliateInviteService;
 use App\Services\Auth\AccountOwnerType;
+use App\Services\Auth\PortalEmailCheck;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Partner\PartnerReadinessService;
@@ -26,6 +27,7 @@ use App\Services\Reseller\ResellerDeactivationReason;
 use App\Services\Reseller\ResellerProvisioningService;
 use App\Services\Reseller\ResellerTierChangeService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -208,6 +210,21 @@ class ResellerController extends Controller
         return response()->json(['message' => $this->invites->sendInviteOrReset($affiliateUser)]);
     }
 
+    /** ADR-159 decision 8: only after confirming on the reseller's registered WhatsApp number. */
+    public function releaseHold(Request $request, Reseller $reseller, AffiliateUser $affiliateUser, PortalEmailCheck $check): JsonResponse
+    {
+        abort_unless(
+            $affiliateUser->owner_type === AccountOwnerType::Reseller && $affiliateUser->owner_id === $reseller->id,
+            404,
+        );
+
+        $check->releaseHold($affiliateUser);
+
+        Log::info('Portal password-reset hold ended early', ['reseller_id' => $reseller->id, 'affiliate_user_id' => $affiliateUser->id, 'admin_user_id' => $request->user()->id]);
+
+        return response()->json(['message' => 'The 24-hour wait has ended for this login.']);
+    }
+
     /** ADR-131 decision 4: set (or clear, with null) one reseller's balance-cap override. Behind step-up. */
     public function updateBalanceCap(UpdateResellerBalanceCapRequest $request, Reseller $reseller): JsonResponse
     {
@@ -271,6 +288,7 @@ class ResellerController extends Controller
                     'is_active' => $u->is_active,
                     'last_login_at' => $u->last_login_at,
                     'invite_pending' => $u->password === null,
+                    'actions_held_until' => $u->actions_held_until?->isFuture() ? $u->actions_held_until : null,
                 ])->all()
                 : [],
         ];

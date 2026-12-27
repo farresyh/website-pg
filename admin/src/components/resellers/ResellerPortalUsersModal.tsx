@@ -22,6 +22,7 @@ import { notify } from "@/components/ui/toast";
 import {
   getResellerDetail,
   addResellerUser,
+  releaseResellerUserHold,
   resendResellerUserInvite,
   type ResellerRow,
   type ResellerUserRow,
@@ -88,9 +89,31 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
               <p className="text-theme-xs text-ink-muted">
                 {u.email} · last login {formatDate(u.last_login_at)}
               </p>
+              {u.actions_held_until && (
+                <p className="text-theme-xs text-warning-ink">
+                  Password reset: orders, new API keys and webhook changes wait until {formatDate(u.actions_held_until)}. End it early
+                  only after they confirm on their registered WhatsApp number.
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-2">
               {u.invite_pending ? <Tag severity="warn">invite pending</Tag> : <Tag severity="success">active</Tag>}
+              {u.actions_held_until && (
+                <Button
+                  type="button"
+                  size="small"
+                  variant="outlined"
+                  disabled={busy !== null}
+                  onClick={() =>
+                    run(`release-${u.id}`, async () => {
+                      notify.success((await releaseResellerUserHold(reseller.id, u.id)).message);
+                      await refresh();
+                    })
+                  }
+                >
+                  {busy === `release-${u.id}` ? "…" : "End the wait"}
+                </Button>
+              )}
               {/* ADR-058 2026-11-12 addendum: the invite until a password is set, a reset link after. */}
               {u.is_active && (
                 <Button

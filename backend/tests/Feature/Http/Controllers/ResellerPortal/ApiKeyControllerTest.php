@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\ResellerPortal;
 
+use App\Http\Middleware\RequirePortalEmailCode;
 use App\Models\AffiliateUser;
 use App\Models\Reseller;
 use App\Models\ResellerApiKey;
@@ -16,6 +17,13 @@ use Tests\TestCase;
 class ApiKeyControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The emailed code has its own test: PortalSignInAndCodeTest.
+        $this->withoutMiddleware(RequirePortalEmailCode::class);
+    }
 
     private function reseller(): Reseller
     {

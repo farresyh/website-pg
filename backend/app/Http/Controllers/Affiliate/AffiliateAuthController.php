@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Affiliate;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
+use App\Http\Middleware\UsePortalCookie;
 use App\Http\Requests\Affiliate\AffiliateForgotPasswordRequest;
 use App\Http\Requests\Affiliate\AffiliateLoginRequest;
 use App\Http\Requests\Affiliate\AffiliateSetPasswordRequest;
@@ -11,6 +12,8 @@ use App\Models\AffiliateImpersonationSession;
 use App\Models\AffiliateUser;
 use App\Services\Affiliate\AffiliateInviteService;
 use App\Services\Auth\AccountOwnerType;
+use App\Services\Auth\PortalEmailCheck;
+use App\Services\Auth\PortalSignIn;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\PartnerApplication\PartnerApplicationService;
 use App\Services\Reseller\ResellerAccountStatus;
@@ -107,8 +110,11 @@ class AffiliateAuthController extends Controller
             'ip' => $request->ip(),
         ]);
 
-        return response()->json([
-            'token' => $user->createToken('affiliate')->plainTextToken,
+        // ADR-159 decisions 1 and 2: the portal gets a reseller's sign-in as a cookie, never as text.
+        $cookie = $reseller !== null && UsePortalCookie::fromPortal($request) ? PortalSignIn::start($user, $request->isSecure()) : null;
+
+        $response = response()->json([
+            'token' => $cookie === null ? $user->createToken('affiliate')->plainTextToken : null,
             'affiliate_user' => $user->only(['id', 'owner_type', 'owner_id', 'name', 'email']),
             // ADR-072 decision 5 / PR-G: a Reseller (wallet) portal
             // account logs in through this exact same endpoint (PR-G
@@ -118,6 +124,8 @@ class AffiliateAuthController extends Controller
             'affiliate' => $user->affiliateOwner()?->only(['id', 'business_name', 'status']),
             'reseller' => $user->resellerOwner()?->only(['id', 'business_name', 'is_active']),
         ]);
+
+        return $cookie === null ? $response : $response->withCookie($cookie);
     }
 
     /**
@@ -152,17 +160,22 @@ class AffiliateAuthController extends Controller
      * broker so an admin never handles a plaintext password (ADR-058
      * decision 2).
      */
-    public function setPassword(AffiliateSetPasswordRequest $request): JsonResponse
+    public function setPassword(AffiliateSetPasswordRequest $request, PortalEmailCheck $check): JsonResponse
     {
         $status = Password::broker('affiliate_users')->reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
-            function (AffiliateUser $user, string $password) {
+            function (AffiliateUser $user, string $password) use ($check) {
+                $isReset = $user->password !== null;
                 $user->forceFill([
                     'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
                 // ADR-058 2026-11-12 addendum, decision 5: a session opened with the old password ends.
                 $user->tokens()->delete();
+                // ADR-159 decision 8: a first password (an accepted invite) starts no wait.
+                if ($isReset && $user->owner_type === AccountOwnerType::Reseller) {
+                    $check->holdAfterReset($user);
+                }
             }
         );
 
@@ -179,7 +192,7 @@ class AffiliateAuthController extends Controller
     {
         $request->user()->currentAccessToken()->delete();
 
-        return response()->json(['message' => 'Logged out']);
+        return response()->json(['message' => 'Logged out'])->withCookie(PortalSignIn::forget($request->isSecure()));
     }
 
     public function me(Request $request): JsonResponse

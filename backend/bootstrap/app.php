@@ -3,7 +3,7 @@
 use App\Exceptions\ResellerApi\ResellerApiException;
 use App\Exceptions\ResellerApi\ResellerApiRejectionLog;
 use App\Http\Middleware\AllowActiveCustomDomainCors;
-use App\Http\Middleware\AllowAdminCorsCredentials;
+use App\Http\Middleware\AllowCorsCredentials;
 use App\Http\Middleware\EnsureAccountType;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\EnsureAdminSessionFresh;
@@ -14,9 +14,11 @@ use App\Http\Middleware\EnsureBrandVerifiedEmailEnabled;
 use App\Http\Middleware\EnsureNotJokiCatalog;
 use App\Http\Middleware\EnsureResellerApiKey;
 use App\Http\Middleware\RequireMfaStepUp;
+use App\Http\Middleware\RequirePortalEmailCode;
 use App\Http\Middleware\ResolveStorefrontBrand;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetAffiliateContext;
+use App\Http\Middleware\UsePortalCookie;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -72,6 +74,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // CSRF checks; every other caller (storefront, portal, Reseller
         // API, webhooks) is untouched.
         $middleware->statefulApi();
+        // ADR-159: the partner portal's sign-in cookie, before any `auth:affiliate`.
+        $middleware->api(prepend: [UsePortalCookie::class]);
 
         // ADR-078 decision 1: runs before the framework's HandleCors
         // (prepended to the global stack) so it can add an active custom
@@ -81,7 +85,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // not a rebound CorsService.
         $middleware->prepend(AllowActiveCustomDomainCors::class);
         // ADR-121: CORS credentials for the admin origin only.
-        $middleware->prepend(AllowAdminCorsCredentials::class);
+        $middleware->prepend(AllowCorsCredentials::class);
         // PRD §16 item 110: HSTS / Referrer-Policy / Permissions-Policy.
         $middleware->append(SecurityHeaders::class);
 
@@ -142,6 +146,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // step-up gate on the five dangerous actions.
             'admin.session' => EnsureAdminSessionFresh::class,
             'mfa.stepup' => RequireMfaStepUp::class,
+            // ADR-159: an emailed code before a portal order (`once`) or a key/webhook change (`each`).
+            'portal.code' => RequirePortalEmailCode::class,
             // ADR-058 (58a): activates ADR-057's tenant scope from the
             // authenticated affiliate_user. Always paired with
             // `auth:affiliate` on affiliate-portal routes.
