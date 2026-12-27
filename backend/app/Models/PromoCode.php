@@ -54,6 +54,12 @@ class PromoCode extends Model
         return strtoupper(trim($code));
     }
 
+    /** Everything but its start date allows it. */
+    public function isNotStartedYet(): bool
+    {
+        return $this->is_active && $this->starts_at !== null && $this->starts_at->isFuture() && ! $this->campaign->hasEnded();
+    }
+
     public function isRedeemableNow(): bool
     {
         return $this->is_active

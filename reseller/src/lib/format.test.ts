@@ -71,3 +71,9 @@ test("only an Active domain shows a payments state, and never names a provider",
   assert.doesNotMatch(`${waiting?.label} ${waiting?.hint}`, /chip|vercel/i);
 });
 
+
+test("an order that earned less than nothing is a promo's cost, unless a reason says it is a correction", () => {
+  const row = { type: "order_profit", amount: -65, reference_type: "order", reason: null };
+  assert.equal(ledgerRow(row).detail, "Delivered order, promo discount above your margin");
+  assert.equal(ledgerRow({ ...row, reason: "Wrong markup" }).detail, "Wrong markup");
+});

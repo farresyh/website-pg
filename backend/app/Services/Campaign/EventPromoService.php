@@ -29,13 +29,19 @@ final class EventPromoService
         private readonly LedgerService $ledger,
     ) {}
 
+    /** Decision 9: who would pay for a promo made on this brand today. */
+    public static function affiliatePays(Affiliate $brand): bool
+    {
+        return ! $brand->is_owned;
+    }
+
     /**
      * @param  array{name: string, code: string, discount_percent: float|string, budget_sen: int, starts_at: string, ends_at: string, max_discount_sen?: ?int, min_order_sen?: ?int, agreement_note?: ?string}  $data
      */
     public function create(Affiliate $brand, array $data, ?int $adminId = null): EventPromo
     {
         // Decision 9: read once here; flipping `is_owned` later changes no running promo.
-        $paidByAffiliate = ! $brand->is_owned;
+        $paidByAffiliate = self::affiliatePays($brand);
         $this->assertWindow($data['starts_at'], $data['ends_at']);
 
         if ($paidByAffiliate && blank($data['agreement_note'] ?? null)) {
@@ -64,7 +70,7 @@ final class EventPromoService
      */
     public function update(EventPromo $promo, array $data): EventPromo
     {
-        return $this->holding($promo->affiliate_id, $promo->funded_by === Campaign::FUNDED_BY_AFFILIATE, function () use ($promo, $data) {
+        return $this->holding($promo->affiliate_id, $promo->isPaidByAffiliate(), function () use ($promo, $data) {
             $code = PromoCode::query()->where('campaign_id', $promo->id)->lockForUpdate()->firstOrFail();
             $promo->refresh();
 

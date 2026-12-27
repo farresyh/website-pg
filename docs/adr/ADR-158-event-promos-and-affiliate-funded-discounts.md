@@ -132,3 +132,18 @@ None changes the founder's answers.
 5. **The once-per-customer check fails closed.** If a redemption's order is too new for this transaction to see, the checkout is refused before anything is paid. It locks redemptions, never another buyer's order, which would deadlock with that order's delivery.
 6. **Two more KOL readers found outside Eloquent's scope:** the report assistant's `llm_report_campaigns` view, and the voucher form's campaign rule (it checks the table directly). Both now read KOL campaigns only.
 7. **The existing new-customer rule does not run for an event**, so a reseller's own email or phone may use one too ("every customer", decision 4).
+
+### 2026-12-27 second addendum: decided while building PR 2 (screens, statement)
+
+None changes the founder's answers.
+
+1. **The two tabs are two routes:** `/admin/campaigns` and `/admin/campaigns/events`, so each has its own link, list and detail page (decision 22).
+2. **Used and held are sums in SQL,** one grouped query for any number of promos (`PromoCodeRedemption::usageOf()`, `AffiliateFunds::heldFor()`). PR 1 loaded every redemption into PHP, on each total preview and each list. Still never a stored counter.
+3. **One package check for both kinds** (`PromoPackageCheck`): the form's preview runs the checkout's own discount rule on every package the brand sells, at that brand's price. The KOL form uses it too, so it now leaves out games hidden from the shop.
+4. **`EventPromoReport` feeds the admin and the portal,** on Reports' own sales and ledger profit. The portal never receives our profit.
+5. **The statement reads the redemption, not only `promo_discount_sen`** (decision 21): a partly delivered order gave away only the part it kept. A discount given back in full later still shows in its month, because the delivery row and the reversal are both in the ledger; so a past statement never changes. The headline commission stays the net figure, and the CSV has the discount as its own column.
+6. **A code before its start says "has not started yet",** not "has ended".
+7. **No share link without a live domain:** the shop's address then falls back to ours, where the code is refused.
+8. **The hold starts when the promo is made, not on its start date,** so the form's payout warning counts from today to the end date (decision 28).
+
+The accounting proof above is now a permanent test (`EventPromoAccountingTest`): a promo that leaves a profit, one that costs money, a failed and refunded order, and one paid in September and delivered in October. Both months close with a gap of 0, the journal and bridges balance, the statement tallies, and our profit per order equals an order without a promo.

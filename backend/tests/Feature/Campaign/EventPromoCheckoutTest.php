@@ -210,7 +210,7 @@ class EventPromoCheckoutTest extends TestCase
         $this->shop();
         Carbon::setTestNow('2026-12-10 04:00:00');
         $promo = $this->eventPromo($this->primary(), ['starts_at' => '2026-12-11 00:00:00', 'ends_at' => '2026-12-12 00:00:00']);
-        $this->assertRefused('has ended');
+        $this->assertRefused('has not started yet');
 
         Carbon::setTestNow('2026-12-12 00:00:00');
         $this->assertRefused('has ended');

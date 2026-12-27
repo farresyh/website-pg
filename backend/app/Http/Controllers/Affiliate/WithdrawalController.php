@@ -59,6 +59,8 @@ class WithdrawalController extends Controller
             'payout' => [
                 'min_payout_sen' => AffiliateWithdrawalService::MIN_PAYOUT_SEN,
                 'reserved_for_fee_sen' => $plan['reserve'],
+                // ADR-158 decision 28: why a payout can be smaller, or wait a month.
+                'held_for_promos_sen' => $plan['held'],
                 'fee_due_at' => $plan['fee_due_at'],
                 'has_bank_details' => $affiliate->hasBankDetails(),
             ],

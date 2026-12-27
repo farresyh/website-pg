@@ -54,7 +54,7 @@ const STAT_CARDS: { key: keyof WithdrawalIndexResponse["stats"]; label: string }
 
 const SKIP_LABEL: Record<PayoutSkip, string> = {
   no_bank: "Needs bank details",
-  below_min: "Below RM 10 after tier fee",
+  below_min: "Below RM 10 after the money kept back",
   open_ticket: "Earlier ticket still Pending",
 };
 
@@ -163,7 +163,8 @@ export default function WithdrawalsPage() {
             {run.skipped.map((a) => (
               <li key={`a${a.affiliate_id}`}>
                 <Tag severity="warn">No ticket</Tag> {a.name}: {SKIP_LABEL[a.skip]} (balance {formatRm(a.balance)}
-                {a.reserve > 0 ? `, ${formatRm(a.reserve)} kept for tier fee` : ""}).
+                {a.reserve > 0 ? `, ${formatRm(a.reserve)} kept for tier fee` : ""}
+                {a.held > 0 ? `, ${formatRm(a.held)} held for event promos` : ""}).
               </li>
             ))}
           </ul>

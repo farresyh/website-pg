@@ -9,6 +9,7 @@ import { formatRm } from "@/lib/format";
 import { BalanceHero, CardHead, ErrorNote, PageHeader, Panel, Skeleton, buttonClass } from "@/components/composites";
 import { PortalIcon } from "@/components/shell/PortalIcon";
 import { StepsCard } from "@/components/money/MoneyForm";
+import EventPromosPanel from "@/components/money/EventPromosPanel";
 import LedgerTable from "@/components/money/LedgerTable";
 
 /** The Affiliate's earnings ledger (ADR-059) with the withdrawable balance on top. */
@@ -64,6 +65,8 @@ export default function EarningsPage() {
           ]}
         />
       </div>
+
+      <EventPromosPanel />
 
       <Panel>
         <CardHead title="Earnings history" description="Newest first." divided />

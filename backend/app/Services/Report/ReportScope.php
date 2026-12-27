@@ -17,6 +17,8 @@ final readonly class ReportScope
     public function __construct(
         public ?int $affiliateId = null,
         public ?Region $region = null,
+        /** @var ?list<int> the orders that redeemed one of these codes (ADR-158) */
+        public ?array $promoCodeIds = null,
     ) {}
 
     public static function all(): self
@@ -30,7 +32,7 @@ final readonly class ReportScope
      */
     public function isCompanyWide(): bool
     {
-        return $this->affiliateId === null && $this->region === null;
+        return $this->affiliateId === null && $this->region === null && $this->promoCodeIds === null;
     }
 
     /** Narrow an orders query, or a query joined to `$table` as orders. */
@@ -42,6 +44,10 @@ final readonly class ReportScope
 
         if ($this->region !== null) {
             $query->where("{$table}.region", $this->region->value);
+        }
+
+        if ($this->promoCodeIds !== null) {
+            $query->whereIn("{$table}.promo_code_id", $this->promoCodeIds);
         }
 
         return $query;

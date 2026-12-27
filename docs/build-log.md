@@ -5582,3 +5582,17 @@ ADR-158 decisions 1 to 14, 23 to 28 in part, and its 2026-12-27 addendum. No scr
 - The KOL scorecard counts a redemption only when the order's code is the one it is attributed to. An affiliate can't be deleted while a promo holds money.
 
 **Checked.** 31 new tests, including the ADR's worked example to the sen, a promo that costs the affiliate money, and a lapsed tier. Four races in separate processes on real MySQL, run four times: the last of a budget, one customer twice, two promos for one balance, and a payout against a new promo. Backend suite (5,320) and phpstan pass. Not checked here: month close and the statement with real promo orders, which belong to PR 2.
+
+## 2026-12-27 — Event promos, PR 2: the screens and the statement (item 171)
+
+ADR-158 decisions 11, 15, 21, 22 and 28, and its second 2026-12-27 addendum. Released together with PR 3, not before.
+
+- **Admin:** Campaigns has two tabs, KOL and Event promos. The new one lists, makes, edits and ends promos, copies the shop's `?promo=` link, and shows orders, sales and profit. While the form is typed it shows what an affiliate would earn or lose per package, or what our margin floor refuses, and warns when the promo is open on a 1st.
+- **Portal:** Earnings shows the affiliate's promos and what is available; Withdrawal shows the held amount. The admin's payout list shows it too.
+- **Commission statement:** commission before the discount, then "Promo discounts you paid for"; the CSV has a column for it.
+- **Labels:** "KOL promo discounts" (4010) is now "Promo discounts" everywhere the accountant and the founder read it. Account keys did not change.
+- Used and held are SQL sums now; the shared dialog pieces moved to `components/campaigns/form-kit.tsx`.
+
+**Found in the browser.** A refused save showed its message above a scrolled form, out of sight; it is beside the button now. An order that cost the affiliate money read "Correction to an order's margin" in its history; it says the discount was above the margin.
+
+**Checked.** Red-first API, statement and preview tests; the accounting proof as a permanent test; the backend suite; the four races again on real MySQL. In a throwaway system, through the real screens: a budget above the balance refused, a promo made, two orders paid and delivered and one left unpaid, a second use refused, then an edit and an end. The balance (RM298.70), the hold (RM24.58, then RM0.55) and available agreed in the admin and the portal.

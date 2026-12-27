@@ -50,7 +50,7 @@ final class CampaignService
         }
 
         if (! $promo->isRedeemableNow()) {
-            throw new InvalidPromoCodeException(PromoRejection::Ended);
+            throw new InvalidPromoCodeException($promo->isNotStartedYet() ? PromoRejection::NotStarted : PromoRejection::Ended);
         }
 
         // ADR-158 decision 3: on the price before the discount.
@@ -319,19 +319,16 @@ final class CampaignService
         return (int) PromoCodeRedemption::query()
             ->where('promo_code_id', $promo->id)
             ->when($locking, fn (Builder $q) => $q->sharedLock())
-            ->get(['amount_sen', 'restored_sen'])
-            ->sum(fn (PromoCodeRedemption $r) => $r->heldSen());
+            ->sum(DB::raw('amount_sen - restored_sen'));
     }
 
-    /** V10: the code form's list — would this (unsaved) code be refused on this price? */
-    public function refusedOn(PromoCode $promo, PricingResolution $pricing): bool
+    /** V10: what this (unsaved) code would do to this price; null where it would be refused. */
+    public function preview(PromoCode $promo, PricingResolution $pricing): ?PromoQuote
     {
         try {
-            $this->priced($promo, $pricing);
-
-            return false;
+            return $this->priced($promo, $pricing);
         } catch (InvalidPromoCodeException) {
-            return true;
+            return null;
         }
     }
 

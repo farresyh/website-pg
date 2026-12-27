@@ -51,7 +51,7 @@ final class RecognisedRevenue
     }
 
     /**
-     * ADR-118 V13: the KOL promo discount given on the revenue recognised in
+     * ADR-118 V13: the promo discount given on the revenue recognised in
      * the range (gross = net + this). A settled partial order counts only the
      * share it kept, rounded down, beside keptSen().
      */

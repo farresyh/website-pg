@@ -5,6 +5,7 @@ use App\Http\Controllers\Affiliate\AffiliateAuthController;
 use App\Http\Controllers\Affiliate\DashboardController as AffiliateDashboardController;
 use App\Http\Controllers\Affiliate\DomainController as AffiliateDomainController;
 use App\Http\Controllers\Affiliate\EarningsController as AffiliateEarningsController;
+use App\Http\Controllers\Affiliate\EventPromoController as AffiliateEventPromoController;
 use App\Http\Controllers\Affiliate\ImpersonationController as AffiliateImpersonationEndController;
 use App\Http\Controllers\Affiliate\OnboardingController as AffiliateOnboardingController;
 use App\Http\Controllers\Affiliate\OrderController as AffiliateOrderController;
@@ -93,6 +94,8 @@ Route::prefix('affiliate')->group(function () {
             Route::get('/orders', [AffiliateOrderController::class, 'index']);
             Route::get('/orders/{orderNumber}', [AffiliateOrderController::class, 'show']);
             Route::get('/earnings', [AffiliateEarningsController::class, 'index']);
+            // ADR-158 decision 15: the promos its balance pays for, and what is free of it.
+            Route::get('/event-promos', [AffiliateEventPromoController::class, 'index']);
             // ADR-149: the portal Reports page.
             Route::get('/reports', [AffiliateReportController::class, 'show']);
             Route::get('/subscription', [AffiliateSubscriptionController::class, 'show']);

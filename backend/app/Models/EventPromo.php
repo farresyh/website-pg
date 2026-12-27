@@ -31,12 +31,30 @@ class EventPromo extends Model
 
     public function affiliate(): BelongsTo
     {
-        return $this->belongsTo(Affiliate::class);
+        // A closed promo outlives its brand.
+        return $this->belongsTo(Affiliate::class)->withTrashed();
     }
 
     public function code(): HasOne
     {
         return $this->hasOne(PromoCode::class, 'campaign_id');
+    }
+
+    /** ADR-158 decision 9: frozen when it was made. */
+    public function isPaidByAffiliate(): bool
+    {
+        return $this->funded_by === Campaign::FUNDED_BY_AFFILIATE;
+    }
+
+    /** For the lists; an open promo whose budget is spent opens again when a refund frees room. */
+    public function status(int $usedSen): string
+    {
+        return match (true) {
+            ! $this->isOpen() => 'ended',
+            $this->code->starts_at->isFuture() => 'scheduled',
+            $usedSen >= $this->code->budget_sen => 'used_up',
+            default => 'live',
+        };
     }
 
     /** Still able to take a new redemption, now or from its start date. A closed promo never opens again. */

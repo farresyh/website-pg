@@ -38,7 +38,7 @@ class StorePromoCodeRequest extends FormRequest
     {
         return [
             'code.regex' => 'Use 3 to 20 letters and digits only.',
-            'code.unique' => 'This code has been used before. A code is never reused, because old KOL videos keep circulating.',
+            'code.unique' => 'This code has been used before. A code is never reused, because old links keep circulating.',
         ];
     }
 }
