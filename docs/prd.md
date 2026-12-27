@@ -404,7 +404,7 @@ Rank boosting: the customer picks a current and target MLBB rank, pays, and hand
 
 ## 6.26 Marketing Campaigns — KOL promo codes (per [ADR-118](./adr/ADR-118-marketing-campaigns.md))
 
-A KOL (influencer) is paid a monthly fee, a share of the sales their code brings, or both, to bring new customers to PekanGame with their own promo code. The platform answers one question per KOL and month: is this KOL worth paying again? v1 is the ADR's 2026-11-04 addendum (V1–V20): PekanGame only, new customers only. Event promos for every customer and brand are designed, not built ([ADR-158](./adr/ADR-158-event-promos-and-affiliate-funded-discounts.md), §16 item 171); this section describes KOL codes only.
+A KOL (influencer) is paid a monthly fee, a share of the sales their code brings, or both, to bring new customers to PekanGame with their own promo code. The platform answers one question per KOL and month: is this KOL worth paying again? v1 is the ADR's 2026-11-04 addendum (V1–V20): PekanGame only, new customers only. Event promos for every customer and brand are being built ([ADR-158](./adr/ADR-158-event-promos-and-affiliate-funded-discounts.md), §16 item 171); this section describes KOL codes only.
 
 | ID | Functional Requirement | Priority |
 | --- | --- | --- |
@@ -877,7 +877,6 @@ before building.
 
 **A. Buildable now: code, no new design**
 - **158** The CS assistant is Live since 2026-12-27 ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Open: read its answers in the first days, then drop the old grading columns about 2027-03-26. Details below.
-- **238** The member saving shown on the receipt and status page of a promo-code order took the promo off twice. Fixed, display only ([ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-27 addendum); closes on the day it is released.
 
 **B. Needs a short grill / ADR addendum first**
 
@@ -915,7 +914,7 @@ before building.
 - **59** OpenWA engine switch, with item 4.
 - **111** Turnstile on the admin and portal logins (ADR-019 2026-10-17 addendum), at the first "Account locked" alert that isn't the founder.
 - **192** Reactivating an affiliate gives the primary flag to its first domain to go active ([ADR-058](./adr/ADR-058-reseller-authentication-admin-reseller.md) 2026-11-16 addendum), when an affiliate with several custom domains is reactivated.
-- **171** Event promos (11.11, payday, Christmas) on every brand, and affiliate-paid promos and vouchers ([ADR-158](./adr/ADR-158-event-promos-and-affiliate-funded-discounts.md), approved 2026-12-26; money-critical; three PRs, one release). Trigger: the CS assistant is Live and steady (founder).
+- **171** Event promos (11.11, payday, Christmas) on every brand, and affiliate-paid promos and vouchers ([ADR-158](./adr/ADR-158-event-promos-and-affiliate-funded-discounts.md), approved 2026-12-26; money-critical; three PRs, one release). Started by the founder on 2026-12-27. PR 1, the engine, the hold and the payout, is built with no screen or endpoint, so nobody can make a promo yet. Left: PR 2 (admin tab and endpoints, portal, statement line, storefront messages, ledger label), PR 3 (the affiliate's voucher).
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
@@ -1407,6 +1406,7 @@ before building.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **238** 2026-12-27: the member saving on a promo-code order took the promo off twice, display only ([ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-27 addendum). Released in #1258.
 - **237** 2026-12-26: refactor and cleanup ([ADR-157](./adr/ADR-157-code-health-and-refactor.md)): size cap and type check in CI, shared admin tools, admin pages, backend layout, checkout and the money core split by responsibility, one ringgit look. The size list is empty. Released in #1222, #1228, #1235 and #1239. Details: build-log 2026-12-25 and 2026-12-26.
 - **234** 2026-12-25: self-serve reseller sign-up ([ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum). Released in #1162, the cleanup in #1173. Each self-serve tier needs its first top-up set in the tier form before sign-up can be paid.
 - **230** 2026-12-25: the admin MCP server ([ADR-155](./adr/ADR-155-admin-mcp-server.md)). Released in #1135 and switched on 2026-12-18; no Cloudflare rule was needed (2026-12-25 addendum).

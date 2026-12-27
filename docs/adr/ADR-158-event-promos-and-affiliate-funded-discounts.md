@@ -1,6 +1,6 @@
 # ADR-158: Event promos and affiliate-paid discounts — a short campaign anyone can use once, paid by our margin on an owned brand and by a held part of the affiliate's balance on theirs; an affiliate's voucher is taken from its balance
 
-> **Standing (2026-12-26):** In force; design only, not built. Revises [ADR-118](./ADR-118-marketing-campaigns.md) (V1, V2 and V5, for event promos only) and [ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) (decision 2: an affiliate's brand may get a voucher, paid by that affiliate). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-26):** In force. Revises [ADR-118](./ADR-118-marketing-campaigns.md) (V1, V2 and V5, for event promos only) and [ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) (decision 2: an affiliate's brand may get a voucher, paid by that affiliate). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted, 2026-12-26. Grilled with the founder and stress-tested against real code and read-only production data the same day (trace below). A second stress test after the founder's yes added decisions 22–28; none changes the founder's answers. **Build starts only after the CS assistant is Live and steady** (founder).
 
@@ -120,3 +120,15 @@ At 10% off, the order costs the affiliate RM3.56 net.
 - **Tests before money code:** "available" under two racing writers (payout against a new promo; two vouchers), two checkouts for the last of a budget, the same customer twice at once, late failure after close, partial delivery with a negative affiliate profit, a voucher expiring at a month end, a statement that tallies, and platform profit equal to the sen with and without an affiliate promo (Malaysian orders; a foreign order's rounding stays with the platform, as today).
 - **Build in three PRs, released together:** (1) the engine, the hold and the payout, money code with no screen; (2) the admin form and list, the portal, the statement line and the storefront messages; (3) the affiliate's voucher.
 - KOL campaigns, their fees and marketing vouchers on owned brands do not change.
+
+### 2026-12-27 addendum: decided while building PR 1 (engine, hold, payout)
+
+None changes the founder's answers.
+
+1. **A closed promo stays closed.** Once ended, past its end date, or switched off, it can't be edited or reopened; a new offer is a new promo with a new code. So a closed promo's hold can only fall. Its budget running out does not close it: a refund frees room again.
+2. **An edit is refused only when it holds more.** The rule compares the hold before and after the change with what was available before it. Lowering a budget or renaming a promo passes even when the balance has since fallen below the hold.
+3. **Ending also switches the code itself off**, in the same transaction. A checkout waiting for the code's row reads that row fresh, but reads the campaign from its older snapshot, and would have taken the discount after the end.
+4. **`AffiliateFunds::lock()` takes three locks:** the ledger account, the affiliate's promos, then their codes. The codes make a checkout that is taking a discount finish before the hold is read. Everything after them is one plain snapshot, so the balance and the redemptions can't come from two different moments.
+5. **The once-per-customer check fails closed.** If a redemption's order is too new for this transaction to see, the checkout is refused before anything is paid. It locks redemptions, never another buyer's order, which would deadlock with that order's delivery.
+6. **Two more KOL readers found outside Eloquent's scope:** the report assistant's `llm_report_campaigns` view, and the voucher form's campaign rule (it checks the table directly). Both now read KOL campaigns only.
+7. **The existing new-customer rule does not run for an event**, so a reseller's own email or phone may use one too ("every customer", decision 4).

@@ -33,7 +33,7 @@ use Illuminate\Http\Request;
  * `--card` (ADR-141 decision 15) prices with a Night Market card, as
  * NightMarketCheckout would offer it to `--email`.
  */
-#[Signature('app:checkout-test-initiate {affiliateId} {gameId} {packageId} {costPriceSen} {sellingPriceSen} {markupPercent} {idempotencyKey} {resultFile} {--voucher=} {--membership=} {--promo=} {--card=} {--email=buyer@example.com}')]
+#[Signature('app:checkout-test-initiate {affiliateId} {gameId} {packageId} {costPriceSen} {sellingPriceSen} {markupPercent} {idempotencyKey} {resultFile} {--voucher=} {--membership=} {--promo=} {--card=} {--email=buyer@example.com} {--player=123456}')]
 #[Description('Test-only: initiate a gateway checkout (voucher and/or member) and write the outcome to a result file.')]
 class CheckoutTestInitiate extends Command
 {
@@ -78,7 +78,7 @@ class CheckoutTestInitiate extends Command
                 customerEmail: $email,
                 customerName: 'Buyer',
                 customerPhone: null,
-                playerId: '123456',
+                playerId: (string) $this->option('player'),
                 serverId: null,
                 costPriceSen: (int) $this->argument('costPriceSen'),
                 standardSellingPriceSen: (int) $this->argument('sellingPriceSen'),
@@ -97,7 +97,7 @@ class CheckoutTestInitiate extends Command
                 membershipId: $this->option('membership') !== null ? (int) $this->option('membership') : null,
                 // ADR-118: two KOL codes raced by one customer.
                 promoCode: $this->option('promo'),
-                promoCustomer: PromoCustomer::at(Game::query()->findOrFail((int) $this->argument('gameId')), $email, null, '123456', null),
+                promoCustomer: PromoCustomer::at(Game::query()->findOrFail((int) $this->argument('gameId')), $email, null, (string) $this->option('player'), null),
                 nightMarket: $nightMarket,
             ), $gateway);
 

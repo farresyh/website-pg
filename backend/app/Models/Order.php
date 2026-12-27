@@ -840,6 +840,19 @@ class Order extends Model
         return $this->hasOne(PromoCodeRedemption::class);
     }
 
+    /**
+     * ADR-158 decision 24: redeemed the very code it is attributed to. A KOL's
+     * customer who later uses an event promo has a promo code, but not the KOL's.
+     */
+    public const REDEEMED_ITS_KOL_CODE_SQL = 'orders.promo_code_id = orders.attributed_promo_code_id';
+
+    /** A KOL customer's orders after the one that redeemed the KOL's code. */
+    public function scopeAttributedOnly(Builder $query): Builder
+    {
+        return $query->whereNotNull('attributed_promo_code_id')
+            ->where(fn (Builder $q) => $q->whereNull('promo_code_id')->orWhereColumn('promo_code_id', '!=', 'attributed_promo_code_id'));
+    }
+
     /** ADR-118 V6: the KOL code this order counts for, redeemed here or earlier. */
     public function attributedPromoCode(): BelongsTo
     {
