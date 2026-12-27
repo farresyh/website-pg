@@ -5663,3 +5663,11 @@ First step of [ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md), whose design 
 - One migration: two columns on `personal_access_tokens`, one on `affiliate_users`, and `portal_email_codes`.
 
 **Checked.** `PortalSignInAndCodeTest` (14) and the existing portal, step-up and CORS tests. In a throwaway system in the browser: sign-in with no token readable by scripts, a key refused without a code, a wrong code, the right code, a second key asking again, a second tab already signed in, and sign-out.
+
+## 2026-12-28 — Portal ordering, step 3 preparation: one price list, one payload hash, one recent-ID check
+
+No behaviour change; the portal's order page needs all three ([ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md)).
+
+- `ResellerPriceList`: a tier's priced catalogue and its cache, out of the Reseller API's controller. Same cache key and tag.
+- `ResellerOrderPlacementRequest::hashPayload()`: out of the API's order controller. Same bytes, so stored hashes still match.
+- `PlayerValidation::passedRecently()`: checkout and admin resend each held a copy of the query.

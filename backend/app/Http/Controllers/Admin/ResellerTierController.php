@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\ResellerApi\CatalogController as ResellerApiCatalogController;
 use App\Http\Requests\Admin\StoreResellerTierRequest;
 use App\Http\Requests\Admin\UpdateResellerTierRequest;
 use App\Models\ResellerTier;
 use App\Models\ResellerWalletTierChange;
 use App\Services\Cache\NextRevalidation;
+use App\Services\Reseller\ResellerPriceList;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 
@@ -59,7 +59,7 @@ class ResellerTierController extends Controller
         // A1 hardening (2026-09-10 reseller-family audit): flush the Reseller
         // API's per-tier catalog cache on any tier edit. Markup can no longer
         // change (ADR-139 PR 2); the flush stays as a cheap guard.
-        ResellerApiCatalogController::forgetPricedCache();
+        ResellerPriceList::forget();
 
         return response()->json($reseller_tier->fresh());
     }

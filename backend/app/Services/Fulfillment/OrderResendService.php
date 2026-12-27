@@ -260,17 +260,7 @@ final class OrderResendService
             return;
         }
 
-        $windowMinutes = (int) config('services.player_validation.checkout_window_minutes', 30);
-
-        $validated = PlayerValidation::query()
-            ->where('game_id', $game->id)
-            ->where('player_id', $order->player_id)
-            ->where('server_id', $order->server_id)
-            ->where('status', 'valid')
-            ->where('validated_at', '>=', now()->subMinutes($windowMinutes))
-            ->exists();
-
-        if (! $validated) {
+        if (! PlayerValidation::passedRecently($game, $order->player_id, $order->server_id)) {
             throw ValidationException::withMessages([
                 'player_id' => ['Please re-validate this Player ID before resending.'],
             ]);

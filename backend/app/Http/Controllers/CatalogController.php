@@ -20,6 +20,7 @@ use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\PricingService;
 use App\Services\Region\Region;
 use App\Services\Reseller\ResellerCatalogService;
+use App\Services\Reseller\ResellerPriceList;
 use App\Support\BrandCapabilities;
 use App\Support\StorefrontBrand;
 use App\Support\StorefrontRegion;
@@ -556,7 +557,7 @@ class CatalogController extends Controller
         // A1 hardening (2026-09-10 reseller-family audit): the per-tier
         // priced catalog built on top of listAvailable() above goes stale
         // on the same writes — flush every tier's cached entry at once.
-        ResellerApi\CatalogController::forgetPricedCache();
+        ResellerPriceList::forget();
 
         NextRevalidation::purge();
     }
