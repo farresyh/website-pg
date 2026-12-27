@@ -5671,3 +5671,14 @@ No behaviour change; the portal's order page needs all three ([ADR-159](./adr/AD
 - `ResellerPriceList`: a tier's priced catalogue and its cache, out of the Reseller API's controller. Same cache key and tag.
 - `ResellerOrderPlacementRequest::hashPayload()`: out of the API's order controller. Same bytes, so stored hashes still match.
 - `PlayerValidation::passedRecently()`: checkout and admin resend each held a copy of the query.
+
+## 2026-12-28 — Portal ordering, step 3: ordering, closed
+
+[ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md) decisions 10 to 17. Nobody can order in the portal until an admin opens it.
+
+- **Portal:** Orders → New order: game, package, player ID, then a confirmation with the player's name, the price and the balance after. The order page reads itself again every 10 seconds until delivery settles.
+- **API:** `GET /reseller-portal/ordering`, `/ordering/catalog`, `POST /ordering/quote` and `POST /orders`. `PortalOrdering` holds only what is the portal's own; price, wallet lock, replay and dispatch stay in `ResellerOrderPlacementService`.
+- **Admin:** "Order in the portal early" in a reseller's Portal Users, and the switch for all in Settings → Resellers. Reports show the new channel as Portal; the dashboard used that name for wallet orders marked `storefront`, which no code writes.
+- One migration: a switch on `platform_settings` and one on `resellers`.
+
+**Checked.** `OrderingControllerTest` (14). `PortalOrderingConcurrencyTest` on MySQL, three runs: a double click gives one order and one charge, and two orders cannot spend one balance. In a throwaway system in the browser: closed, then open; a wrong ID; the code asked at the first order and not at the second; the repeat warning; too little balance; a price that rose between screen and click; and an answer lost on the way, where pressing again returned the same order. Three orders, charges matching the balance to the sen. **Not checked:** the admin's two switches by hand, a phone screen, and a real supplier.

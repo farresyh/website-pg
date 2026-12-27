@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import Link from "next/link";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
@@ -13,7 +14,8 @@ import {
   type Paginated,
   type PaymentStatus,
 } from "@/lib/portal";
-import { ErrorNote, PageHeader, Pager, Panel, Skeleton } from "@/components/composites";
+import { ErrorNote, PageHeader, Pager, Panel, Skeleton, buttonClass } from "@/components/composites";
+import { getOrderingOpen } from "@/lib/ordering";
 import { Button } from "@/components/ui/button";
 import { PortalIcon } from "@/components/shell/PortalIcon";
 import OrderTable from "@/components/orders/OrderTable";
@@ -51,6 +53,15 @@ export default function OrdersPage({ searchParams }: { searchParams: Promise<{ s
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [canOrder, setCanOrder] = useState(false);
+
+  useEffect(() => {
+    const current = getClientSession();
+    if (current?.owner_type !== "reseller") return;
+    getOrderingOpen(current.token)
+      .then(({ open }) => setCanOrder(open))
+      .catch(() => setCanOrder(false));
+  }, []);
 
   useEffect(() => {
     const current = getClientSession();
@@ -99,21 +110,29 @@ export default function OrdersPage({ searchParams }: { searchParams: Promise<{ s
         subtitle={
           ownerType === "affiliate"
             ? "Every order placed on your storefront. Payment and delivery are shown separately."
-            : "Every order placed through your API keys and WhatsApp bot. Payment and delivery are shown separately."
+            : "Every order on your account, whichever way it was placed. Payment and delivery are shown separately."
         }
         action={
-          <Button
-            type="button"
-            onClick={() => {
-              setLoading(true);
-              setRefreshKey((k) => k + 1);
-            }}
-            variant="outlined"
-            severity="secondary"
-          >
-            <PortalIcon name="refresh" className="h-4 w-4" />
-            Refresh
-          </Button>
+          <>
+            {canOrder && (
+              <Link href="/orders/new" className={buttonClass("primary")}>
+                <PortalIcon name="plus" className="h-4 w-4" />
+                New order
+              </Link>
+            )}
+            <Button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setRefreshKey((k) => k + 1);
+              }}
+              variant="outlined"
+              severity="secondary"
+            >
+              <PortalIcon name="refresh" className="h-4 w-4" />
+              Refresh
+            </Button>
+          </>
         }
       />
       {error && <ErrorNote message={error} />}

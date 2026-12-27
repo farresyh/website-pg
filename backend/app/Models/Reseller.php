@@ -41,6 +41,7 @@ class Reseller extends Model
         'notes',
         'balance_cap_sen',
         'internal_reason',
+        'portal_ordering_pilot',
     ];
 
     /** Mirrors the column default (a new account is active), so a model fresh from create() reads the same as the row. */
@@ -54,6 +55,7 @@ class Reseller extends Model
         'deactivated_at' => 'datetime',
         'rebate_eligible' => 'boolean',
         'balance_cap_sen' => 'integer',
+        'portal_ordering_pilot' => 'boolean',
     ];
 
     /** ADR-142 decision 15: every change of `is_active`, newest first. */

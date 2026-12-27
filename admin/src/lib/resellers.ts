@@ -44,6 +44,8 @@ export interface ResellerRow {
   pending_tier_change: { to_tier_id: number; to_tier_name: string | null; effective_on: string } | null;
   /** ADR-139 decision 36: changed only through setRebateEligibility (step-up, reason recorded). */
   rebate_eligible: boolean;
+  /** ADR-159 decision 17: may order in the portal before it opens for all. */
+  portal_ordering_pilot: boolean;
 }
 
 export interface ResellerTier {
@@ -86,7 +88,7 @@ export interface ResellerStatusChange {
 }
 
 export function listResellers() {
-  return apiFetch<{ resellers: ResellerRow[]; dormancy: { enabled: boolean; days: number } }>("/api/resellers");
+  return apiFetch<{ resellers: ResellerRow[]; portal_ordering_open: boolean; dormancy: { enabled: boolean; days: number } }>("/api/resellers");
 }
 
 /** ADR-142 decision 26: the detail carries every status change, newest first. */
@@ -380,6 +382,11 @@ export function resendResellerUserInvite(id: number, userId: number) {
   return apiFetch<{ message: string }>(`/api/resellers/${id}/users/${userId}/resend-invite`, {
     method: "POST",
   });
+}
+
+/** ADR-159 decision 17: let one reseller order in the portal before it opens for all (step-up). */
+export function setResellerPortalOrdering(id: number, pilot: boolean) {
+  return apiFetch<ResellerRow>(`/api/resellers/${id}/portal-ordering`, { method: "PUT", body: { portal_ordering_pilot: pilot } });
 }
 
 /** ADR-159 decision 8: end the wait after a password reset early. Asks for the admin's MFA code. */

@@ -46,9 +46,9 @@ test("a store is ready only when the backend says so, online when the domain is 
 });
 
 test("the order channels come from the order_channel step", () => {
-  assert.deepEqual(channelsSetUp(o([s("order_channel", "done", true, "api_key,whatsapp_group")])), { apiKey: true, whatsAppGroup: true });
-  assert.deepEqual(channelsSetUp(o([s("order_channel", "done", true, "whatsapp_group")])), { apiKey: false, whatsAppGroup: true });
-  assert.deepEqual(channelsSetUp(null), { apiKey: false, whatsAppGroup: false });
+  assert.deepEqual(channelsSetUp(o([s("order_channel", "done", true, "api_key,whatsapp_group")])), { apiKey: true, whatsAppGroup: true, portal: false });
+  assert.deepEqual(channelsSetUp(o([s("order_channel", "done", true, "whatsapp_group,portal")])), { apiKey: false, whatsAppGroup: true, portal: true });
+  assert.deepEqual(channelsSetUp(null), { apiKey: false, whatsAppGroup: false, portal: false });
 });
 
 test("every step the backend can send has words for both account types", () => {

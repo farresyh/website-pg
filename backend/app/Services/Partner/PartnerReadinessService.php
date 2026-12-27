@@ -8,6 +8,7 @@ use App\Models\AffiliateDomain;
 use App\Models\AffiliateUser;
 use App\Models\LedgerEntry;
 use App\Models\Order;
+use App\Models\PlatformSettings;
 use App\Models\Reseller;
 use App\Models\ResellerApiKey;
 use App\Models\ResellerWebhook;
@@ -109,16 +110,24 @@ final class PartnerReadinessService
         $withOrder = Order::query()->whereIn('wallet_reseller_id', $ids)->paidAndReal()->distinct()->pluck('wallet_reseller_id')->flip();
         $withWebhook = ResellerWebhook::query()->whereIn('reseller_id', $ids)->distinct()->pluck('reseller_id')->flip();
 
-        return $resellers->map(function (Reseller $r) use ($withPassword, $funded, $withKey, $withGroup, $withOrder, $withWebhook) {
+        $portalOpen = (bool) PlatformSettings::current()->portal_ordering_open;
+
+        return $resellers->map(function (Reseller $r) use ($withPassword, $funded, $withKey, $withGroup, $withOrder, $withWebhook, $portalOpen) {
+            $channels = array_keys(array_filter([
+                'api_key' => $withKey->has($r->id),
+                'whatsapp_group' => $withGroup->has($r->id),
+                'portal' => $portalOpen || $r->portal_ordering_pilot, // ADR-159: nothing to set up
+            ]));
             $steps = [
                 new ReadinessStep('password', $this->done($withPassword->has($r->id))),
                 new ReadinessStep('tier', $this->done($r->reseller_tier_id !== null), required: true),
                 new ReadinessStep('add_balance', $this->done($funded->has($r->id)), required: true),
                 new ReadinessStep(
                     'order_channel',
-                    $this->done($withKey->has($r->id) || $withGroup->has($r->id)),
+                    $this->done($channels !== []),
                     required: true,
-                    detail: $this->channelsDone($withKey->has($r->id), $withGroup->has($r->id)),
+                    // The order channels open to it, comma-separated, or null.
+                    detail: $channels === [] ? null : implode(',', $channels),
                 ),
                 new ReadinessStep('first_order', $this->done($withOrder->has($r->id))),
                 new ReadinessStep('webhook', $withWebhook->has($r->id) ? StepState::Done : StepState::Optional),
@@ -134,14 +143,6 @@ final class PartnerReadinessService
         $ready = $accountActive && collect($steps)->every(fn (ReadinessStep $s) => ! $s->required || $s->state === StepState::Done);
 
         return new PartnerReadiness($steps, $ready);
-    }
-
-    /** The order channels that are set up, comma-separated ("api_key", "whatsapp_group"), or null. */
-    private function channelsDone(bool $apiKey, bool $whatsAppGroup): ?string
-    {
-        $done = array_filter([$apiKey ? 'api_key' : null, $whatsAppGroup ? 'whatsapp_group' : null]);
-
-        return $done === [] ? null : implode(',', $done);
     }
 
     private function done(bool $isDone): StepState

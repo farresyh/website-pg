@@ -41,6 +41,8 @@ Route::middleware('admin.role:super_admin')->prefix('settings')->group(function 
     Route::put('/purchase-balance-policy', [SettingsController::class, 'updatePurchaseBalancePolicy'])->middleware('mfa.stepup');
     // ADR-142 decision 25: the reseller dormancy switch and its numbers.
     Route::put('/reseller-dormancy-policy', [SettingsController::class, 'updateResellerDormancyPolicy'])->middleware('mfa.stepup');
+    // ADR-159 decision 17: ordering in the reseller portal, for everyone.
+    Route::put('/portal-ordering', [SettingsController::class, 'updatePortalOrdering'])->middleware('mfa.stepup');
     // ADR-141 decisions 13 and 18: the Night Market switch and its price settings.
     Route::put('/night-market-policy', [SettingsController::class, 'updateNightMarketPolicy'])->middleware('mfa.stepup');
     // ADR-155 decision 14: the admin MCP switch, behind step-up; Revoke needs none.

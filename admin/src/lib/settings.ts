@@ -71,6 +71,8 @@ export interface PlatformSettings {
   reseller_dormancy_enabled_at: string | null;
   reseller_dormancy_days: number;
   reseller_dormancy_warning_days: number;
+  // ADR-159 decision 17: ordering in the reseller portal, for everyone (closed by default).
+  portal_ordering_open: boolean;
   // ADR-140 2026-11-22 addendum (2) — stated on every brand's storefront.
   delivery_estimate: string;
   support_hours: string | null;
@@ -197,6 +199,10 @@ export function updateCustomerLoginPolicy(values: UpdateCustomerLoginPolicyValue
 }
 
 /** ADR-142 decision 25 — behind MFA step-up; api-client shows the prompt. */
+export function updatePortalOrdering(open: boolean) {
+  return apiFetch<PlatformSettings>("/api/settings/portal-ordering", { method: "PUT", body: { portal_ordering_open: open } });
+}
+
 export function updateResellerDormancyPolicy(values: UpdateResellerDormancyPolicyValues) {
   return apiFetch<PlatformSettings>("/api/settings/reseller-dormancy-policy", { method: "PUT", body: values });
 }

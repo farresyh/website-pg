@@ -76,6 +76,7 @@ class ResellerController extends Controller
             'resellers' => $resellers->map(fn (Reseller $r) => $this->rowShape($r, $balances[$r->id] ?? 0)
                 + ['readiness' => $readiness[$r->id]->toSummary()])->all(),
             // ADR-142 decision 25: the page shows whether auto-deactivation is on.
+            'portal_ordering_open' => (bool) $settings->portal_ordering_open,
             'dormancy' => ['enabled' => $settings->reseller_dormancy_enabled, 'days' => $settings->reseller_dormancy_days],
         ]);
     }
@@ -239,6 +240,20 @@ class ResellerController extends Controller
         return response()->json($this->rowShape($reseller->fresh(), $this->ledger->balance(LedgerOwnerType::ResellerWallet, $reseller->id)));
     }
 
+    /** ADR-159 decision 17: let this one reseller order in the portal before it opens for all. Behind step-up. */
+    public function updatePortalOrdering(Request $request, Reseller $reseller): JsonResponse
+    {
+        $reseller->update($request->validate(['portal_ordering_pilot' => ['required', 'boolean']]));
+
+        Log::info('Reseller portal ordering pilot changed', [
+            'reseller_id' => $reseller->id,
+            'pilot' => $reseller->portal_ordering_pilot,
+            'admin_user_id' => $request->user()->id,
+        ]);
+
+        return response()->json($this->rowShape($reseller->fresh(), $this->ledger->balance(LedgerOwnerType::ResellerWallet, $reseller->id)));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -280,6 +295,7 @@ class ResellerController extends Controller
                 ?? ($this->defaultBalanceCapSen ??= (int) PlatformSettings::current()->balance_cap_default_sen),
             // ADR-139 decision 36: changed only through PATCH rebate-eligibility.
             'rebate_eligible' => (bool) $reseller->rebate_eligible,
+            'portal_ordering_pilot' => (bool) $reseller->portal_ordering_pilot,
             'users' => $reseller->relationLoaded('users')
                 ? $reseller->users->map(fn (AffiliateUser $u) => [
                     'id' => $u->id,
