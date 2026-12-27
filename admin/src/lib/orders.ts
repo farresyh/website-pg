@@ -160,7 +160,7 @@ export interface OrderDetail extends OrderListItem {
   affiliate_markup_pct: string;
   wholesale_markup_pct?: string | null;
   voucher_discount: number | null;
-  /** ADR-118: a KOL promo's discount, already taken off `selling_price`. */
+  /** ADR-118: a promo code's discount, already taken off `selling_price`. */
   promo_discount_sen: number;
   promo_code: { id: number; code: string } | null;
   /** ADR-118 V6: the KOL this order counts for, redeemed here or earlier. */

@@ -61,7 +61,7 @@ final class MonthlyAccountingSummaryService
         $promo = $this->revenue->promoDiscountSen($from, $toExclusive);
 
         $lines = [
-            // ADR-118 V13 (the accountant): gross − KOL promo discount = net, the recognised revenue below.
+            // ADR-118 V13 (the accountant): gross − promo discount = net, the recognised revenue below.
             'gross_sales_sen' => $profitLines['sales_revenue_sen'] + $promo,
             'promo_discounts_sen' => $promo,
             ...$profitLines,

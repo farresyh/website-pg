@@ -76,7 +76,7 @@ export interface OrderDetail extends OrderListItem {
   server_id: string | null;
   affiliate_markup_pct?: number;
   voucher_discount?: number;
-  /** ADR-118 V18: a KOL promo's discount (owned brands only today). */
+  /** ADR-118 V18: a promo code's discount (KOL codes on owned brands, event promos on any). */
   promo_discount?: number;
   transaction_fee?: number;
   payment_method?: string | null;

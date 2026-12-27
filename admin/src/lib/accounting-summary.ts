@@ -2,7 +2,7 @@ import { apiDownload, apiFetch, apiUpload } from "@/lib/api-client";
 
 /** ADR-083 decision 8, fills ADR-110 PR-B — Monthly Accounting Summary journal lines, one period at a time. */
 export interface MonthlyAccountingSummary {
-  /** ADR-118 V13: before the KOL promo discount; gross − promo = sales_revenue_sen. */
+  /** ADR-118 V13: before the promo-code discounts; gross − promo = sales_revenue_sen. */
   gross_sales_sen: number;
   promo_discounts_sen: number;
   sales_revenue_sen: number;

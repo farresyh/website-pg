@@ -209,7 +209,7 @@ final class FinancialScenario
     }
 
     /** A guest checkout on the platform brand, or on the affiliate's own domain. */
-    public function storefrontOrder(Package $package, bool $onAffiliateBrand = false, ?int $customer = null, ?string $voucherCode = null, bool $asMember = false, string $channel = 'FPX_SCN'): Order
+    public function storefrontOrder(Package $package, bool $onAffiliateBrand = false, ?int $customer = null, ?string $voucherCode = null, bool $asMember = false, string $channel = 'FPX_SCN', ?string $promoCode = null): Order
     {
         $n = ++$this->sequence;
         $c = $customer ?? $n;
@@ -229,6 +229,7 @@ final class FinancialScenario
             'channel_code' => $channel,
             'idempotency_key' => (string) Str::uuid(),
             'voucher_code' => $voucherCode,
+            'promo_code' => $promoCode,
         ]), $headers);
 
         return Order::query()->latest('id')->firstOrFail();

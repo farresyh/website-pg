@@ -15,6 +15,7 @@ use App\Services\Withdrawal\WithdrawalStatus;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -81,26 +82,32 @@ final class AffiliateFunds
     /** Every promo this affiliate pays for: what its orders may still take from the balance. */
     public function heldSen(int $affiliateId): int
     {
-        return (int) $this->promosOf($affiliateId)->with('code.redemptions')->get()->sum(fn (EventPromo $p) => $this->heldForPromo($p));
+        return $this->heldFor($this->promosOf($affiliateId)->with('code')->get())->sum();
     }
 
     /**
-     * The larger of budget and used while open, only what is used once
-     * closed; less what delivered or settled orders already took from the
-     * balance. A `reserved` redemption has not reached the ledger yet; every
-     * other one has, for the part it kept.
+     * Per promo, the larger of budget and used while open, only what is used
+     * once closed; less what delivered or settled orders already took from
+     * the balance. A `reserved` redemption has not reached the ledger yet;
+     * every other one has, for the part it kept.
+     *
+     * @param  Collection<int, EventPromo>  $promos
+     * @return Collection<int, int> by promo id
      */
-    public function heldForPromo(EventPromo $promo): int
+    public function heldFor(Collection $promos): Collection
     {
-        if ($promo->funded_by !== Campaign::FUNDED_BY_AFFILIATE) {
-            return 0;
-        }
+        $usage = PromoCodeRedemption::usageOf($promos->pluck('code.id'));
 
-        $redemptions = $promo->code->redemptions;
-        $used = $redemptions->sum(fn (PromoCodeRedemption $r) => $r->heldSen());
-        $taken = $redemptions->where('status', '!=', PromoCodeRedemption::STATUS_RESERVED)->sum(fn (PromoCodeRedemption $r) => $r->heldSen());
+        return $promos->mapWithKeys(function (EventPromo $promo) use ($usage) {
+            if (! $promo->isPaidByAffiliate()) {
+                return [$promo->id => 0];
+            }
 
-        return ($promo->isOpen() ? max($promo->code->budget_sen, $used) : $used) - $taken;
+            ['used' => $used, 'reserved' => $reserved] = $usage[$promo->code->id];
+            $taken = $used - $reserved;
+
+            return [$promo->id => ($promo->isOpen() ? max($promo->code->budget_sen, $used) : $used) - $taken];
+        });
     }
 
     /** @return Builder<EventPromo> */

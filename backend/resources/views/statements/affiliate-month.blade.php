@@ -56,6 +56,9 @@
             <td class="num">{{ $rm($r['commission_sen']) }}</td>
         </tr>
     @endforeach
+    @if($s['promo_discounts_sen'] !== 0)
+        <tr><td class="indent">Promo discounts you paid for</td><td></td><td></td><td class="num">{{ $rm($s['promo_discounts_sen']) }}</td></tr>
+    @endif
     @foreach($s['tier_fees'] as $fee)
         <tr><td class="indent">Tier fee, {{ \Illuminate\Support\Carbon::parse($fee['date'])->format('j M Y') }}</td><td></td><td></td><td class="num">{{ $rm($fee['amount_sen']) }}</td></tr>
     @endforeach
@@ -79,7 +82,7 @@
 </p>
 
 <p class="note muted">
-    Commission is your markup on each delivered order, counted on the day the order is delivered. The order list is in the Order details (CSV) download.
+    Commission is your markup on each delivered order, counted on the day the order is delivered@if($s['promo_discounts_sen'] !== 0), less the promo discounts your balance paid for@endif. The order list is in the Order details (CSV) download.
     A payout leaves the balance on the statement of the month it is approved.
 </p>
 </body>

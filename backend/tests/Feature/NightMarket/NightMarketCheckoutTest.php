@@ -225,7 +225,7 @@ class NightMarketCheckoutTest extends TestCase
         $pricing = app(OrderPricingResolver::class)->resolveStorefront(2000, 2300, 15.0, 0.0, null, null, RegionPrice::malaysia(), new NightMarketOffer(1, 'verified@example.com', 750, false, NightMarketTerms::from(PlatformSettings::current())));
 
         $this->assertSame(PricingBasis::NightMarket, $pricing->basis);
-        $this->assertTrue(app(CampaignService::class)->refusedOn(new PromoCode, $pricing));
+        $this->assertNull(app(CampaignService::class)->preview(new PromoCode, $pricing));
     }
 
     public function test_a_full_delivery_failure_gives_the_card_back_when_compensated(): void

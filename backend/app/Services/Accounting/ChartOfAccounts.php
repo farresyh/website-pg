@@ -56,7 +56,7 @@ final class ChartOfAccounts
         'distributions' => [self::EQUITY, '3200', 'Distributions'],
 
         'sales' => [self::INCOME, '4000', 'Sales (gross)'],
-        'kol_promo_discounts' => [self::INCOME, '4010', 'KOL promo discounts'],
+        'kol_promo_discounts' => [self::INCOME, '4010', 'Promo discounts'],
         'marketing_voucher_incentives' => [self::INCOME, '4020', 'Customer incentives – marketing vouchers'],
         'reseller_rebates' => [self::INCOME, '4030', 'Reseller rebates'],
         'membership_revenue' => [self::INCOME, '4100', 'Membership revenue'],
