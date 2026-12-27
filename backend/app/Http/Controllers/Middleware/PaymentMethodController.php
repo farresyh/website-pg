@@ -12,6 +12,7 @@ use App\Models\PaymentMethod;
 use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGatewayFactory;
+use App\Services\Payment\PaymentMethodHealth;
 use App\Services\Payment\PaymentRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -102,8 +103,7 @@ class PaymentMethodController extends Controller
     public function updateSurfaces(UpdatePaymentMethodSurfacesRequest $request, PaymentMethod $paymentMethod): JsonResponse
     {
         $paymentMethod->update($request->validated());
-        Cache::forget(self::CACHE_KEY);
-        PaymentMethodCatalogController::forgetCache();
+        self::forgetCaches();
 
         return response()->json($paymentMethod);
     }
@@ -112,8 +112,7 @@ class PaymentMethodController extends Controller
     public function updateFee(UpdatePaymentMethodFeeRequest $request, PaymentMethod $paymentMethod): JsonResponse
     {
         $paymentMethod->update($request->validated());
-        Cache::forget(self::CACHE_KEY);
-        PaymentMethodCatalogController::forgetCache();
+        self::forgetCaches();
 
         return response()->json($paymentMethod);
     }
@@ -126,8 +125,7 @@ class PaymentMethodController extends Controller
     public function updateWindow(UpdatePaymentMethodWindowRequest $request, PaymentMethod $paymentMethod): JsonResponse
     {
         $paymentMethod->update($request->validated());
-        Cache::forget(self::CACHE_KEY);
-        PaymentMethodCatalogController::forgetCache();
+        self::forgetCaches();
 
         return response()->json($paymentMethod);
     }
@@ -146,45 +144,27 @@ class PaymentMethodController extends Controller
      * channel probe, not a real checkout, so there's no real customer
      * name/email to use. Admin can still override `channel_properties`
      * per request (e.g. CARDS needs `card_details`, which no default
-     * here can supply).
+     * here can supply). The check itself is PaymentMethodHealth's, in the
+     * method's own currency; on a foreign method it also hides or restores it.
      */
-    public function test(Request $request, PaymentMethod $paymentMethod, PaymentGatewayFactory $gatewayFactory): JsonResponse
+    public function test(Request $request, PaymentMethod $paymentMethod, PaymentMethodHealth $health): JsonResponse
     {
-        $gateway = $gatewayFactory->make($paymentMethod->gateway);
-
-        $channelProperties = array_merge([
-            'success_return_url' => url('/'),
-            'failure_return_url' => url('/'),
-        ], $request->input('channel_properties', []));
-
-        $response = $gateway->createPayment(new PaymentRequest(
-            referenceId: 'channel-test-'.Str::ulid(),
-            charge: Charge::myr(100),
-            country: 'MY',
-            channelCode: $paymentMethod->channel_code,
-            payableUntil: PaymentMethod::payableUntil($paymentMethod->channel_code),
-            channelProperties: $channelProperties,
-            description: "Payment Methods channel test: {$paymentMethod->channel_code}",
-            customer: new PaymentCustomer(
-                referenceId: 'channel-test-customer-'.Str::ulid(),
-                givenNames: 'Test Customer',
-                // CHIP rejects a purchase without client.email (HTTP 400).
-                email: 'channel-test@pekangame.space',
-            ),
-            verifyChannel: true,
-            clientIp: request()->ip(),
-            userAgent: request()->userAgent(),
-        ));
-
-        $paymentMethod->update([
-            'last_tested_at' => now(),
-            'last_test_result' => $response->success
-                ? 'success'
-                : "failed: [{$response->errorCode}] {$response->errorMessage}",
-        ]);
-        Cache::forget(self::CACHE_KEY);
+        $health->check($paymentMethod, channelProperties: $request->input('channel_properties', []));
 
         return response()->json($paymentMethod->fresh());
+    }
+
+    /** The admin list only: a check changed its "last test". */
+    public static function forgetListCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /** Every list that shows which methods are offered. */
+    public static function forgetCaches(): void
+    {
+        self::forgetListCache();
+        PaymentMethodCatalogController::forgetCache();
     }
 
     /**

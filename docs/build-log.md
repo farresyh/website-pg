@@ -5616,3 +5616,14 @@ ADR-158 decisions 16 to 18, 20 and 29, and its third 2026-12-27 addendum. The la
 `staging`→`main`, PR #1262 (merge `222ffc0f`), approved by the founder: #1259 to #1261. Live at 19:12 Malaysia. **Verified on production (read-only):** both migrations ran, Horizon runs, the daily `app:return-expired-vouchers` is scheduled, and all 16 campaigns read as KOL ones. Before and after agree: 59 vouchers with RM71.29 unspent, RM3,826.42 of affiliate balances, 228 failed jobs. An order placed after the deploy was paid and delivered. The admin and portal builds are live; their screens were not opened while signed in. No event promo or affiliate-paid voucher exists yet, so neither has run with real money.
 
 **Still open, unrelated:** `/api/health` stays degraded for `fx-quote-publish`. HitPay's QR Ph rate request has failed since 06:05 (the first with HTTP 502), so the Philippine checkout is closed; Singapore got its rate. The founder has written to HitPay.
+
+## 2026-12-27 — A region closes only when none of its payment methods works
+
+The Philippine checkout closed at 06:30 on 27 December because the day's rate was read through QR Ph alone, whose partner bank is in emergency maintenance (HitPay's reply to the founder; no end time given). [ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-27 addendum, on the founder's rule:
+
+- **Rate:** `HitPayGateway::dailyRate()` tries QR Ph, then `gcash_qr`. With neither, but a method that works, `FxQuotePublisher` publishes open.er-api's rate until HitPay answers.
+- **Methods:** `PaymentMethodHealth`, run by `app:check-payment-methods` (`payment-method-health`, every 15 minutes, routine), hides a foreign method after two failures and shows it after one success. New columns `payment_methods.failed_checks` and `down_since`; `is_active` is never written by it.
+- **Fixed on the way:** the Middleware Test always asked for MYR, so it could never pass for PayNow, QR Ph or GCash.
+- **Screens:** Middleware → Payment Methods shows "Down since"; the storefront's picker says when no method is available.
+
+**Checked.** New tests for the health check, the rate and the market-rate fallback, with the existing payment, quote and schedule tests, and phpstan. HitPay is faked in all of them: `gcash_qr` was last probed for real on 2026-12-13, and the new check has not yet run against HitPay.

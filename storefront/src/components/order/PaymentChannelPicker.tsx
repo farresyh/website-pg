@@ -94,6 +94,11 @@ export default function PaymentChannelPicker({
   const none = noMethodFits(channels, fits);
   return (
     <>
+      {channels.length === 0 && (
+        <p role="status" className="mb-3 rounded-md border-2 border-ink bg-surface-container px-3 py-2 text-[13px] text-on-surface-variant">
+          No payment method is available right now. Please try again in a while.
+        </p>
+      )}
       {none && (
         <p role="status" className="mb-3 rounded-md border-2 border-ink bg-surface-container px-3 py-2 text-[13px] text-on-surface-variant">
           This order is below every payment method&apos;s minimum ({formatMoney(none.minOrderMinor, none.currency)}). Please choose a bigger package.

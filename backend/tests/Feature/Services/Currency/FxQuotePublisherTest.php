@@ -4,6 +4,7 @@ namespace Tests\Feature\Services\Currency;
 
 use App\Jobs\PurgeNextCatalogCache;
 use App\Models\FxQuote;
+use App\Models\PaymentMethod;
 use App\Models\RegionSetting;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Currency\FxQuotePublisher;
@@ -290,6 +291,72 @@ class FxQuotePublisherTest extends TestCase
 
         $this->assertSame(2, FxQuote::query()->count()); // published anyway: it is what HitPay settles at
         $this->alerter->shouldHaveReceived('alert')->once()->withArgs(fn ($context) => str_contains($context, 'not refreshed'));
+    }
+
+    private function payNowWorks(bool $works): void
+    {
+        PaymentMethod::query()->updateOrCreate(['channel_code' => 'paynow_a'], [
+            'method_key' => 'paynow', 'label' => 'PayNow', 'category' => 'qr', 'gateway' => 'hitpay', 'currency' => 'SGD',
+            'is_active' => true, 'percentage_rate' => 1, 'flat_fee_minor' => 0, 'offered_storefront' => true, 'down_since' => $works ? null : now(),
+        ]);
+    }
+
+    /** 2026-12-27 addendum, decision 6: prices never vanish while a customer can still pay. */
+    public function test_with_no_hitpay_rate_but_a_working_method_the_market_rate_prices_until_hitpay_is_back(): void
+    {
+        $this->source('SG', 'hitpay_probe');
+        $this->payNowWorks(true);
+        $this->hitpayDown = true;
+        $publisher = app(FxQuotePublisher::class);
+
+        $this->assertTrue($publisher->run($this->at('2026-12-14 06:05')));
+        $this->assertTrue($publisher->run($this->at('2026-12-14 06:20')));
+
+        $quote = FxQuote::query()->sole();
+        $this->assertSame(['open_er_api', '0.3108520000'], [$quote->source, $quote->local_per_myr]);
+        $this->alerter->shouldHaveReceived('alert')->once()->withArgs(fn ($context) => str_contains($context, 'market rate'));
+
+        $this->hitpayDown = false;
+        $this->assertTrue($publisher->run($this->at('2026-12-14 06:35')));
+        $current = FxQuote::current('SGD', $this->at('2026-12-14 06:36'));
+        $this->assertSame(['hitpay_probe', '0.3107596386'], [$current->source, $current->local_per_myr]);
+    }
+
+    public function test_with_no_hitpay_rate_and_every_method_down_nothing_is_published(): void
+    {
+        $this->source('SG', 'hitpay_probe');
+        $this->payNowWorks(false);
+        $this->hitpayDown = true;
+
+        $this->assertFalse(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:05')));
+
+        $this->assertSame(0, FxQuote::query()->count());
+    }
+
+    /** A rate HitPay did give, but that looks wrong, is what it would settle at: never replaced by the market's. */
+    public function test_a_wrong_looking_hitpay_rate_is_not_replaced_by_the_market_rate(): void
+    {
+        $this->source('SG', 'hitpay_probe');
+        $this->payNowWorks(true);
+        $this->openEr['SGD'] = 0.3200;
+
+        $this->assertFalse(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:05')));
+
+        $this->assertSame(0, FxQuote::query()->count());
+    }
+
+    public function test_the_market_rate_is_not_used_when_it_moved_over_three_percent(): void
+    {
+        $this->source('SG', 'hitpay_probe');
+        $this->payNowWorks(true);
+        $publisher = app(FxQuotePublisher::class);
+        $publisher->run($this->at('2026-12-13 06:05'));
+        $this->hitpayDown = true;
+        $this->openEr['SGD'] = 0.3250;
+
+        $this->assertFalse($publisher->run($this->at('2026-12-14 06:05')));
+
+        $this->assertSame(1, FxQuote::query()->count());
     }
 
     public function test_the_open_er_source_publishes_the_live_rate_without_a_probe(): void

@@ -11,6 +11,7 @@ use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
 use App\Services\Payment\PaymentWebhookEvent;
 use App\Support\Money;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
@@ -247,22 +248,45 @@ final class HitPayGateway implements PaymentGateway
         };
     }
 
-    /** The method a currency's daily rate is read through (ADR-154 2026-12-13 quote addendum, decision 2). */
-    private const PROBE_METHODS = ['SGD' => 'paynow_online', 'PHP' => 'qrph_netbank'];
+    /**
+     * The methods a currency's daily rate can be read through, in order
+     * (ADR-154 2026-12-13 quote addendum, decision 2). HitPay has one rate per
+     * currency, so any of them gives it; the next is asked only when one fails
+     * (2026-12-27 addendum: QR Ph's partner bank was down).
+     */
+    private const PROBE_METHODS = ['SGD' => ['paynow_online'], 'PHP' => ['qrph_netbank', 'gcash_qr']];
 
     /**
      * HitPay's daily mid for MYR → $currency, as it returns it (1 MYR = X).
-     * HitPay has no rate API: a Borderless QR request (RM10 MYR, generate_qr)
-     * carries `fx_rate`, so one is created, read and deleted at once. Its QR
-     * is never stored or logged, it expires in 5 minutes, and its `FXPROBE-`
-     * reference matches no order. Implementation only: not on PaymentGateway.
+     * HitPay has no rate API, so it is read off a payment request that is
+     * deleted at once (probe()). Implementation only: not on PaymentGateway.
      *
-     * @throws RuntimeException when no rate can be read
+     * @throws HitPayRateUnavailable when no method gives a rate
      */
     public function dailyRate(string $currency): string
     {
-        $method = self::PROBE_METHODS[$currency] ?? throw new RuntimeException("No HitPay probe method for {$currency}.");
+        $methods = self::PROBE_METHODS[$currency] ?? throw new RuntimeException("No HitPay probe method for {$currency}.");
 
+        $failures = [];
+        foreach ($methods as $method) {
+            try {
+                return $this->probe($currency, $method);
+            } catch (RuntimeException|ConnectionException $e) {
+                $failures[] = "{$method} {$e->getMessage()}";
+                Log::warning("HitPay FX probe for {$currency} failed: {$method} {$e->getMessage()}");
+            }
+        }
+
+        throw new HitPayRateUnavailable("HitPay gave no {$currency} rate (".implode('; ', $failures).').');
+    }
+
+    /**
+     * One Borderless QR request (RM10 MYR, generate_qr) carries `fx_rate`:
+     * created, read and deleted. Its QR is never stored or logged, it expires
+     * in 5 minutes, and its `FXPROBE-` reference matches no order.
+     */
+    private function probe(string $currency, string $method): string
+    {
         $response = $this->client()->asForm()->post('/v1/payment-requests', [
             'amount' => '10.00',
             'currency' => 'MYR',
@@ -279,7 +303,7 @@ final class HitPayGateway implements PaymentGateway
             $qrCurrency = strtoupper((string) ($response->json('qr_code_data.qr_currency') ?? ''));
 
             if ($response->failed() || $qrCurrency !== $currency || ! preg_match('/^\d+(\.\d+)?$/', $rate) || (float) $rate <= 0) {
-                throw new RuntimeException("HitPay gave no {$currency} rate (HTTP {$response->status()}: ".mb_substr((string) $response->json('message', ''), 0, 200).').');
+                throw new RuntimeException("HTTP {$response->status()} ".mb_substr((string) $response->json('message', ''), 0, 200));
             }
 
             return $rate;
