@@ -4,9 +4,8 @@
  * ADR-058 58a reseller-portal login. The browser calls Laravel's
  * POST /api/affiliate/login directly, so its rate limit sees the partner's
  * own IP (security review 2026-12-06); then the `/api/login` Route Handler
- * sets the optimistic-gate cookie (see lib/auth.ts). MFA is
- * descoped for the reseller portal (matches admin AUTH-7 — ADR-059
- * session decision), so there is no second step here.
+ * sets the optimistic-gate cookie (see lib/auth.ts). A reseller answers an
+ * emailed code later, before the first order or a key change (ADR-159).
  */
 
 import { useEffect, useState } from "react";
@@ -24,7 +23,7 @@ interface LoginPayload {
   /** ADR-133 2026-12-23 addendum, decision 3: an unpaid self-serve sign-up gets its onboarding page, never a portal token. */
   onboarding?: true;
   onboarding_url?: string;
-  token: string;
+  token: string | null;
   affiliate_user: { id: number; owner_type: "affiliate" | "reseller"; owner_id: number; name: string; email: string };
   affiliate?: { business_name: string } | null;
   reseller?: { business_name: string } | null;
@@ -58,7 +57,7 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const payload = await apiFetch<LoginPayload>("/api/affiliate/login", { method: "POST", body: { email, password } });
+      const payload = await apiFetch<LoginPayload>("/api/affiliate/login", { method: "POST", token: "", body: { email, password } });
       if (payload.onboarding && payload.onboarding_url) {
         window.location.assign(payload.onboarding_url);
         return;
@@ -66,7 +65,8 @@ export default function LoginPage() {
       await fetch("/api/login", { method: "POST" });
 
       setClientSession({
-        token: payload.token,
+        // ADR-159: null for a reseller, whose sign-in is now in a cookie.
+        token: payload.token ?? "",
         affiliate_user_id: payload.affiliate_user.id,
         owner_type: payload.affiliate_user.owner_type,
         owner_id: payload.affiliate_user.owner_id,

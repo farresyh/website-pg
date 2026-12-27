@@ -1,10 +1,11 @@
 /**
- * Client-side counterpart to the presence-only httpOnly cookie in
- * `auth.ts`. Per ADR-009 the portal calls the Laravel API directly from
- * the browser with a Bearer token — it has to live somewhere JS can
- * read, which an httpOnly cookie deliberately can't. `sessionStorage`
- * (cleared on tab close) is the minimal choice, not `localStorage`.
- * Mirrors `admin/src/lib/session.ts`.
+ * What the browser remembers about the signed-in account.
+ *
+ * ADR-159 decision 2: a reseller's token is in a cookie no script can read, so
+ * its record holds no token (`token: ""`) and sits in `localStorage`, shared by
+ * every tab. An affiliate, and an admin impersonating one, still carry a bearer
+ * token, which stays in this tab's `sessionStorage` (ADR-009). This tab's own
+ * record wins over the shared one.
  */
 
 import type { AffiliateSessionPayload } from "@/lib/auth";
@@ -18,10 +19,8 @@ const STORAGE_KEY = "kerox_reseller_session";
 // immediately — the native "storage" event only fires in *other* tabs.
 export const SESSION_CHANGE_EVENT = "kerox-reseller-session-change";
 
-export function getClientSession(): AffiliateSessionPayload | null {
-  if (typeof window === "undefined") return null;
-
-  const raw = window.sessionStorage.getItem(STORAGE_KEY);
+function read(storage: Storage): AffiliateSessionPayload | null {
+  const raw = storage.getItem(STORAGE_KEY);
   if (!raw) return null;
 
   try {
@@ -31,12 +30,23 @@ export function getClientSession(): AffiliateSessionPayload | null {
   }
 }
 
+export function getClientSession(): AffiliateSessionPayload | null {
+  if (typeof window === "undefined") return null;
+  return read(window.sessionStorage) ?? read(window.localStorage);
+}
+
 export function setClientSession(session: AffiliateSessionPayload): void {
-  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  if (session.token === "") {
+    window.sessionStorage.removeItem(STORAGE_KEY);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  } else {
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  }
   window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
 }
 
 export function clearClientSession(): void {
   window.sessionStorage.removeItem(STORAGE_KEY);
+  window.localStorage.removeItem(STORAGE_KEY);
   window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
 }

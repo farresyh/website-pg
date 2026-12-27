@@ -16,6 +16,8 @@ export async function POST() {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
+    // As long as the longest sign-in (ADR-159); a sign-in that ended sooner is caught by the first 401.
+    maxAge: 30 * 86_400,
   });
 
   return NextResponse.json({ ok: true });
