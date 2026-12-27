@@ -8,6 +8,7 @@ use App\Models\Faq;
 use App\Models\Game;
 use App\Models\Supplier;
 use App\Services\CsAssistant\CsAnswerer;
+use App\Services\CsAssistant\CsGameInfo;
 use App\Services\CsAssistant\CsTextCheck;
 use App\Services\Llm\ChatModelException;
 use App\Services\Llm\ChatModels;
@@ -211,7 +212,11 @@ class CsAnswererTest extends TestCase
         $system = $fake->requests[0]->system;
         $this->assertStringNotContainsString('Platform Owner', $system);
         $this->assertStringNotContainsString('pekangame.com', $system);
-        $this->assertStringContainsString('ask which store', $system);
+        // 2026-12-27 second addendum, 1: the customer never hears that this number serves several stores.
+        $this->assertStringNotContainsString('several stores', $system);
+        $this->assertStringContainsString('never ask which store', $system);
+        $this->assertStringContainsString('"website kami"', $system);
+        $this->assertStringContainsString('For prices, say they are on our website', $system);
         $this->assertStringContainsString('SHARED ANSWER', $system);
         $this->assertStringNotContainsString('OHAHA ONLY', $system);
         $this->assertSame([], $fake->requests[0]->tools);
@@ -288,6 +293,36 @@ class CsAnswererTest extends TestCase
         $this->assertSame('reply', $this->draft(['nak jadi reseller'], brand: null)['action']);
         $this->assertStringNotContainsString('PRIMARY ONLY', $fake->requests[0]->system);
         $this->assertSame(['link: pekangame.com'], $this->draft(['nak beli'], brand: null)['violations'], 'any other page is still blocked');
+    }
+
+    /** 2026-12-27 second addendum, 2: the public tier price list is no secret; the API is for staff. */
+    public function test_reseller_prices_point_to_the_price_list_and_the_api_goes_to_staff(): void
+    {
+        $answer = FakeChatModel::json(['action' => 'reply', 'reply' => 'Baik boss', 'category' => 'partner', 'entry_ids' => []]);
+        $fake = $this->fake([$answer, $answer]);
+
+        $this->draft(['nak harga reseller']);
+        $this->draft(['nak harga reseller'], brand: null);
+
+        foreach ($fake->requests as $request) {
+            $this->assertStringContainsString('Reseller tier prices are public', $request->system);
+            $this->assertStringContainsString('For any question about the API', $request->system);
+            // The page holds wholesale prices, so a customer buying a top-up is never sent there.
+            $this->assertStringContainsString('The Price List page is for resellers only', $request->system);
+            $this->assertStringNotContainsString('prices are on the Price List', $request->system);
+        }
+    }
+
+    /** Alphabetical order alone cut Mobile Legends Malaysia out of its own search. */
+    public function test_a_game_sold_per_region_lists_malaysia_first(): void
+    {
+        foreach (['Brazil', 'Global', 'Indonesia', 'Malaysia', 'Singapore'] as $region) {
+            Game::query()->create(['name' => "Mobile Legends {$region}", 'slug' => 'mobile-legends-'.strtolower($region), 'is_active' => true]);
+        }
+
+        $games = app(CsGameInfo::class)->lookup('Mobile Legends', $this->primary->id, 'https://pekangame.com')['games'];
+
+        $this->assertSame(['Mobile Legends Malaysia', 'Mobile Legends Global', 'Mobile Legends Brazil'], array_column($games, 'name'));
     }
 
     public function test_a_reply_with_no_words_is_a_model_error(): void

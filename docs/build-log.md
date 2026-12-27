@@ -5547,3 +5547,15 @@ Asked by the founder after the first real handover. Design: ADR-136 2026-12-27 a
 `BuyerPromo::membership()` took the promo off `selling_price`, which is already after it, in the MYR figure and in the order's own currency. The order status page, the payment receipt email and the WhatsApp receipt therefore showed too small a saving, or none. Display only: no price, charge, profit or ledger row reads it (ADR-055 2026-12-27 addendum).
 
 **Checked.** Every reader of `promo_discount_sen` and `chargeMoney()['promo']` was read: the receipt email adds the promo back on purpose, and no other place takes it off twice. The old test built an order checkout never stores (price before the promo, plus a promo); it now uses a real one, with a second test for a Singapore order. Both failed before the fix. Backend suite (5,282) and phpstan pass. Not seen on a real promo order.
+
+## 2026-12-27 — CS assistant: "our website", the reseller price list (item 158)
+
+The first nine Live answers were read with the founder: no errors, but none of the three real customers was helped well. Two causes were in the prompt and are fixed (ADR-136 2026-12-27 second addendum).
+
+**The third is open.** A customer whose PUBG order had one part failed (PG-G3DLT4ZD6XQO) wrote "kenapa dapat 3 ribu uc je" with no order number, was told to wait, and staff heard nothing. The order was completed at 11:55, nine hours after payment. It gets its own PR.
+
+**Checked.** Tests red first. The real Haiku answered eight invented questions, three times each, and three of them again after a wording change, in memory on production with nothing sent or stored (about USD 0.05): no store question, no hint of several stores, the price list each time a reseller price was asked, the API to staff, cost still refused.
+
+**Needed with the release:** two knowledge entries change by hand: 19 says where the API docs are, and 58 sends every customer who asks a price to the Price List page, which is wholesale (and does not exist on PajoStore). The prompt alone does not overrule 58: with it unchanged, two of three English questions were still sent there; with it corrected, none of 18.
+
+**Found on the way.** `game_info` returned the first three matches by name, so "Mobile Legends" never listed Malaysia's, and "86 diamond ml berapa?" went to staff in three of four tries on the live code. Malaysia's comes first now, then Global.
