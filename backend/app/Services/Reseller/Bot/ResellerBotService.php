@@ -6,8 +6,6 @@ use App\Models\Game;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
-use App\Models\PlayerRegionMapping;
-use App\Models\PlayerValidation;
 use App\Models\Reseller;
 use App\Models\ResellerBotCommandLog;
 use App\Models\ResellerBotOrderNotification;
@@ -17,10 +15,8 @@ use App\Services\Ledger\InsufficientBalanceException;
 use App\Services\Notification\WhatsAppOutbox;
 use App\Services\Order\PlacedVia;
 use App\Services\Payment\PaymentSurface;
-use App\Services\PlayerValidation\PlayerValidatorRegistry;
 use App\Services\PlayerValidation\ProviderUnavailableException;
 use App\Services\PlayerValidation\UnsupportedPlayerValidatorException;
-use App\Services\PlayerValidation\ZoneCheck;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Region\Region;
 use App\Services\Reseller\InvalidWalletTopupAmountException;
@@ -32,6 +28,7 @@ use App\Services\Reseller\ResellerCatalogService;
 use App\Services\Reseller\ResellerInactiveException;
 use App\Services\Reseller\ResellerOrderPlacementRequest;
 use App\Services\Reseller\ResellerOrderPlacementService;
+use App\Services\Reseller\ResellerPlayerCheck;
 use App\Services\Reseller\ResellerWalletService;
 use App\Services\Reseller\ResellerWalletTopupService;
 use App\Services\Reseller\WalletBalanceCapExceededException;
@@ -71,7 +68,7 @@ final class ResellerBotService
         private readonly ResellerOrderPlacementService $placement,
         private readonly ResellerWalletService $wallet,
         private readonly ResellerWalletTopupService $topups,
-        private readonly PlayerValidatorRegistry $validators,
+        private readonly ResellerPlayerCheck $playerCheck,
         private readonly WhatsAppOutbox $outbox,
         private readonly CheckoutInputValidator $checkoutInputValidator,
         private readonly ResellerAccountStatus $accountStatus,
@@ -356,7 +353,7 @@ final class ResellerBotService
             return [$rejection, null];
         }
 
-        if ($game !== null && $game->player_validator_enabled && $game->player_validator_profile_id !== null) {
+        if ($game !== null && ResellerPlayerCheck::supports($game)) {
             $rejection = $this->validatePlayerForOrder($reseller, $command, $groupId, $game);
             if ($rejection !== null) {
                 return [$rejection, null];
@@ -465,10 +462,8 @@ final class ResellerBotService
             return 'Terlalu banyak permintaan semakan ID. Sila cuba sebentar lagi.';
         }
 
-        $profile = $game->playerValidatorProfile()->firstOrFail();
-
         try {
-            $result = $this->validators->resolve($profile->key)->validate((string) $command->playerId, $command->serverId);
+            $check = $this->playerCheck->check($game, (string) $command->playerId, $command->serverId);
         } catch (UnsupportedPlayerValidatorException|ProviderUnavailableException) {
             // Decision 2 — fail-open: an outage or misconfiguration in an
             // unofficial third-party integration must never block a
@@ -477,51 +472,22 @@ final class ResellerBotService
             return null;
         }
 
-        $wrongRegionGame = null;
-        if ($result->valid && $result->countryCode !== null) {
-            $mapping = PlayerRegionMapping::query()
-                ->where('player_validator_profile_id', $profile->id)
-                ->where('country_code', $result->countryCode)
-                ->with('game:id,name,reseller_code')
-                ->first();
-
-            if ($mapping !== null && $mapping->game_id !== $game->id) {
-                $wrongRegionGame = $mapping->game;
-            }
-        }
-
-        $zoneState = ZoneCheck::state($result, $command->serverId, $game->zoneOptions());
-
-        // Same audit trail handleCheckId() already writes for every
-        // attempt — this is the identical underlying check, just
-        // triggered from .order instead of .checkid.
-        PlayerValidation::query()->create([
-            'game_id' => $game->id,
-            'player_id' => (string) $command->playerId,
-            'server_id' => $command->serverId,
-            'status' => $this->checkIdStatus($result->valid, $wrongRegionGame, $zoneState),
-            'country_code' => $result->countryCode,
-            'nickname' => $result->nickname,
-            'provider' => $result->provider,
-            'validated_at' => now(),
-        ]);
-
-        if (! $result->valid) {
+        if (! $check->result->valid) {
             $this->logFailure($reseller, $groupId, $command->raw, 'invalid_player_id');
 
             return ResellerBotReplyFormatter::checkIdInvalid();
         }
 
-        if ($wrongRegionGame !== null) {
+        if ($check->wrongRegionGame !== null) {
             $this->logFailure($reseller, $groupId, $command->raw, 'wrong_region_player_id');
 
-            return ResellerBotReplyFormatter::checkIdWrongRegion($result, $wrongRegionGame);
+            return ResellerBotReplyFormatter::checkIdWrongRegion($check->result, $check->wrongRegionGame);
         }
 
-        if ($zoneState === 'wrong_zone') {
+        if ($check->wrongZone) {
             $this->logFailure($reseller, $groupId, $command->raw, 'wrong_zone_player_id');
 
-            return ResellerBotReplyFormatter::checkIdWrongZone($result, ZoneCheck::sellableZone($result, $game->zoneOptions()));
+            return ResellerBotReplyFormatter::checkIdWrongZone($check->result, $check->sellableZone);
         }
 
         return null;
@@ -559,74 +525,33 @@ final class ResellerBotService
             return $rejection;
         }
 
-        if (! $game->player_validator_enabled || $game->player_validator_profile_id === null) {
+        if (! ResellerPlayerCheck::supports($game)) {
             return ResellerBotReplyFormatter::checkIdUnsupported();
         }
 
-        $profile = $game->playerValidatorProfile()->firstOrFail();
-
         try {
-            $result = $this->validators->resolve($profile->key)->validate((string) $command->playerId, $command->serverId);
+            $check = $this->playerCheck->check($game, (string) $command->playerId, $command->serverId);
         } catch (UnsupportedPlayerValidatorException|ProviderUnavailableException) {
             $this->logFailure($reseller, $groupId, $command->raw, 'player_validator_unavailable');
 
             return ResellerBotReplyFormatter::checkIdUnavailable();
         }
 
-        // ADR-076 decision 8's own "skip region resolution" was revised
-        // after live-testing: `.checkid mlid <a Malaysian player's id>`
-        // replied "valid, MY" — technically true (the id resolves) but
-        // misleading, since that player can't be topped up through the
-        // Indonesia game code. The region check mirrors
-        // `PlayerValidationController::resolveState()`: if the player's
-        // country maps (in `player_region_mappings`, admin-curated per
-        // profile) to a *different* game than the one whose `reseller_code`
-        // was used, tell the reseller which code to use instead. Degrades
-        // gracefully to the plain "valid + country" reply when no mapping
-        // row exists (data not set up) — no worse than before.
-        $wrongRegionGame = null;
-        if ($result->valid && $result->countryCode !== null) {
-            $mapping = PlayerRegionMapping::query()
-                ->where('player_validator_profile_id', $profile->id)
-                ->where('country_code', $result->countryCode)
-                ->with('game:id,name,reseller_code')
-                ->first();
-
-            if ($mapping !== null && $mapping->game_id !== $game->id) {
-                $wrongRegionGame = $mapping->game;
-            }
-        }
-
-        $zoneState = ZoneCheck::state($result, $command->serverId, $game->zoneOptions());
-
-        // Same audit trail every other validation attempt writes to
-        // (`PlayerValidationController::record()`).
-        PlayerValidation::query()->create([
-            'game_id' => $game->id,
-            'player_id' => (string) $command->playerId,
-            'server_id' => $command->serverId,
-            'status' => $this->checkIdStatus($result->valid, $wrongRegionGame, $zoneState),
-            'country_code' => $result->countryCode,
-            'nickname' => $result->nickname,
-            'provider' => $result->provider,
-            'validated_at' => now(),
-        ]);
-
-        if (! $result->valid) {
+        if (! $check->result->valid) {
             $this->logFailure($reseller, $groupId, $command->raw, 'invalid_player_id');
 
             return ResellerBotReplyFormatter::checkIdInvalid();
         }
 
-        if ($wrongRegionGame !== null) {
-            return ResellerBotReplyFormatter::checkIdWrongRegion($result, $wrongRegionGame);
+        if ($check->wrongRegionGame !== null) {
+            return ResellerBotReplyFormatter::checkIdWrongRegion($check->result, $check->wrongRegionGame);
         }
 
-        if ($zoneState === 'wrong_zone') {
-            return ResellerBotReplyFormatter::checkIdWrongZone($result, ZoneCheck::sellableZone($result, $game->zoneOptions()));
+        if ($check->wrongZone) {
+            return ResellerBotReplyFormatter::checkIdWrongZone($check->result, $check->sellableZone);
         }
 
-        return ResellerBotReplyFormatter::checkIdValid($result);
+        return ResellerBotReplyFormatter::checkIdValid($check->result);
     }
 
     /**
@@ -655,19 +580,6 @@ final class ResellerBotService
         });
 
         return ResellerBotReplyFormatter::inputRejected($error, $game, $code, $verb);
-    }
-
-    private function checkIdStatus(bool $valid, ?Game $wrongRegionGame, ?string $zoneState): string
-    {
-        if (! $valid) {
-            return 'invalid';
-        }
-
-        if ($zoneState !== null) {
-            return $zoneState;
-        }
-
-        return $wrongRegionGame !== null ? 'wrong_region' : 'valid';
     }
 
     private function handleBalance(Reseller $reseller): string
