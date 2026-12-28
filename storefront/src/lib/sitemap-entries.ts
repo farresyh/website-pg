@@ -28,6 +28,8 @@ export interface SitemapInput {
   games: SitemapGame[];
   /** ADR-091: the reseller price list renders on this brand. */
   priceList: boolean;
+  /** ADR-133 2026-12-28 addendum: /partnership renders on this brand. */
+  partnership?: boolean;
   /** ADR-123: family slugs when the Game ID Checker is indexable here, else []. */
   checkIdSlugs: string[];
   /** ADR-126: /joki renders on this brand. */
@@ -47,7 +49,7 @@ export interface SitemapEntry {
   alternates?: { languages: Record<string, string> };
 }
 
-export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, joki, membership = false, legalPages, region = "MY" }: SitemapInput): SitemapEntry[] {
+export function buildSitemapEntries({ origin, games, priceList, partnership = false, checkIdSlugs, joki, membership = false, legalPages, region = "MY" }: SitemapInput): SitemapEntry[] {
   const url = (path: string) => origin + regionHref(path, region);
   const entries: SitemapEntry[] = [
     { url: origin + REGIONS[region].prefix },
@@ -56,6 +58,8 @@ export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, jo
   ];
 
   if (priceList) entries.push({ url: url("/price-list") });
+
+  if (partnership) entries.push({ url: url("/partnership") });
 
   if (checkIdSlugs.length > 0) {
     entries.push({ url: url("/check-id") });

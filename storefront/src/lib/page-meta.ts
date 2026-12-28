@@ -13,8 +13,8 @@
  * the data decides those, and they change.
  *
  * `{store_name}` is the brand's own name, so an affiliate's copy of a page
- * carries its name. `price-list` and `check-id` keep their English wording:
- * the first is for resellers, and the second already earns impressions for
+ * carries its name. `price-list` and `check-id` keep their
+ * English wording: the first is for resellers, and the last already earns impressions for
  * English queries ("genshin id checker").
  *
  * ADR-154 PR 7b-3 addendum: Singapore and the Philippines read an English set
@@ -31,6 +31,7 @@ export type PageMetaKey =
   | "refund-policy"
   | "track-order"
   | "price-list"
+  | "partnership"
   | "check-id";
 
 export interface PageMeta {
@@ -74,6 +75,11 @@ const MY_PAGE_META: Record<PageMetaKey, PageMeta> = {
     description:
       "Real-time wholesale top-up pricing for {store_name} reseller tiers. See the rates before you sign up.",
   },
+  partnership: {
+    title: "Jadi Reseller Top Up Game Malaysia - {store_name}",
+    description:
+      "Daftar sebagai reseller top up game {store_name}. Beli pada harga reseller, jual pada harga anda sendiri. Lihat tier, dokumen dan cara mula.",
+  },
   "check-id": {
     title: "Game ID Checker: Find Your Nickname & Region - {store_name}",
     description:
@@ -83,6 +89,12 @@ const MY_PAGE_META: Record<PageMetaKey, PageMeta> = {
 
 const EN_PAGE_META: Record<PageMetaKey, PageMeta> = {
   ...MY_PAGE_META,
+  // Malaysia's page only (ADR-133); kept English so this set never reads Malay.
+  partnership: {
+    title: "Become a Game Top Up Reseller - {store_name}",
+    description:
+      "Buy game top ups at reseller prices and resell them at your own margin. See the tiers, what to prepare and how to join {store_name}.",
+  },
   home: {
     title: "{store_name} - Game Top Up in {country}",
     description: "Top up diamonds, UC and game credits at {store_name}. Pick a game, enter your ID and pay. No account needed.",

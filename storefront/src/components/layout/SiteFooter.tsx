@@ -98,13 +98,7 @@ export default async function SiteFooter() {
                   <a href="https://clippers.pekangame.com" className="hover:text-primary-on-surface">PekanClip: get paid to clip</a>
                 </li>
               )}
-              {/* Founder feedback 2026-09-13: hidden from footer nav for
-                  now — the page itself (ADR-091) stays fully live and
-                  reachable at /price-list directly, this only removes
-                  the on-site discovery link. Re-add by restoring this
-                  <li> (and the resellerPriceListEnabled/getResellerPriceList
-                  fetch this file used to carry) if the founder wants it
-                  back in nav. */}
+              {/* ADR-133 2026-12-28 addendum, point 6: /partnership and /price-list are found by search only, so no link here or in the menu. */}
             </ul>
           </div>
 

@@ -117,17 +117,15 @@ class Adr091GameFamilyTest extends TestCase
         $this->assertSame(['Indonesia', 'Malaysia'], array_column($groups[0]['games'], 'region'));
     }
 
-    public function test_exposes_only_display_fields_and_the_apply_link(): void
+    public function test_exposes_only_display_fields(): void
     {
         $this->primaryAffiliate();
         $this->tier();
-        config(['services.onboarding.url' => 'https://onboarding.example.test/']);
         $this->price($this->game('Pokemon Unite', 'PU'));
 
         $body = $this->getJson('/api/catalog/reseller-price-list')->assertOk()->json();
 
-        $this->assertSame(['tiers', 'groups', 'apply_url'], array_keys($body));
-        $this->assertSame('https://onboarding.example.test/apply', $body['apply_url']);
+        $this->assertSame(['tiers', 'groups'], array_keys($body));
         $group = $body['groups'][0];
         $this->assertSame(['family', 'image_url', 'games'], array_keys($group));
         $this->assertSame(['name', 'region', 'packages'], array_keys($group['games'][0]));

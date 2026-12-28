@@ -190,8 +190,7 @@ class PartnerApplicationController extends Controller
      */
     private function payStep(PartnerApplication $application): array
     {
-        $tiers = ResellerTier::query()->where('is_active', true)->whereNotNull('self_serve_first_topup_sen')
-            ->orderByDesc('sort_order')->orderByDesc('id')->get(['id', 'name', 'markup_percent', 'self_serve_first_topup_sen']);
+        $tiers = ResellerTier::query()->offeredAtSignUp()->get(['id', 'name', 'markup_percent', 'self_serve_first_topup_sen']);
 
         $pending = $application->reseller_id === null ? null : WalletTopupAttempt::query()->with('firstTier:id,name')
             ->where('reseller_id', $application->reseller_id)->where('status', WalletTopupAttemptStatus::Pending->value)

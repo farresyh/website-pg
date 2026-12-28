@@ -94,7 +94,7 @@ Grilled over 3 rounds (`/mattpocock-skills:grilling`) plus a visual wireframe ar
 **Decision.**
 1. **Two kinds of feature.** One for shoppers (Membership, Night Market, Joki) belongs to an owned brand and has a switch per brand. One that speaks for the company (recruiting resellers, PekanClip, the company's details) belongs to the primary brand and has no switch per brand.
 2. **One rule, one place:** `Affiliate::recruitsResellersIn(Region)`, read by `BrandCapabilities` and by the page's endpoint, which each had their own copy.
-3. On any other brand `/price-list` is a 404 and leaves the menu and the sitemap. No redirect: it would name the primary.
+3. On any other brand `/price-list` is a 404 and leaves the sitemap. No redirect: it would name the primary. On the primary it leaves the menu too and is found by search only ([ADR-133](./ADR-133-partner-onboarding.md), 2026-12-28 addendum, point 6).
 
 **Rejected.** A new brand type, or a "show price list" switch per brand: neither has a second user, and a switch is one more thing to get wrong on a new brand.
 

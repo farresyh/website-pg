@@ -12,7 +12,7 @@ import { supportChatHref } from "@/lib/whatsapp";
  * from a `useEffect` on every navigation.
  *
  *  - `branding` — the admin Store Branding record.
- *  - `membershipEnabled` / `priceListEnabled` / `checkIdEnabled` /
+ *  - `membershipEnabled` / `checkIdEnabled` /
  *    `jokiEnabled` / `nightMarketEnabled` — read from `branding.capabilities` (ADR-140 2026-11-22
  *    addendum 2), the one answer the backend gives; never inferred here.
  *  - `supportHref` — the support chat link every "contact support" entry
@@ -25,7 +25,6 @@ interface SiteConfigInput {
 
 interface SiteConfig {
   membershipEnabled: boolean;
-  priceListEnabled: boolean;
   checkIdEnabled: boolean;
   jokiEnabled: boolean;
   nightMarketEnabled: boolean;
@@ -46,7 +45,6 @@ export function SiteConfigProvider({
   const config: SiteConfig = {
     branding: value.branding,
     membershipEnabled: capabilities.membership,
-    priceListEnabled: capabilities.priceList,
     checkIdEnabled: capabilities.checkId,
     jokiEnabled: capabilities.joki,
     nightMarketEnabled: capabilities.nightMarket,

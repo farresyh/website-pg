@@ -8,6 +8,7 @@ use App\Http\Controllers\JokiCatalogController;
 use App\Http\Controllers\MembershipController;
 use App\Http\Controllers\MembershipOtpController;
 use App\Http\Controllers\NightMarketController;
+use App\Http\Controllers\PartnershipController;
 use App\Http\Controllers\PaymentMethodCatalogController;
 use App\Http\Controllers\PlayerCheckController;
 use App\Http\Controllers\PlayerValidationController;
@@ -215,8 +216,11 @@ Route::prefix('catalog')->middleware('storefront.brand')->group(function () {
 
     // ADR-091 — public Reseller Price List page. Content is
     // platform-wide (reseller_tiers isn't an affiliate concept); the
-    // brand resolution here only gates is_owned, never re-prices.
+    // brand resolution here only gates the primary brand, never re-prices.
     Route::get('/reseller-price-list', [PublicResellerPriceListController::class, 'index']);
+
+    // ADR-133 2026-12-28 addendum: the public partnership page (what a reseller gets, how to join).
+    Route::get('/partnership', [PartnershipController::class, 'index']);
 
     // Public approved reviews for storefront homepage
     Route::get('/reviews', [ReviewCatalogController::class, 'index']);
