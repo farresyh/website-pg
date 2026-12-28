@@ -15,6 +15,7 @@ import {
   addAffiliateUser,
   assignAffiliateTier,
   chargeAffiliateTierFee,
+  getAffiliate,
   impersonateAffiliate,
   reactivateAffiliateSubscription,
   recheckAffiliateDomain,
@@ -251,7 +252,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
                     onClick={() =>
                       run(`release-${u.id}`, async () => {
                         notify.success((await releaseAffiliateUserHold(r.id, u.id)).message);
-                        onRefresh();
+                        onChanged(await getAffiliate(r.id));
                       })
                     }
                   >

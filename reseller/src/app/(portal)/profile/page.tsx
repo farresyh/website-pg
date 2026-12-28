@@ -190,7 +190,8 @@ function ContactForm({ profile, onSaved }: FormProps) {
  * both; this only says so first.
  */
 function BankForm({ profile, onSaved }: FormProps) {
-  const impersonating = useClientSession()?.impersonating ?? false;
+  const session = useClientSession();
+  const impersonating = session?.impersonating ?? false;
   const [form, setForm] = useState({
     bank_name: profile.bank_name ?? "",
     bank_account_no: profile.bank_account_no ?? "",
@@ -206,7 +207,6 @@ function BankForm({ profile, onSaved }: FormProps) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const session = getClientSession();
     if (!session) return;
 
     setSaving(true);
@@ -226,7 +226,7 @@ function BankForm({ profile, onSaved }: FormProps) {
       <p className="mb-4 text-theme-sm text-ink-muted">
         {impersonating
           ? "Only the affiliate can change this, from their own sign-in."
-          : "Your monthly payout goes to this account. To change it, we email a code to your login email."}
+          : `Your monthly payout goes to this account. To change it, enter the code we email to ${session?.email ?? "you"}.`}
       </p>
       <fieldset disabled={!profile.writable || impersonating} className="space-y-4">
         <Field label="Bank name">
