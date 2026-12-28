@@ -29,7 +29,8 @@ final class ResellerWebhookDispatcher
 {
     public function dispatch(Order $order, ResellerWebhookEvent $event): void
     {
-        if ($order->wallet_reseller_id === null) {
+        // ADR-160: a test order placed by us is not the reseller's news.
+        if ($order->wallet_reseller_id === null || $order->is_test) {
             return;
         }
 

@@ -87,9 +87,9 @@ final class SupplierBalanceReader
             ->selectRaw('COUNT(*) as entries, COALESCE(SUM(amount), 0) as total')->first();
         $inFlight = [DeliveryStatus::Pending->value, DeliveryStatus::Processing->value];
 
-        $orders = Order::query()->where('supplier_id', $supplier->id)->whereIn('delivery_status', $inFlight)
+        $orders = Order::query()->real()->where('supplier_id', $supplier->id)->whereIn('delivery_status', $inFlight)
             ->orderBy('id')->pluck('order_number')->all();
-        $legs = OrderDeliveryLeg::query()->where('supplier_id', $supplier->id)->whereIn('status', $inFlight)
+        $legs = OrderDeliveryLeg::query()->ofRealOrder()->where('supplier_id', $supplier->id)->whereIn('status', $inFlight)
             ->with('order:id,order_number')->orderBy('id')->get()
             ->map(fn (OrderDeliveryLeg $leg) => "{$leg->order?->order_number} (leg {$leg->id})")->all();
 
@@ -148,8 +148,8 @@ final class SupplierBalanceReader
             return;
         }
 
-        $needsReview = Order::query()->where('supplier_id', $supplier->id)->where('delivery_status', DeliveryStatus::NeedsReview->value)->count()
-            + OrderDeliveryLeg::query()->where('supplier_id', $supplier->id)->where('status', DeliveryStatus::NeedsReview->value)->count();
+        $needsReview = Order::query()->real()->where('supplier_id', $supplier->id)->where('delivery_status', DeliveryStatus::NeedsReview->value)->count()
+            + OrderDeliveryLeg::query()->ofRealOrder()->where('supplier_id', $supplier->id)->where('status', DeliveryStatus::NeedsReview->value)->count();
         $fmt = fn (string $v) => number_format((float) $v, 2).' '.$supplier->currency;
         $at = $reading->taken_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->format('j M Y H:i');
 

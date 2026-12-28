@@ -25,7 +25,7 @@ class ReviewController extends Controller
 {
     public function store(StoreReviewRequest $request, string $orderNumber, StorefrontBrand $brand): JsonResponse
     {
-        $order = Order::query()
+        $order = Order::query()->real()
             ->forStorefrontBrand($brand->get())
             ->where('order_number', $orderNumber)
             ->first();

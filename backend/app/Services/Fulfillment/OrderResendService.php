@@ -256,6 +256,11 @@ final class OrderResendService
     {
         $game = $order->game;
 
+        // ADR-160: nobody's real ID is on a test order, so there is nothing to validate.
+        if ($order->is_test) {
+            return;
+        }
+
         if ($game === null || ! $game->player_validator_enabled || $game->player_validator_profile_id === null) {
             return;
         }

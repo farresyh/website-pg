@@ -1,6 +1,6 @@
 # ADR-018: Sandbox Test Orders — a middleware-only tool for exercising the real Order lifecycle without touching real data or real money
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-28):** Partly superseded by [ADR-160](./ADR-160-sandbox-engine.md) (decisions 3, 4 and 5: the scenario is stored with the order, and a wallet order pays from a test balance). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-07-27 (grilled with the founder one decision at a time, same session as ADR-017's build; explicit founder instruction: record the full plan here for review before writing any code)
 

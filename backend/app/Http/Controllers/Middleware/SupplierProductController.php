@@ -325,7 +325,7 @@ class SupplierProductController extends Controller
 
         // ADR-138 decision 19: a combo leg sends its component's live reference, so
         // a combo order counts too. A failed payment leaves not_started for good.
-        $notYetDelivered = Order::query()
+        $notYetDelivered = Order::query()->real()
             ->whereIn('package_id', $package->partOfCombos()->pluck('packages.id')->push($package->id))
             ->where(fn ($query) => $query->whereIn('delivery_status', $unsettled)->orWhere(fn ($notSent) => $notSent
                 ->where('delivery_status', DeliveryStatus::NotStarted->value)
@@ -338,7 +338,7 @@ class SupplierProductController extends Controller
             $package->is_combo || $package->supplier_id !== $product->supplier_id || ! $package->supplier?->isApiBacked() => 'Only a package from this same API supplier can be linked to this item.',
             $product->groupLink()?->game_id !== $package->game_id => 'This item\'s group is not linked to the package\'s game.',
             $notYetDelivered->exists()
-                || OrderDeliveryLeg::query()->where('component_package_id', $package->id)->whereIn('status', $unsettled)->exists() => 'This package has orders paid or awaiting payment that are not delivered yet. Settle them first.',
+                || OrderDeliveryLeg::query()->ofRealOrder()->where('component_package_id', $package->id)->whereIn('status', $unsettled)->exists() => 'This package has orders paid or awaiting payment that are not delivered yet. Settle them first.',
             default => null,
         };
     }

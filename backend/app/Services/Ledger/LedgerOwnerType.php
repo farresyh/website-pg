@@ -33,8 +33,19 @@ enum LedgerOwnerType: string
     case Platform = 'platform';
     case Affiliate = 'affiliate';
     case ResellerWallet = 'reseller_wallet';
+    /**
+     * ADR-160 decision 3: a reseller's play-money balance for test orders. An
+     * account of its own, so every reader of `reseller_wallet` leaves it out.
+     */
+    case ResellerTestWallet = 'reseller_test_wallet';
     // ADR-148 decision 35: `('clipper', <clippers.id>)`, what we owe a clipper for counted views.
     case Clipper = 'clipper';
+
+    /** Which balance pays for, and is refunded by, a wallet order. */
+    public static function resellerWallet(bool $isTest): self
+    {
+        return $isTest ? self::ResellerTestWallet : self::ResellerWallet;
+    }
 
     /**
      * Normalize a value that may already be an enum or a raw string

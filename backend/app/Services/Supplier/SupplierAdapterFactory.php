@@ -4,6 +4,7 @@ namespace App\Services\Supplier;
 
 use App\Models\Order;
 use App\Models\Supplier;
+use App\Services\Sandbox\SandboxSupplierAdapter;
 use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
 use Illuminate\Contracts\Container\Container;
 
@@ -35,8 +36,8 @@ final class SupplierAdapterFactory
     /**
      * The adapter an ORDER is sent or checked with: the one place that keeps
      * a test order away from a real supplier (ADR-018 2026-12-27 addendum).
-     * It gets the simulated adapter its own request bound, or an exception;
-     * a queue worker has none, so a job for a test order fails closed.
+     * It gets the simulated supplier of its stored scenario (ADR-160), the
+     * same one in every process, or an exception when it has none.
      * Delivery code asks here, never for().
      */
     public function forOrder(Order $order, Supplier $supplier): SupplierAdapter
@@ -45,11 +46,14 @@ final class SupplierAdapterFactory
             return $this->for($supplier);
         }
 
-        if (! $this->container->bound(self::SANDBOX_BINDING)) {
-            throw new UnsupportedSupplierException("Order #{$order->id} is a test order: it is never sent to a real supplier.");
+        if ($this->container->bound(self::SANDBOX_BINDING)) {
+            return $this->container->make(self::SANDBOX_BINDING);
         }
 
-        return $this->container->make(self::SANDBOX_BINDING);
+        $scenario = $order->sandbox?->scenario
+            ?? throw new UnsupportedSupplierException("Order #{$order->id} is a test order with no scenario: it is never sent to a real supplier.");
+
+        return new SandboxSupplierAdapter($order, $scenario);
     }
 
     public function make(string $driver): SupplierAdapter

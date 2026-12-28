@@ -75,7 +75,7 @@ final class SupplierBalanceSnapshotService
      */
     public function lastOrderBalance(Supplier $supplier, CarbonInterface $before): ?array
     {
-        $order = Order::query()
+        $order = Order::query()->real()
             ->where('supplier_id', $supplier->id)
             ->where('delivery_status', DeliveryStatus::Delivered->value)
             ->where('delivered_at', '<', $before)

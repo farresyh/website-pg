@@ -3,6 +3,7 @@
 namespace App\Services\Reseller;
 
 use App\Services\Order\PlacedVia;
+use App\Services\Sandbox\SandboxScenario;
 
 /**
  * Inputs ResellerOrderPlacementService needs to place a wallet-debited
@@ -39,6 +40,8 @@ final class ResellerOrderPlacementRequest
          * accepts the live price. Not part of `payloadHash`.
          */
         public readonly ?int $maxPriceSen = null,
+        /** ADR-160: set = a test order, paid from the reseller's test balance and never sent to a supplier. */
+        public readonly ?SandboxScenario $scenario = null,
     ) {}
 
     /**

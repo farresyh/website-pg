@@ -82,7 +82,7 @@ class OrderController extends Controller
         $reseller = $this->reseller($request);
         $data = $request->validated();
 
-        $query = Order::query()
+        $query = Order::query()->real()
             ->where('wallet_reseller_id', $reseller->id)
             ->with(['game:id,reseller_code', 'package:id,denomination,catalog_code', 'walletRefunds'])
             ->orderByDesc('id');
@@ -184,7 +184,7 @@ class OrderController extends Controller
     {
         $reseller = $this->reseller($request);
 
-        $order = Order::query()
+        $order = Order::query()->real()
             ->where('order_number', $orderNumber)
             ->where('wallet_reseller_id', $reseller->id)
             ->first();

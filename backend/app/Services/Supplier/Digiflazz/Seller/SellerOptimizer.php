@@ -8,6 +8,8 @@ use App\Models\DigiflazzSellerDecision;
 use App\Models\DigiflazzSellerPin;
 use App\Models\DigiflazzSellerPolicy;
 use App\Models\DigiflazzSellerRun;
+use App\Models\Order;
+use App\Models\OrderDeliveryLeg;
 use App\Models\Package;
 use App\Models\PriceSyncRun;
 use App\Models\Supplier;
@@ -400,9 +402,9 @@ final class SellerOptimizer
         $since = now()->subDays(30);
         $units = [];
 
-        foreach ([['orders', 'package_id'], ['order_delivery_legs', 'component_package_id']] as [$table, $column]) {
+        foreach ([[Order::query()->real(), 'package_id'], [OrderDeliveryLeg::query()->ofRealOrder(), 'component_package_id']] as [$delivered, $column]) {
             foreach ($packageIds->chunk(1000) as $chunk) {
-                DB::table($table)->whereIn($column, $chunk)->where('delivered_at', '>=', $since)
+                $delivered->clone()->toBase()->whereIn($column, $chunk)->where('delivered_at', '>=', $since)
                     ->selectRaw("{$column} as id, COUNT(*) as n")->groupBy($column)->get()
                     ->each(function ($row) use (&$units) {
                         $units[$row->id] = ($units[$row->id] ?? 0) + $row->n;

@@ -6,6 +6,7 @@ use App\Models\JokiOrder;
 use App\Models\Order;
 use App\Models\OrderCredential;
 use App\Models\Package;
+use App\Models\SandboxOrder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -42,7 +43,7 @@ final class OrderFactory
      */
     public function create(OrderDraft $draft): Order
     {
-        if ($draft->credentials === null && $draft->joki === null) {
+        if ($draft->credentials === null && $draft->joki === null && $draft->scenario === null) {
             return $this->insert($draft);
         }
 
@@ -52,6 +53,10 @@ final class OrderFactory
         // decision 1: nor a joki order without what it bought.
         return DB::transaction(function () use ($draft) {
             $order = $this->insert($draft);
+
+            if ($draft->scenario !== null) {
+                SandboxOrder::query()->create(['order_id' => $order->id, 'scenario' => $draft->scenario]);
+            }
 
             if ($draft->joki !== null) {
                 JokiOrder::query()->create($draft->joki->orderRow($order->id));
@@ -89,7 +94,7 @@ final class OrderFactory
                 'order_number' => $this->orderNumbers->generate(),
                 'checkout_idempotency_key' => $draft->idempotencyKey,
                 'idempotency_payload_hash' => $draft->idempotencyPayloadHash,
-                'is_test' => $draft->isTest,
+                'is_test' => $draft->scenario !== null,
                 'customer_email' => $draft->customerEmail,
                 'customer_name' => $draft->customerName,
                 'customer_phone' => $draft->customerPhone?->raw,

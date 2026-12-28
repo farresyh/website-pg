@@ -9,6 +9,7 @@ use App\Models\SupplierProduct;
 use App\Services\Catalog\PackageAvailability;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\OrderStatusService;
+use App\Services\Sandbox\SandboxSupplierAdapter;
 use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Sync\SupplierSyncPolicy;
 use Carbon\CarbonImmutable;
@@ -42,6 +43,8 @@ final class OrderFailoverService
 
     public const HOLD = 'hold';
 
+    private const SANDBOX_HOLD_MINUTES = 2;
+
     public function __construct(
         private readonly OrderStatusService $orderStatus = new OrderStatusService,
         private readonly PackageAvailability $availability = new PackageAvailability,
@@ -57,6 +60,18 @@ final class OrderFailoverService
 
         // From an attempt in flight only: a NeedsReview order is an admin's.
         $inFlight = in_array($locked->delivery_status, [DeliveryStatus::Processing, DeliveryStatus::Pending], true);
+
+        // ADR-160 decision 2: a test order is held for a moment, whatever its
+        // supplier's real cutoff, and never moved to another package.
+        if ($locked->is_test) {
+            if (! $inFlight || $errorCode !== SandboxSupplierAdapter::CUTOFF_CODE || $locked->isCombo()) {
+                return null;
+            }
+
+            $this->hold($locked, $until = CarbonImmutable::now()->addMinutes(self::SANDBOX_HOLD_MINUTES), $supplierResponse);
+
+            return $until;
+        }
 
         if (! $inFlight || ! SupplierAdapterFactory::failsOverOn($supplier, $errorCode) || $locked->isCombo() || $locked->isJoki() || $locked->package === null) {
             return null;
