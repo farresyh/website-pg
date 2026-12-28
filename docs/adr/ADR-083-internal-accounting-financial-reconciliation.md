@@ -753,6 +753,12 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
     - **Units outside the pool add up as whole ten-thousandths,** the ledger's own precision, so the total no longer depends on the order the rows are read in.
     - `ledger_entries` gets an index on type and date.
 
+*Phase 6: documents and settlement lists of any size*
+13. **A statement stays one complete PDF, however many lines it has** ([ADR-118](./ADR-118-marketing-campaigns.md) V30 is unchanged: every frozen line is in it). `LongPdf` lays the lines out 200 at a time on one shared set of pages, and the next batch carries on where the last page stopped, so the reader sees one document with one total. The campaign page's download and the month-end pack use the same renderer; the affiliate statement uses it for its adjustments. No CSV replaces a line of the PDF.
+    - **The pack is put together from files on disk,** one document in memory at a time. A build that fails leaves no temporary file and no half ZIP.
+    - **Two partners with the same name keep two files.** The second is named `-2`, ignoring case, and INDEX.csv names the campaign and its number. Before, the later one replaced the earlier in the ZIP without a word.
+14. **A settlement file and its lists are read in batches.** Payments are matched 1,000 at a time and written together; if two uploads cross, that batch is written row by row, as before. The page shows 100 waiting payments at a time with the full count, and the late-payment email names the first 100 and says how many more there are. `orders` gets an index on gateway, status and paid date. One close replays the supplier pool once and shares it, instead of once per figure.
+
 **Stress test.**
 
 | Attempt | Before | After |
@@ -799,6 +805,18 @@ Decision 12 was measured on a throwaway MySQL database with every kind of row, b
 
 A year of history (840,000 orders), new code only: the last month's Summary 31 s and 72 MB, the Register's page 40,000 7 s and 44 MB, a whole year's export (889,560 lines) 204 s and 72 MB, with its order totals equal to a direct SQL sum and no line repeated.
 
-**Known limit.** Time still grows. The pool is replayed from October 2026 on every read, and a close recomputes every earlier month (47 s for the third month at 70,000 orders). A KOL or affiliate statement is a PDF with a line per order: one of about 3,000 lines passes 512 MB, so the month-end pack needs those documents changed before a partner sells that much. The rest of the pack fits (404 MB).
+Decisions 13 and 14, same method (70,000 orders a month, 46 KOLs, 512 MB). All 102,572 lines of three months' KOL statements were read back from the PDFs and matched the frozen rows: order, date, player, sen, count and total.
+
+| 70,000 orders a month | Old | New |
+| --- | --- | --- |
+| Pack, one month (32,000 to 35,000 statement lines) | out of memory | 86 to 93 s, 213 MB |
+| One statement of 6,434 lines (166 pages) | out of memory | 7 s, 116 MB |
+| One statement of 20,000 lines | out of memory | 27 s, 135 MB |
+| Settlement file of 20,000 payments | 30 s, 40,007 queries | 2.6 s, 106 queries |
+| Settlement file of 70,000 payments | refused by MySQL (65,535 values) | 9 s, 364 MB |
+| Third month's close | 47 s | 38 s |
+| Cash position with 840,000 orders | 22 s | 18 s |
+
+**Known limit.** Memory no longer sets the limit in Accounting; time does. PHP on the web stops at 30 s of its own work (ADR-066). A close grows about 5 s of that for each closed month of 70,000 orders, so it would be stopped at roughly 300,000 orders of history; it is one transaction, so nothing would be half saved. An export of more than two or three such months, and one statement above about 20,000 lines, reach the same limit on the web (the pack is a background job with 300 s). The next step then is to run the close and the export as background jobs, not a higher limit.
 
 **Open, not decided here.** Where an unexplained gap belongs (profit and loss today, or a suspense account); the accountant's view on an adjustment inside the same financial year.
