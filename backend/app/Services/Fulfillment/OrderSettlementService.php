@@ -91,8 +91,10 @@ final class OrderSettlementService
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             // A sandbox order moved no real money, so nothing is owed on it.
-            if ($locked->is_test) {
-                throw new OrderFulfillmentException("Order #{$locked->id} is a sandbox order, so it is never compensated");
+            // ADR-160 decision 4: a voucher is real money to its holder, so a
+            // test order is only ever refunded to a test balance.
+            if ($locked->is_test && $locked->wallet_reseller_id === null) {
+                throw new OrderFulfillmentException("Order #{$locked->id} is a sandbox order with no test balance, so it is never compensated");
             }
 
             if (! $locked->delivery_status->isCompensable()) {
@@ -126,7 +128,7 @@ final class OrderSettlementService
 
             if ($locked->wallet_reseller_id !== null) {
                 $refund = $amounts['cash'] + $amounts['voucher'];
-                $this->ledger->credit(LedgerOwnerType::ResellerWallet, $locked->wallet_reseller_id, $refund, WalletEntryType::Refund->value, 'order', $locked->id, createdBy: $adminUserId);
+                $this->ledger->credit(LedgerOwnerType::resellerWallet($locked->is_test), $locked->wallet_reseller_id, $refund, WalletEntryType::Refund->value, 'order', $locked->id, createdBy: $adminUserId);
 
                 return new SettlementResult(voucher: null, walletRefundSen: $refund);
             }
@@ -269,6 +271,10 @@ final class OrderSettlementService
     /** After commit, so a rolled-back settlement never messages anyone. */
     private function notify(Order $order, SettlementResult $result): void
     {
+        if ($order->is_test) {
+            return;
+        }
+
         if ($order->wallet_reseller_id === null) {
             if ($result->voucher !== null) {
                 $this->notifications->voucherIssued($result->voucher);

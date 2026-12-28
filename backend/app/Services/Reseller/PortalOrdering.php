@@ -181,7 +181,7 @@ final class PortalOrdering
      */
     private function repeatOf(Reseller $reseller, Package $package, string $playerId, ?string $serverId, ?string $exceptKey = null): ?array
     {
-        $order = Order::query()
+        $order = Order::query()->real()
             ->where('wallet_reseller_id', $reseller->id)
             ->where('created_at', '>=', now()->subMinutes(self::REPEAT_WINDOW_MINUTES))
             ->where('player_id', $playerId)

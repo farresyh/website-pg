@@ -5,6 +5,7 @@ namespace App\Services\Order;
 use App\Services\Checkout\LoginCredentials;
 use App\Services\Joki\JokiPurchase;
 use App\Services\Pricing\PricingResolution;
+use App\Services\Sandbox\SandboxScenario;
 use App\Support\CustomerPhone;
 use DateTimeInterface;
 use LogicException;
@@ -60,7 +61,9 @@ final readonly class OrderDraft
         public ?string $paymentGateway = null,
         public ?string $channelCode = null,
         public DeliveryStatus $deliveryStatus = DeliveryStatus::NotStarted,
-        public bool $isTest = false,
+        // ADR-160 decision 1: set = a test order, whose `sandbox_orders` row is
+        // written in the same transaction as the order INSERT.
+        public ?SandboxScenario $scenario = null,
         // ADR-125 decision 41: a login order's credential row, written in
         // the same transaction as the order INSERT.
         public ?LoginCredentials $credentials = null,

@@ -119,7 +119,8 @@ final class SupplierDeliveryCheckService
      */
     public static function canAsk(Order $order): bool
     {
-        return $order->fulfilmentSupplier()?->isApiBacked() ?? false;
+        // ADR-160: a test order's supplier is the simulated one, whoever its package names.
+        return $order->is_test || ($order->fulfilmentSupplier()?->isApiBacked() ?? false);
     }
 
     /**

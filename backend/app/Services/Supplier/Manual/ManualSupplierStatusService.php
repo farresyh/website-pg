@@ -56,7 +56,7 @@ final class ManualSupplierStatusService
 
     private function hasWaitingOrders(Supplier $supplier): bool
     {
-        return Order::query()
+        return Order::query()->real()
             ->where('supplier_id', $supplier->id)
             ->where('delivery_status', DeliveryStatus::Pending->value)
             ->exists();

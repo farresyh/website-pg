@@ -106,7 +106,7 @@ class ReconcilePendingDeliveriesCommand extends Command
      */
     private function retryStuckProcessing(int $staleAfterMinutes, OrderStatusService $orderStatus, OrderFulfillmentService $fulfillment): void
     {
-        $orders = Order::query()
+        $orders = Order::query()->real()
             ->where('delivery_status', DeliveryStatus::Processing->value)
             ->whereNull('supplier_ref')
             ->where('updated_at', '<=', now()->subMinutes($staleAfterMinutes))
@@ -220,7 +220,7 @@ class ReconcilePendingDeliveriesCommand extends Command
      */
     private function reclassifyConfirmedFailedNeedsReview(OrderStatusService $orderStatus): void
     {
-        $orders = Order::query()
+        $orders = Order::query()->real()
             ->where('delivery_status', DeliveryStatus::NeedsReview->value)
             ->whereIn('supplier_response->error_code', DigiflazzAdapter::TRANSACTION_ALREADY_FORMED_RC_CODES)
             ->whereHas('supplier', fn ($q) => $q->where('slug', 'digiflazz'))
@@ -270,7 +270,7 @@ class ReconcilePendingDeliveriesCommand extends Command
         // ADR-125 decision 3: a manual supplier's Pending order is never
         // polled or aged out (a person confirms it), so it is left out of
         // this scan. A combo has no supplier_id and is never manual.
-        $orders = Order::query()
+        $orders = Order::query()->real()
             ->where('delivery_status', DeliveryStatus::Pending->value)
             ->where(fn ($q) => $q->whereNull('supplier_id')->orWhereHas('supplier', fn ($s) => $s->apiBacked()))
             ->with(['supplier', 'package.components.supplier'])

@@ -495,7 +495,7 @@ final class ResellerBotService
 
     private function handleTrackOrder(Reseller $reseller, ResellerBotCommand $command, string $groupId): string
     {
-        $order = Order::query()->where('order_number', (string) $command->orderNumber)->first();
+        $order = Order::query()->real()->where('order_number', (string) $command->orderNumber)->first();
 
         // ADR-076 decision 7 — a wrong order number and a real order
         // belonging to a different Reseller return the identical reply,

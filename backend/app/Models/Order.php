@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAffiliate;
 use App\Models\Concerns\HasChargeSet;
 use App\Models\Concerns\HasPaymentWindow;
+use App\Models\Concerns\KnowsTestOrders;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -39,6 +40,7 @@ class Order extends Model
     use HasFactory;
 
     use HasPaymentWindow;
+    use KnowsTestOrders;
 
     /** ADR-134 decision 13: what this order's cost and profit rest on — the market mid-rate (orders before ADR-134) or the deposit's landed cost. */
     public const COST_RATE_MARKET = 'market';
@@ -249,7 +251,7 @@ class Order extends Model
     /** Orders that count as sales: paid, and not a sandbox order (ADR-018). Reports and readiness read it here. */
     public function scopePaidAndReal(Builder $query): Builder
     {
-        return $query->where('is_test', false)->where('payment_status', PaymentStatus::Paid->value);
+        return $query->real()->where('payment_status', PaymentStatus::Paid->value);
     }
 
     public function scopeJoki(Builder $query): Builder
@@ -439,7 +441,12 @@ class Order extends Model
      */
     public function orderLane(): string
     {
-        return $this->wallet_reseller_id !== null ? 'orders-reseller' : 'orders';
+        return match (true) {
+            // ADR-160 decision 6: never in front of a customer's order.
+            $this->is_test => 'sandbox',
+            $this->wallet_reseller_id !== null => 'orders-reseller',
+            default => 'orders',
+        };
     }
 
     /**
@@ -613,7 +620,7 @@ class Order extends Model
             ->orWhereExists(function ($e) {
                 $e->selectRaw('1')
                     ->from('ledger_entries')
-                    ->where('ledger_entries.owner_type', LedgerOwnerType::ResellerWallet->value)
+                    ->whereIn('ledger_entries.owner_type', self::refundOwnerTypes())
                     ->where('ledger_entries.type', 'wallet_refund')
                     ->where('ledger_entries.reference_type', 'order')
                     ->whereColumn('ledger_entries.reference_id', 'orders.id')
@@ -718,7 +725,7 @@ class Order extends Model
         return $this->hasMany(LedgerEntry::class, 'reference_id')
             ->where('reference_type', 'order')
             ->where('type', 'wallet_refund')
-            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
+            ->whereIn('owner_type', self::refundOwnerTypes())
             ->orderBy('id');
     }
 
@@ -740,7 +747,7 @@ class Order extends Model
         }
 
         return LedgerEntry::query()
-            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
+            ->where('owner_type', LedgerOwnerType::resellerWallet($this->is_test)->value)
             ->where('owner_id', $this->wallet_reseller_id)
             ->where('type', 'wallet_refund')
             ->where('reference_type', 'order')

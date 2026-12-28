@@ -98,6 +98,8 @@ class TaskSchedule
         'clip-platform-access-check',
         'order-payment-receipt-sweep',
         'mcp-oauth-pruning',
+        'sandbox-order-advance',
+        'sandbox-order-pruning',
     ];
 
     public static function isCritical(string $name): bool
@@ -360,6 +362,18 @@ class TaskSchedule
         $schedule->command('app:wipe-order-credentials')
             ->cron('*/15 * * * *')
             ->name('order-credential-wipe')
+            ->withoutOverlapping($overlap);
+
+        // ADR-160 decision 4: test orders waiting on their next step. Not
+        // CRITICAL: a stopped sandbox is no customer's problem.
+        $schedule->command('app:advance-sandbox-orders')
+            ->everyMinute()
+            ->name('sandbox-order-advance')
+            ->withoutOverlapping($overlap);
+
+        $schedule->command('app:prune-sandbox-orders')
+            ->daily()
+            ->name('sandbox-order-pruning')
             ->withoutOverlapping($overlap);
 
         // ADR-124 decision 11 — credential_reveals kept one year.

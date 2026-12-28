@@ -240,7 +240,7 @@ class CustomerWhatsAppLidTieTest extends TestCase
     public function test_the_check_runs_on_its_own_lane_behind_default(): void
     {
         $this->assertSame('whatsapp-lookup', (new ResolveCheckoutContactJob(1, self::LID))->queue);
-        $this->assertSame(['default', 'whatsapp-lookup'], config('horizon.defaults.supervisor-default.queue'));
+        $this->assertSame(['default', 'whatsapp-lookup'], array_slice(config('horizon.defaults.supervisor-default.queue'), 0, 2));
     }
 
     public function test_repeat_messages_from_one_chat_queue_one_check(): void

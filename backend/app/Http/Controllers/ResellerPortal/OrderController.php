@@ -36,7 +36,7 @@ class OrderController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $orders = Order::query()
+        $orders = Order::query()->real()
             ->where('wallet_reseller_id', $reseller->id)
             ->with(['game:id,name,slug', 'package:id,name', 'walletRefunds'])
             ->when($validated['payment_status'] ?? null, fn ($q, $v) => $q->where('payment_status', $v))
@@ -52,7 +52,7 @@ class OrderController extends Controller
     {
         $reseller = $this->reseller($request);
 
-        $order = Order::query()
+        $order = Order::query()->real()
             ->where('wallet_reseller_id', $reseller->id)
             ->where('order_number', $orderNumber)
             ->with(['game:id,name,slug', 'package:id,name'])
