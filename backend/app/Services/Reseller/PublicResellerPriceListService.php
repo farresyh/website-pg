@@ -11,10 +11,9 @@ use Illuminate\Support\Collection;
 /**
  * ADR-091: the public "Reseller Price List" page's own data — a sales/
  * acquisition surface for prospective resellers, shown only on the
- * primary storefront and any `is_owned` affiliate brand (the caller's
- * job to check, via `StorefrontBrand`; this service doesn't know about
- * brands at all — the content is platform-wide, identical everywhere
- * it's allowed to render).
+ * primary storefront (the caller's job to check, via
+ * `Affiliate::recruitsResellersIn()`; this service doesn't know about
+ * brands at all: the content is platform-wide).
  *
  * Deliberately thin: reuses `ResellerCatalogService::listAvailable()`
  * as-is for "which games/packages" (same 60s cache, same reseller-code
@@ -31,7 +30,7 @@ use Illuminate\Support\Collection;
  *
  * ADR-091 2026-11-01 addendum: `build()` answers grouped (family → game →
  * package) from the display-only `games.family` / `games.region_label`;
- * `summary()` is the tiers alone, for the layout and sitemap that only ask
+ * `summary()` is the tiers alone, for `BrandCapabilities`, which only asks
  * "is the page on" and must not pull every row on every page.
  */
 final class PublicResellerPriceListService

@@ -66,7 +66,7 @@ class BrandCapabilitiesTest extends TestCase
             $this->capabilities(),
         );
         $this->assertSame(
-            ['membership' => false, 'joki' => false, 'night_market' => false, 'price_list' => true, 'check_id' => true, 'pekanclip' => false],
+            ['membership' => false, 'joki' => false, 'night_market' => false, 'price_list' => false, 'check_id' => true, 'pekanclip' => false],
             $this->capabilities(self::OWNED),
         );
         $this->assertSame(
@@ -97,11 +97,11 @@ class BrandCapabilitiesTest extends TestCase
             $capabilities = $this->capabilities($host);
 
             // The storefront reads each endpoint this way (listPlans, getJokiCatalog,
-            // getResellerPriceListEnabled, listPlayerCheckFamilies).
+            // getResellerPriceList, listPlayerCheckFamilies).
             $this->assertSame($capabilities['membership'], $this->getJson('/api/membership/plans', $headers)->assertOk()->json() !== [], "membership on {$host}");
             $this->assertSame($capabilities['joki'], $this->getJson('/api/joki/catalog', $headers)->isOk(), "joki on {$host}");
             $this->assertSame($capabilities['night_market'], $this->getJson('/api/night-market/cards', $headers)->status() !== 403, "night market on {$host}");
-            $this->assertSame($capabilities['price_list'], $this->getJson('/api/catalog/reseller-price-list?summary=1', $headers)->assertOk()->json('tiers') !== [], "price list on {$host}");
+            $this->assertSame($capabilities['price_list'], $this->getJson('/api/catalog/reseller-price-list', $headers)->assertOk()->json('tiers') !== [], "price list on {$host}");
             $this->assertSame($capabilities['check_id'], $this->getJson('/api/catalog/player-check/families', $headers)->assertOk()->json('families') !== [], "check id on {$host}");
         }
     }

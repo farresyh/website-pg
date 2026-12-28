@@ -5,16 +5,14 @@ import { catalogCache, safeRead } from "@/lib/cache";
 
 /**
  * ADR-091: the public Reseller Price List page's data — a sales/
- * acquisition surface shown only on `is_owned` brands (the backend's
- * own job to check; this client has no `is_owned` concept, it just
- * reads whatever `[]`-or-not shape comes back, same "empty means off"
- * contract `listPlans()` already uses for Membership). ADR-044:
- * schemas are the source of truth for the wire shape below.
+ * acquisition surface shown only on the primary brand (the backend's
+ * own job to check, 2026-12-28 addendum; this client just reads whatever
+ * `[]`-or-not shape comes back, same "empty means off" contract `listPlans()`
+ * already uses for Membership). ADR-044: schemas are the source of truth for
+ * the wire shape below.
  *
  * 2026-11-01 addendum: the list is grouped (family → game → package) and
- * carries the apply link; the layout and sitemap, which only ask "is the
- * page on", use `getResellerPriceListEnabled()` (tiers alone) so they never
- * pull and parse every row on every page.
+ * carries the apply link.
  */
 
 const ResellerPriceListTierWireSchema = z.object({
@@ -49,10 +47,6 @@ const ResellerPriceListWireSchema = z.object({
   groups: z.array(ResellerPriceListGroupWireSchema),
   // Absent when the page is off (the backend answers tiers/groups empty).
   apply_url: z.string().optional(),
-});
-
-const ResellerPriceListSummaryWireSchema = z.object({
-  tiers: z.array(ResellerPriceListTierWireSchema),
 });
 
 export interface ResellerPriceListTier {
@@ -92,7 +86,7 @@ const PATH = "/api/catalog/reseller-price-list";
 
 /**
  * `tiers: []` (no tier admin-marked `show_on_price_list`, or this brand
- * isn't `is_owned`) is the single "no page" signal — the caller
+ * isn't the primary) is the single "no page" signal — the caller
  * (`/price-list`) treats it as `notFound()`, same convention `/membership`
  * already follows for its own kill switch.
  */
@@ -123,23 +117,5 @@ export async function getResellerPriceList(): Promise<ResellerPriceList> {
       };
     },
     empty,
-  );
-}
-
-/**
- * Whether `/price-list` exists for this brand. The root layout (bottom nav)
- * and the sitemap ask this on every render, so it takes the backend's
- * tiers-only answer instead of the whole list.
- */
-export async function getResellerPriceListEnabled(): Promise<boolean> {
-  const path = `${PATH}?summary=1`;
-
-  return safeRead(
-    "getResellerPriceListEnabled",
-    async () => {
-      const raw = await apiFetch<unknown>(path, { next: catalogCache });
-      return parseResponse(ResellerPriceListSummaryWireSchema, raw, "ResellerPriceListSummaryWire", path).tiers.length > 0;
-    },
-    false,
   );
 }

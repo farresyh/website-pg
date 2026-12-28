@@ -18,9 +18,8 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 
 /**
  * ADR-091: public Reseller Price List — a sales/acquisition page for
- * prospective resellers, shown only on the primary storefront and any
- * `is_owned` affiliate brand. `getResellerPriceList()` returns
- * `tiers: []` both when this brand isn't `is_owned` and when no tier is
+ * prospective resellers, shown only on the primary storefront. `getResellerPriceList()` returns
+ * `tiers: []` both when this brand isn't the primary and when no tier is
  * admin-marked `show_on_price_list` — either way, no page (same
  * convention `/membership` follows for its own kill switch).
  */

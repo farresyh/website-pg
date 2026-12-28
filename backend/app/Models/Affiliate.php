@@ -6,6 +6,7 @@ use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Affiliate\AffiliateStatus;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Region\Region;
+use App\Services\Region\RegionalProduct;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -298,6 +299,17 @@ class Affiliate extends Model
     {
         return $region === Region::MY
             || ($this->is_owned && in_array($region->value, $this->regions ?? [], true));
+    }
+
+    /**
+     * ADR-091 2026-12-28 addendum: the pages that recruit resellers speak for the
+     * company, so they are the primary brand's, never another owned brand's.
+     * `is_owned` says whose money a sale is, not who the company is. Resellers are
+     * Malaysia's (ADR-154 decision 5).
+     */
+    public function recruitsResellersIn(Region $region): bool
+    {
+        return $this->is_primary === true && $region->sells(RegionalProduct::ResellerPriceList);
     }
 
     public function membershipEnabledEffective(?PlatformSettings $settings = null): bool

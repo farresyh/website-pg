@@ -135,26 +135,6 @@ class Adr091GameFamilyTest extends TestCase
         $this->assertSame(['tier_id', 'price_sen'], array_keys($group['games'][0]['packages'][0]['prices'][0]));
     }
 
-    public function test_summary_answers_with_the_tiers_alone(): void
-    {
-        $this->primaryAffiliate();
-        $this->tier();
-        $this->price($this->game('Pokemon Unite', 'PU'));
-
-        $body = $this->getJson('/api/catalog/reseller-price-list?summary=1')->assertOk()->json();
-
-        $this->assertSame(['tiers'], array_keys($body));
-        $this->assertSame(['Tier SS'], array_column($body['tiers'], 'name'));
-    }
-
-    public function test_summary_is_empty_when_no_tier_is_on_the_list(): void
-    {
-        $this->primaryAffiliate();
-        $this->price($this->game('Pokemon Unite', 'PU'));
-
-        $this->assertSame(['tiers' => []], $this->getJson('/api/catalog/reseller-price-list?summary=1')->assertOk()->json());
-    }
-
     // ---- the admin edit ----
 
     public function test_admin_saves_a_family_and_region_trimmed(): void
