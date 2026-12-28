@@ -20,6 +20,7 @@ use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Rebate\RebateLiability;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\LazyCollection;
@@ -116,8 +117,27 @@ final class MonthlyAccountingSummaryService
         return [...$lines, 'operating_profit_sen' => self::operatingProfit($lines)];
     }
 
+    /**
+     * Several months' figures in one read-only piece of work: see FundedCostOfSales::sharingPools().
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    public function together(Closure $work): mixed
+    {
+        return $this->costOfSales->sharingPools($work);
+    }
+
     /** @return array<string, int> */
     private function profitLinesBefore(Carbon $from, Carbon $toExclusive): array
+    {
+        return $this->together(fn () => $this->computeProfitLines($from, $toExclusive));
+    }
+
+    /** @return array<string, int> */
+    private function computeProfitLines(Carbon $from, Carbon $toExclusive): array
     {
         // Resolved here, like kolFeeLines()'s schedule: the constructor's defaults let tests build this service with `new`.
         $rebates = app(RebateLiability::class);

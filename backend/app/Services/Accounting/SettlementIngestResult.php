@@ -19,7 +19,8 @@ final class SettlementIngestResult
         public readonly int $alreadyReconciledSkippedCount,
         /** @var string[] transaction_ids CHIP reports settled but no local record was found for */
         public readonly array $unmatchedTransactionIds,
-        /** @var array<int, array{reference: string, amount_sen: int}> our own CHIP-paid records in-window whose transaction_id never appeared in this (or any prior) file */
+        /** @var array<int, array{reference: string, amount_sen: int}> our own CHIP-paid records in-window whose transaction_id never appeared in this (or any prior) file: the first of them */
         public readonly array $paidButNotSettled,
+        public readonly int $paidButNotSettledTotal,
     ) {}
 }

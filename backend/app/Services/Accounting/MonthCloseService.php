@@ -165,9 +165,8 @@ final class MonthCloseService
                 $this->reject('period', $reason);
             }
 
-            $lines = $this->summary->forPeriod($year, $month);
             // Always recomputed: the allocation must total the live figure to the sen.
-            [$prior] = $this->priorAdjustment($year, $month, live: true);
+            [$lines, [$prior]] = $this->summary->together(fn () => [$this->summary->forPeriod($year, $month), $this->priorAdjustment($year, $month, live: true)]);
             $allocate = $lines['operating_profit_sen'] + $prior;
 
             $allocated = array_sum(array_map(fn (array $l) => (int) $l['amount_sen'], $allocationLines));
@@ -399,8 +398,10 @@ final class MonthCloseService
         $moved = [];
         $closes = AccountingPeriodClose::query()->active()->orderBy('period_month')->get();
 
+        $figures = $this->summary->together(fn () => $closes->mapWithKeys(fn (AccountingPeriodClose $c) => [$c->id => $this->liveOperatingProfit($c)]));
+
         foreach ($closes as $close) {
-            $live = $this->liveOperatingProfit($close);
+            $live = $figures[$close->id];
             $before = $close->live_operating_profit_sen ?? $close->operating_profit_sen;
             AccountingPeriodClose::query()->whereKey($close->id)->whereNull('voided_at')
                 ->update(['live_operating_profit_sen' => $live, 'live_checked_at' => now()]);
@@ -423,7 +424,7 @@ final class MonthCloseService
 
     private function liveOperatingProfit(AccountingPeriodClose $close): int
     {
-        return $this->summary->forPeriod($close->period_month->year, $close->period_month->month)['operating_profit_sen'];
+        return $this->summary->profitLines(...MonthlyAccountingSummaryService::monthBounds($close->period_month->year, $close->period_month->month))['operating_profit_sen'];
     }
 
     /**

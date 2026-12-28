@@ -10,6 +10,7 @@ use App\Models\SupplierTransfer;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\OrderCost;
 use App\Support\MalaysiaTime;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -34,7 +35,47 @@ final class FundedCostOfSales
      */
     private const UNIT_COST_TYPES = [SupplierLedgerEntryType::OrderDrawdown->value, SupplierLedgerEntryType::Refund->value];
 
+    /** @var ?array<int, ?MovingAveragePool> supplier_id => its pool, only inside sharingPools() */
+    private ?array $pools = null;
+
     public function __construct(private readonly RecognisedRevenue $revenue = new RecognisedRevenue) {}
+
+    /**
+     * Replays each supplier's pool once for everything `$work` values. A
+     * replay reads every drawdown since the pool opened, and a close values
+     * each earlier month. Only for work that writes no supplier row.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    public function sharingPools(Closure $work): mixed
+    {
+        if ($this->pools !== null) {
+            return $work();
+        }
+        $this->pools = [];
+        try {
+            return $work();
+        } finally {
+            $this->pools = null;
+        }
+    }
+
+    /** A prepaid supplier's pool as it stands now; null for any other supplier. */
+    public function pool(int $supplierId): ?MovingAveragePool
+    {
+        if ($this->pools !== null && array_key_exists($supplierId, $this->pools)) {
+            return $this->pools[$supplierId];
+        }
+        $pool = Supplier::query()->whereKey($supplierId)->pooled()->exists() ? MovingAveragePool::replay($supplierId, $this) : null;
+        if ($this->pools !== null) {
+            $this->pools[$supplierId] = $pool;
+        }
+
+        return $pool;
+    }
 
     /**
      * @return array{cogs_sen: int, cogs_at_order_cost_sen: int, cogs_funding_difference_sen: int, cogs_fallback_order_count: int, drawdowns_not_in_cogs_sen: int}
