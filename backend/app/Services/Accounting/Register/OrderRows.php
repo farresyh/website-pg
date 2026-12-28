@@ -157,7 +157,7 @@ final class OrderRows
             ->where('owner_type', LedgerOwnerType::Platform->value)
             ->where('reference_type', 'order')
             ->whereNull('reason')
-            ->whereIn('reference_id', $orders->pluck('id'))
+            ->whereIntegerInRaw('reference_id', $orders->pluck('id'))
             ->selectRaw('reference_id, SUM(amount) as total')
             ->groupBy('reference_id')
             ->pluck('total', 'reference_id');
@@ -193,7 +193,7 @@ final class OrderRows
             ->get();
 
         $orderNumbersById = Order::query()
-            ->whereIn('id', $entries->pluck('reference_id')->unique())
+            ->whereIntegerInRaw('id', $entries->pluck('reference_id')->unique())
             ->where('is_test', false)
             ->pluck('order_number', 'id');
 

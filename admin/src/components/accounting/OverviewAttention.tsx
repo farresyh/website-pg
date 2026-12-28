@@ -42,8 +42,8 @@ export function attentionItems(data: AccountingOverview, summaryHref: string): A
     } else if (s.matched > 0) {
       items.push({ tone: "success", title: `${name} settlements all matched`, detail: `${s.matched} payout${s.matched === 1 ? "" : "s"}, none with a difference. ${upTo}`, href: "/admin/accounting/settlements" });
     }
-    if (s.pending > 0) {
-      items.push({ tone: "info", title: `${s.pending} ${name} settlement${s.pending === 1 ? "" : "s"} still matching`, detail: "Some payments in the file are not matched yet.", href: "/admin/accounting/settlements" });
+    if (s.unrecorded_payouts > 0) {
+      items.push({ tone: "info", title: `${s.unrecorded_payouts} ${name} payout${s.unrecorded_payouts === 1 ? "" : "s"} not recorded yet`, detail: "A payout close to a month end waits for its bank date. The month can't close without it.", href: "/admin/accounting/settlements" });
     }
   }
 

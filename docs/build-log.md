@@ -5837,3 +5837,11 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Gotcha.** The first rule asked about any two payments of the same day and amount. Production's own rows showed three real KOL fees of RM100 on one day, so two different bank references now settle it.
 
 **After release.** Closed months list their missing statements as late proof; nothing in them changes and nothing blocks. December's close asks for a statement of each of the two active cash accounts.
+
+## 2026-12-29: Accounting phase 4: lists that can grow, and pages that only read (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 9 to 11: unsettled payments by `NOT EXISTS`; order ids as integers in the accounting and report readers; an id tie-break on three settlement lists; the Overview and the agents' tool no longer write; the Overview counts unrecorded payouts; the Register opens on the current month and says what it leaves to the Envelope Ledger.
+
+**Verified.** `AccountingScaleTest` (4) and the read-only Overview case, all red first. Read-only on production, the new query matched the old one in payments and ringgit for CHIP, HitPay and Fiuu at four dates. A throwaway MySQL run with 70,000 settled orders: 0.1 s.
+
+**Not done.** A database-level page for the Register (the ADR's known limit has the numbers). The September to November journals are not frozen: that needs the founder's decision.

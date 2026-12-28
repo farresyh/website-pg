@@ -489,7 +489,7 @@ final class SettlementReconciliationService
         // 08:00 KL. Exclusive upper bound, same as Reports.
         [$from, $toExclusive] = app(ReportService::class)->dateRangeFromDates($dateFrom->toDateString(), $dateTo->toDateString());
 
-        return $this->unsettled($gateway, $from, $toExclusive, SettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all());
+        return $this->unsettled($gateway, $from, $toExclusive);
     }
 
     /**
@@ -512,7 +512,6 @@ final class SettlementReconciliationService
                 $gateway,
                 null,
                 Carbon::parse(substr((string) $coveredThrough, 0, 10), MalaysiaTime::TIMEZONE)->subDays(PaymentGateway::settlementAlertDays($gateway))->utc(),
-                SettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all(),
             );
         }
 
@@ -551,7 +550,7 @@ final class SettlementReconciliationService
     {
         $klDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
 
-        return $this->unsettled($gateway, null, $toExclusive, SettledTransaction::query()->where('gateway', $gateway)->where('settled_on', '<', $klDay)->pluck('payment_ref')->all());
+        return $this->unsettled($gateway, null, $toExclusive, $klDay);
     }
 
     /**
@@ -562,19 +561,25 @@ final class SettlementReconciliationService
      * payment processing gain/loss of the month the file lands in. So the
      * month close nets this, not a flat estimate, and its equation closes.
      *
-     * @param  list<string>  $settledRefs
+     * @param  ?string  $settledBefore  count only settlements before this Kuala Lumpur day; null for all of them
      * @return array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>
      */
-    private function unsettled(string $gateway, ?CarbonInterface $from, CarbonInterface $toExclusive, array $settledRefs): array
+    private function unsettled(string $gateway, ?CarbonInterface $from, CarbonInterface $toExclusive, ?string $settledBefore = null): array
     {
+        // Asked per payment, never as a list of every settled one: that list grows for ever and MySQL takes 65,535 values.
+        $notSettled = fn (string $column) => fn ($q) => $q->from('chip_settled_transactions as settled')
+            ->whereColumn('settled.payment_ref', $column)
+            ->where('settled.gateway', $gateway)
+            ->when($settledBefore, fn ($q) => $q->where('settled.settled_on', '<', $settledBefore));
+
         $orders = Order::query()
             ->where('payment_gateway', $gateway)
             ->where('payment_status', PaymentStatus::Paid->value)
             ->where('is_test', false)
             ->when($from, fn ($q) => $q->where('paid_at', '>=', $from))->where('paid_at', '<', $toExclusive)
-            // A voucher-covered order never reached CHIP (no payment_ref); said here, not left to SQL's NULL NOT IN.
+            // A voucher-covered order never reached the gateway (no payment_ref).
             ->whereNotNull('payment_ref')
-            ->whereNotIn('payment_ref', $settledRefs)
+            ->whereNotExists($notSettled('orders.payment_ref'))
             ->get(['order_number', 'final_amount', 'transaction_fee', 'paid_at'])
             ->map(fn (Order $o) => ['reference' => $o->order_number, 'amount_sen' => $o->final_amount, 'fee_sen' => (int) $o->transaction_fee, 'paid_on' => self::klDay($o->paid_at)]);
 
@@ -582,7 +587,8 @@ final class SettlementReconciliationService
             ->where('gateway', $gateway)
             ->where('status', MembershipCheckoutAttemptStatus::Paid->value)
             ->whereHas('feeRecord', fn ($q) => $q->when($from, fn ($q) => $q->where('created_at', '>=', $from))->where('created_at', '<', $toExclusive))
-            ->whereNotIn('payment_ref', $settledRefs)
+            ->whereNotNull('payment_ref')
+            ->whereNotExists($notSettled('membership_checkout_attempts.payment_ref'))
             ->get()
             ->map(fn (MembershipCheckoutAttempt $m) => ['reference' => $m->subscription_number, 'amount_sen' => $m->total_charged_sen, 'fee_sen' => $m->total_charged_sen - $m->fee_sen, 'paid_on' => self::klDay($m->feeRecord->created_at)]);
 
@@ -590,7 +596,8 @@ final class SettlementReconciliationService
             ->where('gateway', $gateway)
             ->where('status', WalletTopupAttemptStatus::Paid->value)
             ->whereHas('ledgerCredit', fn ($q) => $q->when($from, fn ($q) => $q->where('created_at', '>=', $from))->where('created_at', '<', $toExclusive))
-            ->whereNotIn('chip_payment_ref', $settledRefs)
+            ->whereNotNull('chip_payment_ref')
+            ->whereNotExists($notSettled('wallet_topup_attempts.chip_payment_ref'))
             ->get()
             ->map(fn (WalletTopupAttempt $w) => ['reference' => $w->reference, 'amount_sen' => $w->total_charged_sen, 'fee_sen' => $w->total_charged_sen - $w->amount_sen, 'paid_on' => self::klDay($w->ledgerCredit->created_at)]);
 

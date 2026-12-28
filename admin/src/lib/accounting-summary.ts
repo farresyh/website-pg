@@ -264,7 +264,7 @@ export interface AccountingOverview {
   warnings: string[];
   envelopes: { id: number; name: string; balance_sen: number; month_change_sen: number }[];
   loan_balances: { counterparty: string; label: string; balance_sen: number }[];
-  settlements: Record<string, { name: string; matched: number; variance: number; pending: number; latest_to: string | null }>;
+  settlements: Record<string, { name: string; matched: number; variance: number; unrecorded_payouts: number; latest_to: string | null }>;
 }
 
 export interface OverviewTrendMonth {
