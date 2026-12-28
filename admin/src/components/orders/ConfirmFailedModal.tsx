@@ -57,7 +57,7 @@ function ConfirmFailedFields({ onClose, onConfirmed, order, sandbox }: Omit<Conf
     <>
       <p className="mb-5 text-sm text-ink-muted">
         {sandbox ? (
-          <>Sandbox mode — no real supplier order exists to look up. Enter any note to exercise this flow.</>
+          <>This is a test order, so there is nothing to look up. Any reason will do.</>
         ) : order.supplier_askable ? (
           // ADR-102 2026-10-05 addendum, decisions 4-5: the supplier is asked first and its answer is applied.
           <>

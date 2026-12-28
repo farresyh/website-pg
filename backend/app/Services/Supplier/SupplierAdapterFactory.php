@@ -23,9 +23,6 @@ use Illuminate\Contracts\Container\Container;
  */
 final class SupplierAdapterFactory
 {
-    /** Where the sandbox puts the simulated supplier its test orders are sent to. */
-    public const SANDBOX_BINDING = 'sandbox-supplier-adapter';
-
     public function __construct(private readonly Container $container) {}
 
     public function for(Supplier $supplier): SupplierAdapter
@@ -44,10 +41,6 @@ final class SupplierAdapterFactory
     {
         if (! $order->is_test) {
             return $this->for($supplier);
-        }
-
-        if ($this->container->bound(self::SANDBOX_BINDING)) {
-            return $this->container->make(self::SANDBOX_BINDING);
         }
 
         $scenario = $order->sandbox?->scenario
