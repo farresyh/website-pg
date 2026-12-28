@@ -5780,3 +5780,15 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Built.** A test key on the live API: play money that refills itself, eight player IDs that choose the outcome, its own limits and its own webhook endpoint. The portal's API keys page has a Live and a Test tab on the same two panels. The order object gains `is_test`. **Partner docs v1.8.0:** a new Testing page. A Test mode page in the portal was built and removed: test mode belongs to the API.
 
 **Found while tracing.** Live and test orders share one unique index on the idempotency key, so a key first used in a test would have made the same live order fail. The admin sandbox's "Delete all" would have deleted partners' test orders.
+
+## 2026-12-29: Audit fixes: checkout without a player ID, four packages, the agents' order list
+
+**Trigger.** The founder asked for a full check of code, docs and production (read-only) before the next backlog item.
+
+**Fixed.**
+- **Checkout:** a request with no `player_id` key answered 500 ("Undefined array key", three times on production, 2026-12-28 04:56 MYT). It now answers 422 and names the field. The request stopped before an order or payment existed.
+- **Packages:** `egulias/email-validator` 4.0.7 (two high advisories), `league/commonmark` 2.12.0, `masterminds/html5` 2.14.0, `nesbot/carbon` 3.17.0. `composer audit` is clean.
+- **Admin MCP server:** `orders-needing-attention` listed every failed order for ever: 81 on production, all of them already made good. It now leaves out compensated orders by the panel's own rule, `Order::scopeCompensated()`.
+- **Docs:** the Philippine checkout is open again; the seller optimizer's week restarts from run #147.
+
+**Not done.** `docs-site` has two high advisories (`css-select`, `domutils`) whose fix is a major Astro upgrade: its own PR.
