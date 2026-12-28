@@ -5768,3 +5768,9 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Built.** `/middleware/developer-tools` on the current page design: pick a supplier, check its balance, search its live price list, or send Digiflazz's own test order. Nothing typed there can buy a real product.
 
 **Checked.** Tests on the real adapter with the supplier in production mode: the request carries `testing: true`, `xld10` and a test number, whatever is typed; a real reference is refused; nothing is sent while the catalog has `xld10`. In a browser at 1440 and 390 px against a made-up supplier. **Not checked:** any call to the real Digiflazz or Gamevion.
+
+## 2026-12-28: Sandbox and API tester checked on the live site; the development key (ADR-054 second addendum)
+
+**Checked on production.** A sandbox order was delivered by the real queue worker, then deleted. One Digiflazz test order was refused with code 41: the production key cannot sign it. Our balance was the same before and after.
+
+**Built.** A Development Key field for Digiflazz, used by the test order only. **Not checked:** a test order with the real development key.

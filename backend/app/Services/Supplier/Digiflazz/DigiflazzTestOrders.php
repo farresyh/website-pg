@@ -23,8 +23,8 @@ final class DigiflazzTestOrders
     /** Digiflazz asks not to repeat a transaction within a minute (ADR-030). */
     private const REPEAT_SECONDS = 60;
 
-    /** @param  DigiflazzAdapter  $adapter  in testing mode, and outside the order circuit breaker */
-    public function __construct(private readonly DigiflazzAdapter $adapter) {}
+    /** @param  ?DigiflazzAdapter  $adapter  in testing mode, on the development key, outside the order circuit breaker; null while that key is not set */
+    public function __construct(private readonly ?DigiflazzAdapter $adapter) {}
 
     /**
      * @param  ?string  $reference  of an earlier test order, to ask for its answer again; null sends a new one
@@ -33,6 +33,11 @@ final class DigiflazzTestOrders
      */
     public function send(DigiflazzTestCase $case, ?string $reference = null): DigiflazzTestOrderResult
     {
+        // Digiflazz refuses a test order signed with the production key.
+        if ($this->adapter === null) {
+            throw new DigiflazzTestOrderRefused('Add the Development Key under Suppliers, Digiflazz, Edit first. Digiflazz does not accept a test order with the production key.');
+        }
+
         // A buyer names their own codes. If ours ever has this one, a `testing` flag
         // Digiflazz ignored would buy it; while it has not, there is nothing to buy.
         if (SupplierProduct::query()->where('external_ref', self::PRODUCT)->whereHas('supplier', fn ($q) => $q->where('driver', 'digiflazz'))->exists()) {
