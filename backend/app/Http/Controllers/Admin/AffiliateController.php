@@ -26,6 +26,7 @@ use App\Services\Affiliate\Domain\AffiliateDomainService;
 use App\Services\Affiliate\Domain\DomainProviderException;
 use App\Services\Affiliate\PaymentsApprovedNotice;
 use App\Services\Auth\AccountOwnerType;
+use App\Services\Auth\PortalEmailCheck;
 use App\Services\Cache\NextRevalidation;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
@@ -35,6 +36,7 @@ use App\Services\Seo\IndexNow;
 use App\Services\Voucher\AffiliateVoucherCost;
 use App\Services\Withdrawal\WithdrawalStatus;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -361,6 +363,21 @@ class AffiliateController extends Controller
         return response()->json(['message' => $this->invites->sendInviteOrReset($affiliateUser)]);
     }
 
+    /** ADR-159 decision 8: only after confirming on the affiliate's registered WhatsApp number. */
+    public function releaseHold(Request $request, Affiliate $affiliate, AffiliateUser $affiliateUser, PortalEmailCheck $check): JsonResponse
+    {
+        abort_unless(
+            $affiliateUser->owner_type === AccountOwnerType::Affiliate && $affiliateUser->owner_id === $affiliate->id,
+            404,
+        );
+
+        $check->releaseHold($affiliateUser);
+
+        Log::info('Portal password-reset hold ended early', ['affiliate_id' => $affiliate->id, 'affiliate_user_id' => $affiliateUser->id, 'admin_user_id' => $request->user()->id]);
+
+        return response()->json(['message' => 'The 24-hour wait has ended for this login.']);
+    }
+
     /**
      * ADR-060 addendum section F: admin break-glass — force a provider
      * re-check of one custom domain (for a stuck row or a support
@@ -601,6 +618,7 @@ class AffiliateController extends Controller
                 'is_active' => $u->is_active,
                 'last_login_at' => $u->last_login_at,
                 'invite_pending' => $u->password === null,
+                'actions_held_until' => $u->actions_held_until?->isFuture() ? $u->actions_held_until : null,
             ])->all(),
             'tier_changes' => $affiliate->tierChanges->sortByDesc('created_at')->values()->map(fn ($c) => [
                 'id' => $c->id,

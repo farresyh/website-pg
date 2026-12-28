@@ -13,6 +13,7 @@ use App\Http\Middleware\EnsureBrandMembershipEnabled;
 use App\Http\Middleware\EnsureBrandVerifiedEmailEnabled;
 use App\Http\Middleware\EnsureNotJokiCatalog;
 use App\Http\Middleware\EnsureResellerApiKey;
+use App\Http\Middleware\RefuseImpersonation;
 use App\Http\Middleware\RequireMfaStepUp;
 use App\Http\Middleware\RequirePortalEmailCode;
 use App\Http\Middleware\ResolveStorefrontBrand;
@@ -146,8 +147,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // step-up gate on the five dangerous actions.
             'admin.session' => EnsureAdminSessionFresh::class,
             'mfa.stepup' => RequireMfaStepUp::class,
-            // ADR-159: an emailed code before a portal order (`once`) or a key/webhook change (`each`).
+            // ADR-159: an emailed code before a portal order (`once`), or a key, webhook or payout-bank change (`each`).
             'portal.code' => RequirePortalEmailCode::class,
+            // ADR-159 2026-12-29 addendum: never for an admin impersonating the login.
+            'portal.own' => RefuseImpersonation::class,
             // ADR-058 (58a): activates ADR-057's tenant scope from the
             // authenticated affiliate_user. Always paired with
             // `auth:affiliate` on affiliate-portal routes.

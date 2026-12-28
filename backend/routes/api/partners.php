@@ -19,10 +19,10 @@ use App\Http\Controllers\Affiliate\Storefront\SeoController as AffiliateStorefro
 use App\Http\Controllers\Affiliate\Storefront\StorefrontGameController as AffiliateStorefrontGameController;
 use App\Http\Controllers\Affiliate\SubscriptionController as AffiliateSubscriptionController;
 use App\Http\Controllers\Affiliate\WithdrawalController as AffiliateWithdrawalController;
+use App\Http\Controllers\Auth\PortalEmailCodeController;
 use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
 use App\Http\Controllers\ResellerPortal\ApiKeyController as ResellerPortalApiKeyController;
 use App\Http\Controllers\ResellerPortal\BotStatusController as ResellerPortalBotStatusController;
-use App\Http\Controllers\ResellerPortal\EmailCodeController as ResellerPortalEmailCodeController;
 use App\Http\Controllers\ResellerPortal\OnboardingController as ResellerPortalOnboardingController;
 use App\Http\Controllers\ResellerPortal\OrderController as ResellerPortalOrderController;
 use App\Http\Controllers\ResellerPortal\OrderingController as ResellerPortalOrderingController;
@@ -107,6 +107,13 @@ Route::prefix('affiliate')->group(function () {
             // impersonation" close.
             Route::get('/profile', [AffiliateProfileController::class, 'show']);
             Route::put('/profile', [AffiliateProfileController::class, 'update']);
+            // ADR-159 2026-12-29 addendum: the payout bank account, and the emailed code it asks
+            // for. An admin impersonating the login reaches none of the three.
+            Route::middleware('portal.own')->group(function () {
+                Route::put('/profile/bank', [AffiliateProfileController::class, 'updateBank'])->middleware('portal.code:each');
+                Route::post('/email-code', [PortalEmailCodeController::class, 'store'])->middleware('throttle:5,1,affiliate-email-code');
+                Route::post('/email-code/verify', [PortalEmailCodeController::class, 'verify'])->middleware('throttle:10,1,affiliate-email-code-verify');
+            });
             Route::get('/withdrawals', [AffiliateWithdrawalController::class, 'index']);
             // ADR-152: Commission Statements (a read, so a read-only affiliate still gets them).
             Route::get('/statements', [AffiliateStatementController::class, 'index']);
@@ -160,8 +167,8 @@ Route::prefix('affiliate')->group(function () {
 // never a parallel auth mechanism.
 Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:reseller'])->group(function () {
     // ADR-159 decision 4: the emailed code that `portal.code` routes ask for.
-    Route::post('/email-code', [ResellerPortalEmailCodeController::class, 'store'])->middleware('throttle:5,1,reseller-email-code');
-    Route::post('/email-code/verify', [ResellerPortalEmailCodeController::class, 'verify'])->middleware('throttle:10,1,reseller-email-code-verify');
+    Route::post('/email-code', [PortalEmailCodeController::class, 'store'])->middleware('throttle:5,1,reseller-email-code');
+    Route::post('/email-code/verify', [PortalEmailCodeController::class, 'verify'])->middleware('throttle:10,1,reseller-email-code-verify');
 
     Route::get('/wallet', [ResellerPortalWalletController::class, 'show']);
     // ADR-135 decision 9: every call reaches CHIP, so each route has its own

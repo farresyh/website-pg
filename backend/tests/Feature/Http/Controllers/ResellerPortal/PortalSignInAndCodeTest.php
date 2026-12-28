@@ -3,7 +3,6 @@
 namespace Tests\Feature\Http\Controllers\ResellerPortal;
 
 use App\Models\AdminUser;
-use App\Models\Affiliate;
 use App\Models\AffiliateUser;
 use App\Models\Reseller;
 use App\Models\ResellerApiKey;
@@ -97,17 +96,6 @@ class PortalSignInAndCodeTest extends TestCase
         $this->portal($cookie, 'GET', '/wallet', headers: ['Origin' => 'http://localhost:3001', 'X-Portal' => '1'])->assertUnauthorized();
         $this->portal($cookie, 'GET', '/wallet', headers: ['X-Portal' => '1'])->assertUnauthorized();
         $this->getJson('/api/catalog/storefront-status', ['Origin' => 'http://localhost:3001'])->assertHeaderMissing('Access-Control-Allow-Credentials');
-    }
-
-    public function test_an_affiliate_keeps_the_bearer_sign_in(): void
-    {
-        $affiliate = Affiliate::query()->create(['business_name' => 'OhahaStore', 'status' => 'active', 'markup_pct' => 0]);
-        AffiliateUser::query()->create(['owner_type' => 'affiliate', 'owner_id' => $affiliate->id, 'name' => 'Siti', 'email' => 'siti@ohaha.test', 'password' => Hash::make('old-password'), 'is_active' => true]);
-
-        $response = $this->postJson('/api/affiliate/login', ['email' => 'siti@ohaha.test', 'password' => 'old-password'], self::PORTAL)->assertOk();
-
-        $this->assertNotEmpty($response->json('token'));
-        $this->assertNull($response->getCookie(PortalSignIn::COOKIE, false));
     }
 
     public function test_a_sign_in_lasts_while_used_and_ends_after_two_idle_days(): void

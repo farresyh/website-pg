@@ -1,15 +1,16 @@
 <?php
 
-namespace App\Http\Controllers\ResellerPortal;
+namespace App\Http\Controllers\Auth;
 
+use App\Http\Controllers\Controller;
 use App\Services\Auth\PortalEmailCheck;
 use App\Support\ContactMask;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-/** ADR-159 decision 4: email this sign-in a code, and take it back. */
-class EmailCodeController extends Controller
+/** ADR-159 decision 4: email this sign-in a code, and take it back. Both portal account types. */
+class PortalEmailCodeController extends Controller
 {
     public function __construct(private readonly PortalEmailCheck $check) {}
 
