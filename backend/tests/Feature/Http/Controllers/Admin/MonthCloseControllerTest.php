@@ -44,6 +44,7 @@ class MonthCloseControllerTest extends TestCase
             'lines' => [['budget_envelope_id' => $rolling->id, 'amount_sen' => $allocateSen]],
             'cash_balances' => [['cash_account_id' => CashAccount::query()->value('id'), 'balance_sen' => 0]],
             'gap_note' => 'CHIP payout lands in October',
+            'figures_key' => $this->getJson('/api/accounting/month-close?year=2026&month=9')->json('figures_key'),
         ];
     }
 

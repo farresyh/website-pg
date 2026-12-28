@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Services\Accounting\AccountingOverviewService;
+use App\Services\Accounting\AccountingTaskService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Attributes\Description;
@@ -17,7 +18,14 @@ class AccountingMonth extends AdminTool
             'month' => ['required', 'integer', 'min:1', 'max:12'],
         ]);
 
-        return app(AccountingOverviewService::class)->forMonth((int) $input['year'], (int) $input['month']);
+        $period = ['year' => (int) $input['year'], 'month' => (int) $input['month']];
+
+        // ADR-083 2026-12-29 addendum, decision 15: too long for one request.
+        if (AccountingTaskService::longHistory()) {
+            return app(AccountingTaskService::class)->recentOverview(...$period) ?? ['status' => 'preparing', 'message' => 'These figures take a few minutes to add up. Ask again in two minutes.'];
+        }
+
+        return app(AccountingOverviewService::class)->forMonth(...$period);
     }
 
     public function schema(JsonSchema $schema): array

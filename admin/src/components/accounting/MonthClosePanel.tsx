@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tag } from "@/components/ui/tag";
 import { ApiError } from "@/lib/api-client";
+import { waitingText } from "@/lib/accounting-task";
 import { notify } from "@/components/ui/toast";
 import { rmAccounting as formatRm } from "@/components/accounting/summaryLines";
 import { closeMonth, createCashAccount, reopenMonthClose, updateCashAccount, type MonthClose, type MonthEndPack } from "@/lib/accounting-summary";
@@ -48,6 +49,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
   const [reopenReason, setReopenReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   async function run(action: () => Promise<unknown>, success?: string) {
     setBusy(true);
@@ -83,7 +85,19 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
       setError("Enter every amount as RM, e.g. 120.50 (a loss allocation can be negative).");
       return;
     }
-    void run(() => closeMonth({ year, month, lines, cash_balances: cash, gap_note: gapNote.trim() || null }), "Month closed");
+    if (data.figures_key === null) return;
+    const values = { year, month, lines, cash_balances: cash, gap_note: gapNote.trim() || null, figures_key: data.figures_key };
+    void run(
+      () =>
+        closeMonth(values, { onWait: (task) => setWaiting(waitingText(task)) })
+          .catch(async (err: unknown) => {
+            // Refused figures are read again; what was typed stays.
+            void onChanged();
+            throw err;
+          })
+          .finally(() => setWaiting(null)),
+      "Month closed",
+    );
   }
 
   const proofStep = (
@@ -107,6 +121,9 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
       </div>
 
       {error && <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>}
+      {data.last_close_error && !busy && (
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-theme-sm text-danger-ink">The last try to close this month did not go through: {data.last_close_error}</p>
+      )}
       {data.prior_adjustment_sen !== 0 && (
         <p className="rounded-lg bg-info-surface px-3 py-2 text-theme-sm text-info-ink">
           Prior-month adjustment: <span className="tabular-nums">{formatRm(data.prior_adjustment_sen)}</span>. An earlier closed month&apos;s figure has moved since its close, so this close carries the difference.
@@ -243,7 +260,9 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
           </Step>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3">
-            <p className="text-theme-sm text-ink-muted">Step 5, the pack for the accountant, is built after the close.</p>
+            <p role="status" className="text-theme-sm text-ink-muted">
+              {waiting ? `${waiting} You can leave this page and come back.` : "Step 5, the pack for the accountant, is built after the close."}
+            </p>
             <Button type="submit" disabled={busy}>{busy ? "Closing…" : `Close ${data.label}`}</Button>
           </div>
         </form>

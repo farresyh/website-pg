@@ -11,12 +11,14 @@ use App\Http\Requests\Campaign\UpdateCampaignFeeRequest;
 use App\Http\Requests\Campaign\UpdateCampaignRequest;
 use App\Http\Requests\Campaign\UpdateCampaignSettingsRequest;
 use App\Http\Requests\Campaign\UpdatePromoCodeRequest;
+use App\Models\AccountingTask;
 use App\Models\Affiliate;
 use App\Models\Campaign;
 use App\Models\CampaignFee;
 use App\Models\CampaignMonthStatement;
 use App\Models\PlatformSettings;
 use App\Models\PromoCode;
+use App\Services\Accounting\AccountingTaskService;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\CampaignStatementPdf;
@@ -186,8 +188,12 @@ class CampaignController extends Controller
     }
 
     /** ADR-118 V30 (Q13–Q15): the Sales Statement PDF of a closed month, rendered from the frozen row. */
-    public function statementPdf(CampaignMonthStatement $statement): Response
+    public function statementPdf(Request $request, CampaignMonthStatement $statement, AccountingTaskService $tasks): Response|JsonResponse
     {
+        // ADR-083 2026-12-29 addendum, decision 15: a very long one is drawn in the background.
+        if (count($statement->lines) > config('accounting.request_limits.statement_lines')) {
+            return AccountingTaskController::accepted($tasks->request(AccountingTask::STATEMENT, ['statement_id' => $statement->id], $request->user()->id));
+        }
         $pdf = CampaignStatementPdf::render($statement);
 
         return response($pdf['bytes'], 200, [
