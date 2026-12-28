@@ -742,8 +742,16 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
 
 *Phase 4: growth and reading*
 9. **No query lists every record we ever had.** Unsettled payments ask, per payment, whether a settlement exists (`NOT EXISTS`, on the index settlements already have); the old list of every settled reference grew for ever, and MySQL refuses a query past 65,535 values, which would have stopped every close. Lists of order ids in the accounting and report readers are written as integers, not as placeholders.
-10. **A list pages each row once.** Settlements and settled transactions sort by day, then id. The Transaction Register opens on the current month, because each page is built from every row in its range.
+10. **A list pages each row once.** Settlements and settled transactions sort by day, then id. The Transaction Register opens on the current month.
 11. **The Overview and the agents' accounting tool only read.** They no longer return an expired marketing voucher's balance on the way; the daily task, the Monthly Summary and the close still do ([ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) decision 6 names those). They still warn of a voucher never charged to an envelope. The Overview's "still matching" line could never show, as a settlement is matched while it is recorded; it now counts gateway payouts nobody has recorded.
+
+*Phase 5: memory*
+12. **A month is read a batch at a time, by the same formulas.** `Keyset` walks a long list by its date and then its id, 1,000 records at once; costing, the pool, the cash position, the KOL share, voucher breakage, the Reports bridges, the CSV and the pack add up as they walk. No formula has a SQL copy: a figure with rows is still the sum of those rows.
+    - **The Register is ordered by the database.** Each kind of money movement is a `RegisterSource`: which records are rows, the instant they are dated by, how one reads as a row. A page is a `UNION ALL` of dates and ids; only its own records are loaded. The export merges the same sources batch by batch. Newest first, then by source, then by newest id: the order is total, so an unchanged range pages without a repeat or a gap. Before, rows of one second had no fixed order. A page holds 200 rows at most.
+    - **The export is written to disk, then sent,** inside one database transaction: every batch reads the same moment, and a failure is an error, never a short file that looks complete. It is sent in small pieces: `fpassthru` handed PHP the whole file at once (293 MB for a year).
+    - **The pool keeps its averages, not a cost per drawdown.** Only a deposit, a refund or an adjustment sets the average, so a row's cost is looked up from the average in force when it happened. Same roundings, same order.
+    - **Units outside the pool add up as whole ten-thousandths,** the ledger's own precision, so the total no longer depends on the order the rows are read in.
+    - `ledger_entries` gets an index on type and date.
 
 **Stress test.**
 
@@ -778,6 +786,19 @@ Decision 9 gave the same payments and the same ringgit as the old query on produ
 
 **Rejected.** A hard block on a second record that looks the same (two KOL fees of RM100 on one day are real). One key from the content instead of the form (the same two fees would be one). A new table for statements (the evidence table already keeps files and reasons, append-only). A block on any uncovered day (a quiet day would need a file CHIP has no rows for). A tick box for "no activity" (an unproven claim where our own payment records already answer). A lock on `accounting_period_closes` alone (no row to lock before the first close). A limit in ringgit on the gap (a hard block invites a fake entry, Q14).
 
-**Known limit.** The Register and the Monthly Summary load a range's orders into memory: 70,000 orders in one month took 1.4 GB, against 512 MB on the server. December 2026 had 1,611 paid orders by the 29th, and the whole Register (2,906 rows) takes 3.1 s and 133 MB. A database-level page is worth building before a month nears 15,000 orders or a year is exported in one file at that size.
+Decision 12 was measured on a throwaway MySQL database with every kind of row, both edges of a Kuala Lumpur month and many rows in one second, under the server's 512 MB. Old and new code read the same data; every figure was identical to the sen, and the CSVs held the same rows in the same time order.
+
+| 70,000 orders a month | Old peak | New peak | Old time | New time |
+| --- | --- | --- | --- | --- |
+| Monthly Summary | 2,038 MB | 72 MB | 28 s | 12 s |
+| Register, any page | 1,425 MB | 44 MB | 23 s | under 1 s |
+| Register export, one month (74,257 lines) | 1,442 MB | 68 MB | 24 s | 17 s |
+| Cash position | 836 MB | 70 MB | 6 s | 3 s |
+| Reports bridge | 1,246 MB | 48 MB | 5 s | 1 s |
+| Profit lines, three months | 4,705 MB | 72 MB | 136 s | 31 s |
+
+A year of history (840,000 orders), new code only: the last month's Summary 31 s and 72 MB, the Register's page 40,000 7 s and 44 MB, a whole year's export (889,560 lines) 204 s and 72 MB, with its order totals equal to a direct SQL sum and no line repeated.
+
+**Known limit.** Time still grows. The pool is replayed from October 2026 on every read, and a close recomputes every earlier month (47 s for the third month at 70,000 orders). A KOL or affiliate statement is a PDF with a line per order: one of about 3,000 lines passes 512 MB, so the month-end pack needs those documents changed before a partner sells that much. The rest of the pack fits (404 MB).
 
 **Open, not decided here.** Where an unexplained gap belongs (profit and loss today, or a suspense account); the accountant's view on an adjustment inside the same financial year.

@@ -5845,3 +5845,13 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Verified.** `AccountingScaleTest` (4) and the read-only Overview case, all red first. Read-only on production, the new query matched the old one in payments and ringgit for CHIP, HitPay and Fiuu at four dates. A throwaway MySQL run with 70,000 settled orders: 0.1 s.
 
 **Not done.** A database-level page for the Register (the ADR's known limit has the numbers). The September to November journals are not frozen: that needs the founder's decision.
+
+## 2026-12-29: Accounting phase 5: a month of any size in the server's memory (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decision 12: `Keyset`, `RegisterSource`, and every reader that loaded a range's orders now walks it in batches: the Monthly Summary and its costing, the moving-average pool, the cash position, settlement coverage, the KOL share, the Reports bridges, the Register, its CSV and the month-end pack. One migration, an index on `ledger_entries` (type, created_at).
+
+**Verified.** Old and new code on the same throwaway MySQL data (6,000 and 210,000 orders): every figure identical; the same closes, journals, KOL statements and pack CSVs for September and October. `AccountingBoundedMemoryTest` (4): totals known without the code under test, pages against the export, rows in one second, both month edges, a memory ceiling the old code breaks. Figures and times are in the ADR.
+
+**Gotcha.** The scale run caught a fault in the new code that no small test did: `yield from` restarts its keys for each batch, so `collect()` kept only the last rows of each thousand and a KOL's share came out short. The pack's own recomputation refused to build. The rows are now yielded one by one, and a test covers more than two batches.
+
+**Not done.** Production was not read for this phase: the server did not answer SSH from here. No production data changed.
