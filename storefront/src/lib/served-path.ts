@@ -15,6 +15,8 @@ export interface ServedList {
     night_market: boolean;
     price_list: boolean;
     check_id: boolean;
+    /** Absent from an older backend: not served. */
+    partnership?: boolean;
   };
 }
 
@@ -24,6 +26,7 @@ const CAPABILITY_PAGES: Record<string, keyof ServedList["capabilities"]> = {
   "/night-market": "night_market",
   "/price-list": "price_list",
   "/check-id": "check_id",
+  "/partnership": "partnership",
 };
 
 const ORDER = /^\/order\/([^/]+)\/?$/;

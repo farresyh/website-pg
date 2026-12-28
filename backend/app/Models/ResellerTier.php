@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -46,6 +47,12 @@ class ResellerTier extends Model
         'show_on_price_list' => 'boolean',
         'self_serve_first_topup_sen' => 'integer',
     ];
+
+    /** The tiers a self-serve sign-up may choose, in the price list's order: the pay step and `/partnership` show the same ones. */
+    public function scopeOfferedAtSignUp(Builder $query): void
+    {
+        $query->where('is_active', true)->whereNotNull('self_serve_first_topup_sen')->orderByDesc('sort_order')->orderByDesc('id');
+    }
 
     public function resellers(): HasMany
     {

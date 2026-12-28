@@ -5682,3 +5682,36 @@ No behaviour change; the portal's order page needs all three ([ADR-159](./adr/AD
 - One migration: a switch on `platform_settings` and one on `resellers`.
 
 **Checked.** `OrderingControllerTest` (14). `PortalOrderingConcurrencyTest` on MySQL, three runs: a double click gives one order and one charge, and two orders cannot spend one balance. In a throwaway system in the browser: closed, then open; a wrong ID; the code asked at the first order and not at the second; the repeat warning; too little balance; a price that rose between screen and click; and an answer lost on the way, where pressing again returned the same order. Three orders, charges matching the balance to the sen. **Not checked:** the admin's two switches by hand, a phone screen, and a real supplier.
+
+## 2026-12-28 — Release in two steps: the reseller portal's sign-in and ordering (closed), and the Philippine checkout fix
+
+Approved by the founder. API first, so the new sign-in page never met the old API.
+
+- **1 of 2:** #1274 (merge `972c9feb`): #1264, #1267, #1269, #1270 and docs. Live by 02:34 Malaysia.
+- **2 of 2:** #1275 (merge `8b97a01f`): #1271, #1272, #1273. Live by 03:07 Malaysia.
+
+**Verified on production (read-only):** the three migrations ran; health went from degraded to ok; the Philippine rate was published at 02:35 through GCash on the new code's first run, and QR Ph was hidden at 02:50 after its second failure; no new failed job (228); the live sign-in page sends its cookie request and the API answers it; portal ordering is closed with no pilot reseller. **Not yet seen:** a real reseller signing in, or a Philippine customer paying.
+
+## 2026-12-28 — The first real portal order, and the partner docs for opening (PRD §16 item 239, ADR-159 step 4)
+
+**The founder's order, read on production:** 14 Diamonds, MLBB Malaysia, on the founder's own reseller account. One wallet debit, a matching balance, one supplier reference, delivered. It took 4 h 13 min: Digiflazz took the order within a second and answered "Pending" to every check after it. The order waited on the same reference, as designed (ADR-102). Seven earlier orders of the same product took under 30 seconds.
+
+**Partner docs (v1.7.1):** the introduction, webhooks and changelog pages say that orders can be placed in the portal. No API change.
+
+**Decided:** the founder messages the five resellers in person (ADR-159, 2026-12-28 addendum).
+
+## 2026-12-28 — The reseller price list leaves the other owned brands (ADR-091, 2026-12-28 addendum)
+
+**Trigger.** Planning the partnership page (PRD §16 item 240), the founder asked whether reseller pages belong on OhahaStore and SabiqMarket at all. They do not: a page that recruits for the company is the primary brand's.
+
+**Changed.** `Affiliate::recruitsResellersIn()` replaces two copies of the `is_owned` rule. Read on production the same day: `/price-list` answered 200 on PekanGame, OhahaStore and SabiqMarket, and 404 on the two affiliates; after release only PekanGame answers. The unused `?summary=1` answer is gone.
+
+## 2026-12-28 — A public page for new resellers (PRD §16 item 240, ADR-133 2026-12-28 addendum)
+
+**Built.** `/partnership` on the primary brand, with `GET /api/catalog/partnership` behind it. The query for the tiers offered at sign-up had two copies; both now read `ResellerTier::offeredAtSignUp()`. The Game ID Checker's question list became `ui/FaqList` and serves both pages.
+
+**Release.** One step is enough. Until the API follows the storefront, the capability is absent, so the price list's button stays hidden and the page is a 404.
+
+**Found by search only.** The founder took both reseller pages off the storefront's own links: the footer link was removed before release and Price List left the phone menu. Both stay in the sitemap. The title, description and a short section are in Malay, after a look at what people type into Google.
+
+**Checked.** Backend tests for the facts, the switch, another owned brand and no tier. On a throwaway system in a browser: 200 on the primary brand, 404 on another owned brand and under `/sg`, the sitemap row only on the primary, sign-ups open and closed, at 1280 and 390 px with no sideways scroll. **Not checked:** the page with production data, and a screen reader.

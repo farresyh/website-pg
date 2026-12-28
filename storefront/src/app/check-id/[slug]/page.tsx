@@ -2,7 +2,7 @@ import { CLOSED_PAGE_META } from "@/lib/page-meta";
 import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/layout/SiteFooter";
-import CheckIdFaq from "@/components/player-check/CheckIdFaq";
+import FaqList from "@/components/ui/FaqList";
 import PlayerCheckClient, { FamilyTiles } from "@/components/player-check/PlayerCheckClient";
 import { faqFor, guideFor } from "@/components/player-check/guides";
 import { getBranding } from "@/lib/branding";
@@ -77,7 +77,7 @@ export default async function CheckIdFamilyPage({ params }: CheckIdFamilyPagePro
             </ol>
           </section>
 
-          <CheckIdFaq items={faqFor(family, branding.storeName)} />
+          <FaqList items={faqFor(family, branding.storeName)} />
         </div>
       </main>
       <SiteFooter />

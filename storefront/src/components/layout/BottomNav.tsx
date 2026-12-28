@@ -15,7 +15,6 @@ import {
   Sparkle,
   SquaresFour,
   Sword,
-  Tag,
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react/dist/ssr";
@@ -41,8 +40,8 @@ import {
  * a dot while it is open, and Menu moves into the right pill (ADR-141
  * decisions 30 and 35, item 187 PR 4a).
  *
- * Every switch (`membershipEnabled`, `jokiEnabled`, `checkIdEnabled`,
- * `priceListEnabled`) and the support link (ADR-116 2026-11-26 addendum:
+ * Every switch (`membershipEnabled`, `jokiEnabled`, `checkIdEnabled`)
+ * and the support link (ADR-116 2026-11-26 addendum:
  * the CS number with a greeting naming the brand) come from
  * `SiteConfigProvider`, resolved once server-side (ADR-071 PR1 decision 5).
  */
@@ -55,7 +54,6 @@ const ICONS: Record<NavEntryId, typeof House> = {
   "track-order": Receipt,
   joki: Sword,
   "check-id": IdentificationCard,
-  "price-list": Tag,
   "about-us": Info,
   terms: FileText,
   "refund-policy": ArrowCounterClockwise,
@@ -64,7 +62,7 @@ const ICONS: Record<NavEntryId, typeof House> = {
 
 export default function BottomNav() {
   const pathname = useRegionPathname();
-  const { branding, membershipEnabled, nightMarketEnabled, supportHref, priceListEnabled, checkIdEnabled, jokiEnabled } = useSiteConfig();
+  const { branding, membershipEnabled, nightMarketEnabled, supportHref, checkIdEnabled, jokiEnabled } = useSiteConfig();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   // Decided after mount from the visitor's clock, so the server render never disagrees.
@@ -91,7 +89,6 @@ export default function BottomNav() {
     supportHref: supportHref ? withPrefill(supportHref, supportGreeting(branding.storeName)) : null,
     jokiEnabled,
     checkIdEnabled,
-    priceListEnabled,
   });
   const menuActive = drawerOpen || isDrawerActive(pathname, model);
   function openDrawer() {

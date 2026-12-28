@@ -54,10 +54,10 @@ test("a noindex game is left out", () => {
 
 test("optional pages appear only where they render", () => {
   const off = buildSitemapEntries(base).map((e) => e.url);
-  for (const path of ["/price-list", "/check-id", "/joki"]) assert.ok(!off.includes(`${ORIGIN}${path}`), path);
+  for (const path of ["/price-list", "/partnership", "/check-id", "/joki"]) assert.ok(!off.includes(`${ORIGIN}${path}`), path);
 
-  const on = buildSitemapEntries({ ...base, priceList: true, checkIdSlugs: ["mobile-legends"], joki: true }).map((e) => e.url);
-  for (const path of ["/price-list", "/check-id", "/check-id/mobile-legends", "/joki"]) assert.ok(on.includes(`${ORIGIN}${path}`), path);
+  const on = buildSitemapEntries({ ...base, priceList: true, partnership: true, checkIdSlugs: ["mobile-legends"], joki: true }).map((e) => e.url);
+  for (const path of ["/price-list", "/partnership", "/check-id", "/check-id/mobile-legends", "/joki"]) assert.ok(on.includes(`${ORIGIN}${path}`), path);
 });
 
 test("the shared filter drops only noindex games and keeps order", () => {

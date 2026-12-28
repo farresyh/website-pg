@@ -42,6 +42,7 @@ async function regionEntries(region: RegionCode) {
     games,
     // ADR-140 2026-11-22 addendum (2): a page is listed only where the brand offers it.
     priceList: capabilities.priceList,
+    partnership: capabilities.partnership,
     // ADR-123 decision 10: the Game ID Checker is listed on the primary brand only.
     checkIdSlugs: capabilities.checkId && playerCheck.indexable ? playerCheck.families.map((family) => family.slug) : [],
     joki: capabilities.joki,

@@ -2,6 +2,7 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { canonicalMetadata } from "@/lib/seo";
 import { CLOSED_PAGE_META, pageMeta } from "@/lib/page-meta";
 import { notFound } from "next/navigation";
+import Button from "@/components/ui/Button";
 import SiteFooter from "@/components/layout/SiteFooter";
 import ResellerPriceListBrowser from "@/components/price-list/ResellerPriceListBrowser";
 import { getBranding } from "@/lib/branding";
@@ -18,9 +19,8 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 
 /**
  * ADR-091: public Reseller Price List — a sales/acquisition page for
- * prospective resellers, shown only on the primary storefront and any
- * `is_owned` affiliate brand. `getResellerPriceList()` returns
- * `tiers: []` both when this brand isn't `is_owned` and when no tier is
+ * prospective resellers, shown only on the primary storefront. `getResellerPriceList()` returns
+ * `tiers: []` both when this brand isn't the primary and when no tier is
  * admin-marked `show_on_price_list` — either way, no page (same
  * convention `/membership` follows for its own kill switch).
  */
@@ -53,16 +53,13 @@ export default async function ResellerPriceListPage() {
             <div>
               <h2 className="font-display text-lg font-bold text-on-surface">Want in on these rates?</h2>
               <p className="mt-1 text-sm text-on-surface-variant">
-                Sign up online: confirm your email, add your documents, then choose a tier and pay. Your first payment is your opening balance, not a fee.
+                See what each tier costs to start, which documents to prepare and how to join.
               </p>
             </div>
-            {list.applyUrl && (
-              <a
-                href={list.applyUrl}
-                className="shrink-0 rounded-lg border-2 border-ink bg-primary px-5 py-2.5 font-display text-sm font-bold text-on-primary neo-hover transition-all"
-              >
-                Apply to become a reseller
-              </a>
+            {branding.capabilities.partnership && (
+              <Button href="/partnership" className="shrink-0">
+                Become a reseller
+              </Button>
             )}
           </div>
         </div>

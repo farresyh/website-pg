@@ -117,42 +117,20 @@ class Adr091GameFamilyTest extends TestCase
         $this->assertSame(['Indonesia', 'Malaysia'], array_column($groups[0]['games'], 'region'));
     }
 
-    public function test_exposes_only_display_fields_and_the_apply_link(): void
+    public function test_exposes_only_display_fields(): void
     {
         $this->primaryAffiliate();
         $this->tier();
-        config(['services.onboarding.url' => 'https://onboarding.example.test/']);
         $this->price($this->game('Pokemon Unite', 'PU'));
 
         $body = $this->getJson('/api/catalog/reseller-price-list')->assertOk()->json();
 
-        $this->assertSame(['tiers', 'groups', 'apply_url'], array_keys($body));
-        $this->assertSame('https://onboarding.example.test/apply', $body['apply_url']);
+        $this->assertSame(['tiers', 'groups'], array_keys($body));
         $group = $body['groups'][0];
         $this->assertSame(['family', 'image_url', 'games'], array_keys($group));
         $this->assertSame(['name', 'region', 'packages'], array_keys($group['games'][0]));
         $this->assertSame(['name', 'prices'], array_keys($group['games'][0]['packages'][0]));
         $this->assertSame(['tier_id', 'price_sen'], array_keys($group['games'][0]['packages'][0]['prices'][0]));
-    }
-
-    public function test_summary_answers_with_the_tiers_alone(): void
-    {
-        $this->primaryAffiliate();
-        $this->tier();
-        $this->price($this->game('Pokemon Unite', 'PU'));
-
-        $body = $this->getJson('/api/catalog/reseller-price-list?summary=1')->assertOk()->json();
-
-        $this->assertSame(['tiers'], array_keys($body));
-        $this->assertSame(['Tier SS'], array_column($body['tiers'], 'name'));
-    }
-
-    public function test_summary_is_empty_when_no_tier_is_on_the_list(): void
-    {
-        $this->primaryAffiliate();
-        $this->price($this->game('Pokemon Unite', 'PU'));
-
-        $this->assertSame(['tiers' => []], $this->getJson('/api/catalog/reseller-price-list?summary=1')->assertOk()->json());
     }
 
     // ---- the admin edit ----

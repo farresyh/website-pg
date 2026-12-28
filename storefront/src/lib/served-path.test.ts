@@ -5,7 +5,7 @@ import { isServedPath, parseServedList, type ServedList } from "./served-path.ts
 const served: ServedList = {
   games: ["mobile-legends-malaysia", "free-fire-malaysia"],
   check_id: ["mobile-legends"],
-  capabilities: { membership: true, joki: false, night_market: false, price_list: true, check_id: true },
+  capabilities: { membership: true, joki: false, night_market: false, price_list: true, check_id: true, partnership: true },
 };
 
 test("a game page exists only for a game the brand serves in the region", () => {
@@ -24,6 +24,8 @@ test("a feature page follows its capability", () => {
   assert.equal(isServedPath("/joki", served), false);
   assert.equal(isServedPath("/night-market", served), false);
   assert.equal(isServedPath("/price-list", served), true);
+  assert.equal(isServedPath("/partnership", served), true);
+  assert.equal(isServedPath("/partnership", { ...served, capabilities: { ...served.capabilities, partnership: undefined } }), false);
 });
 
 test("a check-id page needs the capability and a listed family", () => {

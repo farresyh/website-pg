@@ -32,6 +32,15 @@ The version number on this documentation (shown in the API Reference) is the
 
 ## Changelog
 
+### 2026-12 — v1.7.1
+
+Documentation only; the API and the webhook did not change.
+
+- Orders can now also be placed in the partner portal, under **New order**
+  ([Getting access](/introduction/#request-access)). They use the same Purchase
+  Balance and price, appear in `GET /v1/orders`, and send your webhook the same
+  events as any other order ([Webhooks](/webhooks/#setup)).
+
 ### 2026-11 — v1.7.0
 
 New response fields; nothing removed or renamed.

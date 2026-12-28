@@ -1,7 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/layout/SiteFooter";
-import CheckIdFaq from "@/components/player-check/CheckIdFaq";
+import FaqList from "@/components/ui/FaqList";
 import { FamilyCards } from "@/components/player-check/PlayerCheckClient";
 import { faqFor } from "@/components/player-check/guides";
 import { getBranding } from "@/lib/branding";
@@ -47,7 +47,7 @@ export default async function CheckIdPage() {
           </div>
 
           <div className="mx-auto max-w-[760px]">
-            <CheckIdFaq items={faqFor(null, branding.storeName)} />
+            <FaqList items={faqFor(null, branding.storeName)} />
           </div>
         </div>
       </main>

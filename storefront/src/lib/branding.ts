@@ -70,6 +70,8 @@ const BrandingWireSchema = z.object({
       night_market: z.boolean().optional(),
       price_list: z.boolean(),
       check_id: z.boolean(),
+      // ADR-133 2026-12-28 addendum. Optional so an older backend parses; absent means false.
+      partnership: z.boolean().optional(),
       // ADR-148 SEO/GEO addendum G8. Optional so an older backend parses; absent means false.
       pekanclip: z.boolean().optional(),
     })
@@ -100,11 +102,13 @@ export interface BrandCapabilities {
   nightMarket: boolean;
   priceList: boolean;
   checkId: boolean;
+  /** ADR-133 2026-12-28 addendum: `/partnership`, the primary brand's page for new resellers. */
+  partnership: boolean;
   /** ADR-148 G8: the primary brand links to PekanClip once it has launched. */
   pekanclip: boolean;
 }
 
-const NO_CAPABILITIES: BrandCapabilities = { membership: false, joki: false, nightMarket: false, priceList: false, checkId: false, pekanclip: false };
+const NO_CAPABILITIES: BrandCapabilities = { membership: false, joki: false, nightMarket: false, priceList: false, checkId: false, partnership: false, pekanclip: false };
 
 /** The copy's MYR amounts in the region's currency (ADR-154 PR 7b addendum, points 15–16). */
 export interface RegionDisplay {
@@ -213,6 +217,7 @@ export async function getBranding(region?: RegionCode): Promise<Branding> {
               nightMarket: wire.capabilities.night_market ?? false,
               priceList: wire.capabilities.price_list,
               checkId: wire.capabilities.check_id,
+              partnership: wire.capabilities.partnership ?? false,
               pekanclip: wire.capabilities.pekanclip ?? false,
             }
           : NO_CAPABILITIES,

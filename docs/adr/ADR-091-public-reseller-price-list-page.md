@@ -1,6 +1,6 @@
 # ADR-091: Public Reseller Price List page — a sales/acquisition surface on `is_owned` storefronts, admin-selected tiers
 
-> **Standing (2026-11-04):** In force; decisions 5 and 9 are revised by the 2026-11-01 addendum. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-28):** In force; decisions 5 and 9 are revised by the 2026-11-01 addendum. The 2026-12-28 addendum keeps the page to the primary brand. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Context:**
 
@@ -84,3 +84,18 @@ Grilled over 3 rounds (`/mattpocock-skills:grilling`) plus a visual wireframe ar
 - Checked in a browser against a throwaway backend seeded with the 674 real rows (not production): desktop and 390px, choosing, region pills, sticky header, search, no-match message, no horizontal overflow, the apply link, and the admin modal's prefill, suggestions and warning.
 - Not measured: the CPU saved by the layout no longer parsing the full list (a conclusion from the code, as stated in decision 6).
 
+
+### 2026-12-28 addendum — the page is the primary brand's only
+
+**Status:** Accepted, 2026-12-28 (founder, after a review of how brands are told apart). Revises the "or an owned brand" half of the original decision and the price list line of [ADR-140](./ADR-140-seo-meta-strategy-and-game-content.md)'s 2026-11-22 addendum (2), decision 1.
+
+**Context.** There are three kinds of brand: the primary (`is_primary`, one row), other owned brands (`is_owned`) and affiliates. `is_owned` answers one question, whose money a sale is ([ADR-061](./ADR-061-every-storefront-is-a-reseller.md)). The price list borrowed it for another question, where we recruit resellers. So OhahaStore and SabiqMarket published wholesale prices to shoppers, listed the page in their sitemaps, and sent the reader to a PekanGame form, against ADR-140's rule that another brand never names the primary. Every future owned brand would have done the same with no one deciding it.
+
+**Decision.**
+1. **Two kinds of feature.** One for shoppers (Membership, Night Market, Joki) belongs to an owned brand and has a switch per brand. One that speaks for the company (recruiting resellers, PekanClip, the company's details) belongs to the primary brand and has no switch per brand.
+2. **One rule, one place:** `Affiliate::recruitsResellersIn(Region)`, read by `BrandCapabilities` and by the page's endpoint, which each had their own copy.
+3. On any other brand `/price-list` is a 404 and leaves the sitemap. No redirect: it would name the primary. On the primary it leaves the menu too and is found by search only ([ADR-133](./ADR-133-partner-onboarding.md), 2026-12-28 addendum, point 6).
+
+**Rejected.** A new brand type, or a "show price list" switch per brand: neither has a second user, and a switch is one more thing to get wrong on a new brand.
+
+**Also removed:** the `?summary=1` answer and its reader. Nothing has asked for them since the capabilities arrived with the branding.

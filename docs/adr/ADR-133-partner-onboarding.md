@@ -1,6 +1,6 @@
 # ADR-133: Partner onboarding — a two-stage public application with KYC for resellers, and a computed readiness checklist in the portal for every partner
 
-> **Standing (2026-12-23):** In force. The 2026-12-23 addendum makes reseller sign-up self-serve: the first top-up, at a fixed amount per tier, chooses the tier and opens the account, with no hand approval. Closes PRD §16 items 13 (self-serve reseller signup) and 146 (onboarding). Extends [ADR-072](./ADR-072-reseller-system-split.md) (accounts are still admin-provisioned in the end), [ADR-131](./ADR-131-chip-activation-conditions.md) condition 4 (documents collected from each reseller) and [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) decision 12 (the bank-details nudge it deferred). Touches no price, ledger or voucher write; two decisions touch the wallet top-up seam and the markup cap (20, 22) and were code-traced. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-28):** In force. The 2026-12-28 addendum adds the public page `/partnership`. The 2026-12-23 addendum makes reseller sign-up self-serve: the first top-up, at a fixed amount per tier, chooses the tier and opens the account, with no hand approval. Closes PRD §16 items 13 (self-serve reseller signup) and 146 (onboarding). Extends [ADR-072](./ADR-072-reseller-system-split.md) (accounts are still admin-provisioned in the end), [ADR-131](./ADR-131-chip-activation-conditions.md) condition 4 (documents collected from each reseller) and [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) decision 12 (the bank-details nudge it deferred). Touches no price, ledger or voucher write; two decisions touch the wallet top-up seam and the markup cap (20, 22) and were code-traced. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-10-31. Grilled with the founder in four rounds, then stress-tested against the code (seven findings, folded into the decisions below). Nothing is built.
 
@@ -200,3 +200,20 @@ Every one of the nine open applications was decided by the founder (production: 
 - **Privacy notice.** Stage 1 is rewritten for the self-serve sign-up (no screening answers; "to open your account"; deleted 90 days after a decline or after an unpaid sign-up is closed) and the version moves to `2026-12-23`, wording approved by the founder. Stage 2's text is unchanged; it shares the one version constant, so its new consents record `2026-12-23` too.
 - **Emails.** The confirmation and stage-two emails speak of a sign-up, not an application waiting for review.
 - `self_serve` stays a column: the three approved applications from before are `false`, and "Documents reviewed" and the API-key gate still tell them apart.
+
+### 2026-12-28 addendum — a public page for new resellers (PRD §16 item 240)
+
+**Status:** Accepted, 2026-12-28 (founder, grilled, then stress-tested against the code).
+
+**Context.** Sign-up is self-serve, but nothing explained it: the only way in was a button under the price list, which had no link of its own in the footer. Read on production on 2026-12-28: of the five people who signed up since 26 December, two finished and three stopped at the documents. They met the list of documents only inside the form.
+
+**Decision.**
+1. **`/partnership`, for resellers only.** An affiliate is still invited (decision 1), so it gets one line with the WhatsApp link.
+2. **On the primary brand, in Malaysia,** by the rule the price list uses, `Affiliate::recruitsResellersIn()` ([ADR-091](./ADR-091-public-reseller-price-list-page.md), 2026-12-28 addendum). `BrandCapabilities` carries it as `partnership`.
+3. **The page adds words, never facts.** `GET /api/catalog/partnership` reads each fact from where sign-up reads it: the tiers and first payments (`ResellerTier::offeredAtSignUp()`, now also the pay step's and Pay's own check), the documents (`PartnerApplicationDocuments::REQUIRED`) and the switch that opens applications. The page shows no order price (founder, after seeing a sample table on it); a link leads to the price list. A tier's markup is never sent.
+4. **The documents are listed before the last sign-up button.** The flow and the documents themselves do not change (ADR-131 condition 4).
+5. **Closing sign-ups keeps the page** and replaces the button with a WhatsApp link. With no tier to offer, the page is a 404.
+6. **One way in.** The price list's button now leads here, so the price list no longer carries the sign-up link. No page for shoppers links here or to the price list: not the footer, not the menu (founder, same day: a link in front of every shopper brings sign-ups from people who only want a cheaper top up). Both pages stay in the sitemap and open to search engines, so someone looking for a reseller programme finds them. This limits who sees the pages, not who may sign up. The title, the description and one short section are in Malay, because that is how people search for it.
+7. **Not said:** a delivery time, the rebate (no step is set), and a payment charge in ringgit (it depends on the method and is shown before paying).
+
+**Rejected.** Asking for documents after the first payment: it touches CHIP's condition and is its own decision. A page the admin can edit: the facts are already in the admin, and the words change rarely.
