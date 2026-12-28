@@ -5780,3 +5780,11 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Built.** A test key on the live API: play money that refills itself, eight player IDs that choose the outcome, its own limits and its own webhook endpoint. The portal's API keys page has a Live and a Test tab on the same two panels. The order object gains `is_test`. **Partner docs v1.8.0:** a new Testing page. A Test mode page in the portal was built and removed: test mode belongs to the API.
 
 **Found while tracing.** Live and test orders share one unique index on the idempotency key, so a key first used in a test would have made the same live order fail. The admin sandbox's "Delete all" would have deleted partners' test orders.
+
+## 2026-12-29: The MLBB example ID in Important Notes is now a made-up one (production data)
+
+**Why.** The "User ID | Server ID" example in Important Notes was a real account, shown to the public on ten order pages. The text is admin content (`games.important_notes`), not code.
+
+**Ran on production, with the founder's go-ahead.** One transaction that replaced that single line on the ten `mobile-legends-*` games (Malaysia, Philippines, Global, Vietnam, Brazil, Indonesia, Russia, Singapore, Thailand, Turkey) with `User ID : 123456789 | Server ID : 1234`, the same numbers as the order form's placeholders, then cleared the catalog cache through `GameController`'s own methods. It stops unless exactly ten games match. No price, package or other note changed.
+
+**Checked.** Before: ten games, one line each. After: a second run finds nothing to change, and all ten live pages show the new example and not the old one, without a login.
