@@ -13,8 +13,8 @@
  * the data decides those, and they change.
  *
  * `{store_name}` is the brand's own name, so an affiliate's copy of a page
- * carries its name. `price-list` and `check-id` keep their English wording:
- * the first is for resellers, and the second already earns impressions for
+ * carries its name. `price-list`, `partnership` and `check-id` keep their
+ * English wording: the first two are for resellers, and the last already earns impressions for
  * English queries ("genshin id checker").
  *
  * ADR-154 PR 7b-3 addendum: Singapore and the Philippines read an English set
@@ -31,6 +31,7 @@ export type PageMetaKey =
   | "refund-policy"
   | "track-order"
   | "price-list"
+  | "partnership"
   | "check-id";
 
 export interface PageMeta {
@@ -73,6 +74,11 @@ const MY_PAGE_META: Record<PageMetaKey, PageMeta> = {
     title: "Reseller Price List - {store_name}",
     description:
       "Real-time wholesale top-up pricing for {store_name} reseller tiers. See the rates before you sign up.",
+  },
+  partnership: {
+    title: "Become a Game Top Up Reseller - {store_name}",
+    description:
+      "Buy game top ups at reseller prices and resell them at your own margin. See the tiers, what to prepare and how to join {store_name}.",
   },
   "check-id": {
     title: "Game ID Checker: Find Your Nickname & Region - {store_name}",

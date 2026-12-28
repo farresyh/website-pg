@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Affiliate;
 use App\Models\PlatformSettings;
+use App\Models\ResellerTier;
 use App\Services\Joki\JokiCatalog;
 use App\Services\Membership\SellableMembershipPlans;
 use App\Services\PlayerCheck\PublicPlayerCheckService;
@@ -25,6 +26,8 @@ use App\Services\Reseller\PublicResellerPriceListService;
  * it (`Affiliate::recruitsResellersIn()`, `PublicResellerPriceListController`), and the Game ID Checker is a
  * family this brand sells (`PlayerCheckController::families()`). Night
  * Market is `nightMarketEnabledEffective()` (`NightMarketController`).
+ * The partnership page is the primary brand with a tier offered at sign-up
+ * (`PartnershipController`).
  * PekanClip is the primary brand only, after its launch (ADR-148 SEO/GEO addendum G8; ADR-140:
  * another brand never names the primary).
  * Each also asks the request's region (ADR-154 2026-12-16 PR 7 addendum,
@@ -43,7 +46,7 @@ final readonly class BrandCapabilities
         private SellableMembershipPlans $membershipPlans,
     ) {}
 
-    /** @return array{membership: bool, joki: bool, night_market: bool, price_list: bool, check_id: bool, pekanclip: bool} */
+    /** @return array{membership: bool, joki: bool, night_market: bool, price_list: bool, check_id: bool, partnership: bool, pekanclip: bool} */
     public function of(Affiliate $brand): array
     {
         $region = $this->region->region();
@@ -55,6 +58,7 @@ final readonly class BrandCapabilities
             'night_market' => $brand->nightMarketEnabledEffective() && $region->sells(RegionalProduct::NightMarket),
             'price_list' => $brand->recruitsResellersIn($region) && $this->priceList->summary()['tiers'] !== [],
             'check_id' => $this->playerChecks->families($brand) !== [],
+            'partnership' => $brand->recruitsResellersIn($region) && ResellerTier::query()->offeredAtSignUp()->exists(),
             'pekanclip' => $brand->is_primary === true && PlatformSettings::current()->pekanClipLaunched(),
         ];
     }

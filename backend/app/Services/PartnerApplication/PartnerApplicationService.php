@@ -248,7 +248,7 @@ final class PartnerApplicationService
         $reseller = null;
 
         $this->transition($application, [Status::Invited, Status::AwaitingPayment], function (PartnerApplication $locked) use ($tierId, &$reseller) {
-            $tier = ResellerTier::query()->whereKey($tierId)->where('is_active', true)->whereNotNull('self_serve_first_topup_sen')->first();
+            $tier = ResellerTier::query()->whereKey($tierId)->offeredAtSignUp()->first();
             if ($tier === null) {
                 throw ValidationException::withMessages(['reseller_tier_id' => ['Choose one of the tiers offered.']]);
             }

@@ -19,13 +19,29 @@ function TitledBody({ width, centered = false, children }: { width: string; cent
   );
 }
 
-/** `/price-list` — the tier table, then the WhatsApp CTA card. */
+/** `/price-list` — the tier table, then the reseller card. */
 export function PriceListSkeleton() {
   return (
     <SkeletonShell>
       <TitledBody width="max-w-[900px]">
         <SkeletonCard className="h-80" />
         <SkeletonCard className="mt-8 h-24" />
+      </TitledBody>
+    </SkeletonShell>
+  );
+}
+
+/** `/partnership` — the lede beside the sample prices, then the tier cards. */
+export function PartnershipSkeleton() {
+  return (
+    <SkeletonShell>
+      <TitledBody width="max-w-[1100px]">
+        <SkeletonCard className="h-80" />
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <SkeletonCard key={i} className="h-36" />
+          ))}
+        </div>
       </TitledBody>
     </SkeletonShell>
   );

@@ -92,19 +92,19 @@ export default async function SiteFooter() {
               <li>
                 <RegionLink href="/privacy" className="hover:text-primary-on-surface">Privacy Policy</RegionLink>
               </li>
+              {/* ADR-133 2026-12-28 addendum: the primary brand's page for new resellers; it links on to the price list. */}
+              {branding.capabilities.partnership && (
+                <li>
+                  <RegionLink href="/partnership" className="hover:text-primary-on-surface">Become a Reseller</RegionLink>
+                </li>
+              )}
               {/* ADR-148 SEO/GEO addendum G8: the domain is fixed by TikTok's consent (G1). */}
               {branding.capabilities.pekanclip && (
                 <li>
                   <a href="https://clippers.pekangame.com" className="hover:text-primary-on-surface">PekanClip: get paid to clip</a>
                 </li>
               )}
-              {/* Founder feedback 2026-09-13: hidden from footer nav for
-                  now — the page itself (ADR-091) stays fully live and
-                  reachable at /price-list directly, this only removes
-                  the on-site discovery link. Re-add by restoring this
-                  <li> (and the resellerPriceListEnabled/getResellerPriceList
-                  fetch this file used to carry) if the founder wants it
-                  back in nav. */}
+              {/* Founder feedback 2026-09-13: /price-list has no footer link of its own. */}
             </ul>
           </div>
 

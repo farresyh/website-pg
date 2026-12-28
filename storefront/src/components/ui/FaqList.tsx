@@ -1,21 +1,11 @@
+import { faqPageJsonLd, type FaqEntry } from "@/lib/faq-json-ld";
 import { jsonLdHtml } from "@/lib/seo";
-import type { FaqItem } from "@/components/player-check/guides";
 
-/** The checker's FAQ, rendered and as FAQPage JSON-LD (ADR-123 decision 10). */
-export default function CheckIdFaq({ items }: { items: FaqItem[] }) {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: items.map((item) => ({
-      "@type": "Question",
-      name: item.question,
-      acceptedAnswer: { "@type": "Answer", text: item.answer },
-    })),
-  };
-
+/** A page's own questions, rendered and as FAQPage JSON-LD (the Game ID Checker, ADR-123 decision 10, and `/partnership`). */
+export default function FaqList({ items }: { items: FaqEntry[] }) {
   return (
     <section className="mt-12">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(faqPageJsonLd(items)) }} />
       <h2 className="font-display text-xl font-bold uppercase tracking-tight text-on-surface">Questions</h2>
       <div className="mt-4 space-y-2">
         {items.map((item) => (

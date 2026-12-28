@@ -80,7 +80,7 @@ final class PublicResellerPriceListService
     }
 
     /**
-     * @return array{tiers: list<array{id: int, name: string}>, groups: list<array<string, mixed>>, apply_url?: string}
+     * @return array{tiers: list<array{id: int, name: string}>, groups: list<array<string, mixed>>}
      */
     public function build(): array
     {
@@ -122,10 +122,6 @@ final class PublicResellerPriceListService
         return [
             'tiers' => $this->tierList($tiers),
             'groups' => array_values($groups),
-            // The application lives on the onboarding host (ADR-133); the
-            // backend already knows it (ONBOARDING_URL), so the storefront
-            // hardcodes no host.
-            'apply_url' => rtrim((string) config('services.onboarding.url'), '/').'/apply',
         ];
     }
 

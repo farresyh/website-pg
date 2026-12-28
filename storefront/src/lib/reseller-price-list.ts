@@ -11,8 +11,7 @@ import { catalogCache, safeRead } from "@/lib/cache";
  * already uses for Membership). ADR-044: schemas are the source of truth for
  * the wire shape below.
  *
- * 2026-11-01 addendum: the list is grouped (family → game → package) and
- * carries the apply link.
+ * 2026-11-01 addendum: the list is grouped (family → game → package).
  */
 
 const ResellerPriceListTierWireSchema = z.object({
@@ -45,8 +44,6 @@ const ResellerPriceListGroupWireSchema = z.object({
 const ResellerPriceListWireSchema = z.object({
   tiers: z.array(ResellerPriceListTierWireSchema),
   groups: z.array(ResellerPriceListGroupWireSchema),
-  // Absent when the page is off (the backend answers tiers/groups empty).
-  apply_url: z.string().optional(),
 });
 
 export interface ResellerPriceListTier {
@@ -78,8 +75,6 @@ export interface ResellerPriceListGroup {
 export interface ResellerPriceList {
   tiers: ResellerPriceListTier[];
   groups: ResellerPriceListGroup[];
-  /** Where "Apply to become a reseller" goes: the onboarding host, resolved by the backend. */
-  applyUrl: string | null;
 }
 
 const PATH = "/api/catalog/reseller-price-list";
@@ -91,7 +86,7 @@ const PATH = "/api/catalog/reseller-price-list";
  * already follows for its own kill switch.
  */
 export async function getResellerPriceList(): Promise<ResellerPriceList> {
-  const empty: ResellerPriceList = { tiers: [], groups: [], applyUrl: null };
+  const empty: ResellerPriceList = { tiers: [], groups: [] };
 
   return safeRead(
     "getResellerPriceList",
@@ -113,7 +108,6 @@ export async function getResellerPriceList(): Promise<ResellerPriceList> {
             })),
           })),
         })),
-        applyUrl: wire.apply_url ?? null,
       };
     },
     empty,
