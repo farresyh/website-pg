@@ -199,7 +199,7 @@ final class SandboxOrderService
 
     private function owesRefund(Order $order): bool
     {
-        return $order->sandbox?->scenario === SandboxScenario::FailedRefunded
+        return in_array($order->sandbox?->scenario, SandboxScenario::REFUNDS_ITSELF, true)
             && $order->delivery_status === DeliveryStatus::Failed
             && ! $order->isAlreadyCompensated();
     }

@@ -103,12 +103,24 @@ export interface ResellerApiKeyRow {
   created_at: string | null;
 }
 
-export function listApiKeys(token: string) {
-  return apiFetch<ResellerApiKeyRow[]>("/api/reseller-portal/api-keys", { token });
+/**
+ * ADR-161 decision 7: live and test keys, and their webhooks, are the same
+ * screens on the same controllers. The path says which side; each side
+ * answers 404 for the other's key.
+ */
+export type IntegrationMode = "live" | "test";
+
+const INTEGRATION_BASE: Record<IntegrationMode, string> = {
+  live: "/api/reseller-portal",
+  test: "/api/reseller-portal/test-mode",
+};
+
+export function listApiKeys(token: string, mode: IntegrationMode) {
+  return apiFetch<ResellerApiKeyRow[]>(`${INTEGRATION_BASE[mode]}/api-keys`, { token });
 }
 
-export function issueApiKey(token: string, name: string) {
-  return apiFetch<ResellerApiKeyRow & { plain_text_key: string }>("/api/reseller-portal/api-keys", {
+export function issueApiKey(token: string, mode: IntegrationMode, name: string) {
+  return apiFetch<ResellerApiKeyRow & { plain_text_key: string }>(`${INTEGRATION_BASE[mode]}/api-keys`, {
     method: "POST",
     token,
     body: { name },
@@ -116,16 +128,16 @@ export function issueApiKey(token: string, name: string) {
 }
 
 /** ADR-084 PR-4: replace one key's IP allowlist. An empty array = any IP (opt-in). */
-export function updateApiKeyAllowedIps(token: string, id: number, allowedIps: string[]) {
-  return apiFetch<ResellerApiKeyRow>(`/api/reseller-portal/api-keys/${id}`, {
+export function updateApiKeyAllowedIps(token: string, mode: IntegrationMode, id: number, allowedIps: string[]) {
+  return apiFetch<ResellerApiKeyRow>(`${INTEGRATION_BASE[mode]}/api-keys/${id}`, {
     method: "PATCH",
     token,
     body: { allowed_ips: allowedIps },
   });
 }
 
-export function revokeApiKey(token: string, id: number) {
-  return apiFetch<void>(`/api/reseller-portal/api-keys/${id}`, { method: "DELETE", token });
+export function revokeApiKey(token: string, mode: IntegrationMode, id: number) {
+  return apiFetch<void>(`${INTEGRATION_BASE[mode]}/api-keys/${id}`, { method: "DELETE", token });
 }
 
 /**
@@ -153,37 +165,37 @@ export interface ResellerWebhookDelivery {
   updated_at: string | null;
 }
 
-export function getWebhook(token: string) {
-  return apiFetch<{ webhook: ResellerWebhook | null }>("/api/reseller-portal/webhook", { token });
+export function getWebhook(token: string, mode: IntegrationMode) {
+  return apiFetch<{ webhook: ResellerWebhook | null }>(`${INTEGRATION_BASE[mode]}/webhook`, { token });
 }
 
 /** `secret` is non-null ONLY when it was just generated (first time you set a URL). */
-export function setWebhook(token: string, url: string) {
-  return apiFetch<{ webhook: ResellerWebhook; secret: string | null }>("/api/reseller-portal/webhook", {
+export function setWebhook(token: string, mode: IntegrationMode, url: string) {
+  return apiFetch<{ webhook: ResellerWebhook; secret: string | null }>(`${INTEGRATION_BASE[mode]}/webhook`, {
     method: "POST",
     token,
     body: { url },
   });
 }
 
-export function rotateWebhookSecret(token: string) {
-  return apiFetch<{ secret: string }>("/api/reseller-portal/webhook/rotate-secret", { method: "POST", token });
+export function rotateWebhookSecret(token: string, mode: IntegrationMode) {
+  return apiFetch<{ secret: string }>(`${INTEGRATION_BASE[mode]}/webhook/rotate-secret`, { method: "POST", token });
 }
 
-export function setWebhookActive(token: string, isActive: boolean) {
-  return apiFetch<{ webhook: ResellerWebhook }>("/api/reseller-portal/webhook/status", {
+export function setWebhookActive(token: string, mode: IntegrationMode, isActive: boolean) {
+  return apiFetch<{ webhook: ResellerWebhook }>(`${INTEGRATION_BASE[mode]}/webhook/status`, {
     method: "PATCH",
     token,
     body: { is_active: isActive },
   });
 }
 
-export function deleteWebhook(token: string) {
-  return apiFetch<void>("/api/reseller-portal/webhook", { method: "DELETE", token });
+export function deleteWebhook(token: string, mode: IntegrationMode) {
+  return apiFetch<void>(`${INTEGRATION_BASE[mode]}/webhook`, { method: "DELETE", token });
 }
 
-export function listWebhookDeliveries(token: string, page = 1) {
-  return apiFetch<Paginated<ResellerWebhookDelivery>>(`/api/reseller-portal/webhook/deliveries?page=${page}`, { token });
+export function listWebhookDeliveries(token: string, mode: IntegrationMode, page = 1) {
+  return apiFetch<Paginated<ResellerWebhookDelivery>>(`${INTEGRATION_BASE[mode]}/webhook/deliveries?page=${page}`, { token });
 }
 
 export interface PaymentChannel {

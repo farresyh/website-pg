@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * ADR-084 PR-3 decision 4: a `Reseller` (wallet) account's single
- * delivery-webhook endpoint. `ResellerWebhookService` is the sole
+ * ADR-084 PR-3 decision 4: a `Reseller` (wallet) account's
+ * delivery-webhook endpoint, one live and one for tests (ADR-161). `ResellerWebhookService` is the sole
  * writer/rotator — see it for the generate-once-show-once contract.
  *
  * `secret` is `encrypted` (not hashed): every outbound delivery signs
@@ -20,6 +20,7 @@ class ResellerWebhook extends Model
 {
     protected $fillable = [
         'reseller_id',
+        'is_test',
         'url',
         'secret',
         'is_active',
@@ -29,7 +30,10 @@ class ResellerWebhook extends Model
         'secret',
     ];
 
+    protected $attributes = ['is_test' => false];
+
     protected $casts = [
+        'is_test' => 'boolean',
         'secret' => 'encrypted',
         'is_active' => 'boolean',
     ];

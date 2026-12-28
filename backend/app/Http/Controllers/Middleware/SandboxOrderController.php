@@ -166,9 +166,10 @@ class SandboxOrderController extends Controller
         return response()->json(['message' => 'Test order deleted.']);
     }
 
+    /** Ours only: a partner's own test orders (ADR-161) stay for their 30 days. */
     public function destroyAll(): JsonResponse
     {
-        $count = Order::query()->where('is_test', true)->delete();
+        $count = Order::query()->where('is_test', true)->whereNot(fn ($q) => $q->partnerTest())->delete();
 
         return response()->json(['message' => "Deleted {$count} test order(s)."]);
     }

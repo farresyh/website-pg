@@ -34,7 +34,7 @@ class OrderWireShapeTest extends TestCase
     private const ORDER_KEYS = [
         'order_number', 'product_code', 'player_id', 'server_id', 'price_sen',
         'payment_status', 'delivery_status', 'wallet_refunded', 'wallet_refund',
-        'created_at', 'held_until', 'delivered_at',
+        'created_at', 'held_until', 'delivered_at', 'is_test',
     ];
 
     /** @return array{0: Reseller, 1: string} */
@@ -70,6 +70,7 @@ class OrderWireShapeTest extends TestCase
         $this->assertSame('paid', $order['payment_status']);
         $this->assertIsString($order['delivery_status']);
         $this->assertIsBool($order['wallet_refunded']);
+        $this->assertFalse($order['is_test']);
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$/', $order['created_at']);
     }
 

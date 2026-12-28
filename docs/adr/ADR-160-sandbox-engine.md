@@ -1,6 +1,6 @@
 # ADR-160: One sandbox engine — a stored scenario, a test balance, and the real order services
 
-> **Standing (2026-12-28):** In force. Revises ADR-018 decisions 3, 4 and 5. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-28):** In force; decision 8 is settled by [ADR-161](./ADR-161-partner-test-mode.md). Revises ADR-018 decisions 3, 4 and 5. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-12-28 (grilled with the founder; code-traced over every reader of a wallet balance and of `orders`).
 

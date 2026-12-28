@@ -61,8 +61,8 @@ export default function SandboxPage() {
 
   function askDeleteAll() {
     ask({
-      title: "Delete every test order?",
-      body: "All test orders go, with their delivery logs. Real orders and the test balances are not touched.",
+      title: "Delete all our test orders?",
+      body: "Every test order placed here goes, with its delivery log. Real orders, the test balances and orders placed with a partner's own test key are not touched.",
       confirmLabel: "Delete all",
       danger: true,
       onConfirm: async () => {
@@ -131,7 +131,8 @@ export default function SandboxPage() {
               {order.package && <p className="text-theme-xs">{order.package.name}</p>}
             </div>,
           ],
-          [TD, <div key="payer" className="min-w-28">{order.wallet_reseller?.business_name ?? "Storefront"}</div>],
+          [TD, <div key="payer" className="min-w-28">{order.wallet_reseller?.business_name ?? "Storefront"}
+              {order.placed_via === "reseller_api" && <p className="text-theme-xs">Their own test key</p>}</div>],
           [`${TD} whitespace-nowrap`, formatRm(order.final_amount)],
           [TD, <div key="scenario" className="min-w-32">{scenarioLabel(order.sandbox?.scenario)}</div>],
           ["px-5 py-4 whitespace-nowrap", <StatusText key="status" severity={deliveryStatusSeverity[order.delivery_status]}>{order.delivery_status.replaceAll("_", " ")}</StatusText>],

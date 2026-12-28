@@ -39,7 +39,7 @@ final class SandboxSupplierAdapter implements SupplierAdapter
         return match ($this->scenario) {
             SandboxScenario::Delivered => $this->delivered($request->referenceNumber),
             SandboxScenario::Failed, SandboxScenario::FailedRefunded => $this->failed(),
-            SandboxScenario::PendingDelivered, SandboxScenario::PendingFailed => SupplierResponse::pending(['message' => 'Sandbox: waiting for the supplier.']),
+            SandboxScenario::PendingDelivered, SandboxScenario::PendingFailed, SandboxScenario::PendingFailedRefunded => SupplierResponse::pending(['message' => 'Sandbox: waiting for the supplier.']),
             // Unsafe to send again and not confirmed: the one answer that needs a person (ADR-102 decision 4).
             SandboxScenario::NeedsReview => SupplierResponse::failure(
                 'duplicate_reference', 'Sandbox: the supplier did not say what happened.', resendUnsafeWithSameReference: true,
@@ -56,7 +56,7 @@ final class SandboxSupplierAdapter implements SupplierAdapter
 
     public function checkStatus(SupplierStatusCheckRequest $request): SupplierResponse
     {
-        return $this->scenario === SandboxScenario::PendingFailed
+        return in_array($this->scenario, [SandboxScenario::PendingFailed, SandboxScenario::PendingFailedRefunded], true)
             ? $this->failed()
             : $this->delivered($request->supplierRef);
     }

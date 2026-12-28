@@ -81,8 +81,13 @@ class RateLimitServiceProvider extends ServiceProvider
         // starve order placement. These run after EnsureResellerApiKey
         // (pinned in bootstrap/app.php); invalid keys are limited there,
         // per IP. Public numbers: docs-site/src/content/docs/rate-limits.md.
-        RateLimiter::for('reseller-api-orders', fn (Request $request) => Limit::perMinute(60)->by(self::resellerApiBucket($request)));
-        RateLimiter::for('reseller-api-reads', fn (Request $request) => Limit::perMinute(120)->by(self::resellerApiBucket($request)));
+        RateLimiter::for('reseller-api-orders', fn (Request $request) => self::isTestKey($request) ? [
+            // ADR-161 decision 5: its own buckets, so tests never use up live capacity.
+            // The minute comes last: the X-RateLimit headers show the last limit.
+            Limit::perDay(500)->by('day:'.self::resellerApiBucket($request)),
+            Limit::perMinute(20)->by(self::resellerApiBucket($request)),
+        ] : Limit::perMinute(60)->by(self::resellerApiBucket($request)));
+        RateLimiter::for('reseller-api-reads', fn (Request $request) => Limit::perMinute(self::isTestKey($request) ? 60 : 120)->by(self::resellerApiBucket($request)));
 
         // ADR-124 decision 5: reveals of a customer's game login, per admin,
         // limit set in Settings → Customer Login Policy.
@@ -95,6 +100,11 @@ class RateLimitServiceProvider extends ServiceProvider
         $reseller = $request->attributes->get('reseller')
             ?? throw new \LogicException('Reseller API limiter ran before EnsureResellerApiKey.');
 
-        return 'reseller:'.$reseller->id;
+        return (self::isTestKey($request) ? 'reseller-test:' : 'reseller:').$reseller->id;
+    }
+
+    private static function isTestKey(Request $request): bool
+    {
+        return (bool) $request->attributes->get('reseller_api_key')?->is_test;
     }
 }

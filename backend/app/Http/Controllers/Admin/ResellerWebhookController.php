@@ -84,7 +84,7 @@ class ResellerWebhookController extends Controller
 
     public function deliveries(Reseller $reseller): JsonResponse
     {
-        $page = $reseller->webhookDeliveries()
+        $page = $reseller->webhookDeliveriesFor(isTest: false)
             ->with('order:id,order_number')
             ->latest('id')
             ->paginate(self::DELIVERIES_PER_PAGE);

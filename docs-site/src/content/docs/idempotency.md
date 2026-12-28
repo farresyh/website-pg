@@ -70,4 +70,6 @@ before the first attempt.
 ## Retention
 
 Idempotency keys are kept for the life of the order (indefinitely). There is no
-window after which a key "expires" and a replay becomes a new charge.
+window after which a key "expires" and a replay becomes a new charge. Keys used
+with a [test key](/testing/) are separate, and go with the test order after 30
+days.

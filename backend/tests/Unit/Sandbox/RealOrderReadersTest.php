@@ -44,7 +44,7 @@ class RealOrderReadersTest extends TestCase
     private const SEARCH = "/(?<![A-Za-z])Order::query\(\)|OrderDeliveryLeg::query\(\)|DB::table\('orders'\)/";
 
     /** Says which orders it means, or names one order by id. */
-    private const ANSWERED = "/is_test|real\(\)|paidAndReal|ofRealOrder|find\(|findOrFail\(|whereKey\(|whereIn\('id'|where\('id'|where\('order_id'|create\(/";
+    private const ANSWERED = "/is_test|ofResellerApi|partnerTest|real\(\)|paidAndReal|ofRealOrder|find\(|findOrFail\(|whereKey\(|whereIn\('id'|where\('id'|where\('order_id'|create\(/";
 
     public function test_every_search_for_orders_says_whether_test_orders_count(): void
     {

@@ -29,6 +29,12 @@ final class SandboxWallet
         return $this->ledger->balance(LedgerOwnerType::ResellerTestWallet, $reseller->id);
     }
 
+    /** One reseller's, without opening it: an account not opened yet reads as what it opens with. */
+    public function current(Reseller $reseller): int
+    {
+        return $this->balances([$reseller->id])[$reseller->id];
+    }
+
     /**
      * For a list. A balance not opened yet reads as what it opens with.
      *
@@ -54,6 +60,16 @@ final class SandboxWallet
                 $this->ledger->credit(LedgerOwnerType::ResellerTestWallet, $reseller->id, self::OPENING_BALANCE_SEN, self::ENTRY_TYPE, reason: 'Test balance opened');
             }
         });
+    }
+
+    /** For a partner's own test order (ADR-161 decision 7): starts the balance again when it cannot pay this price. */
+    public function refillFor(Reseller $reseller, int $priceSen): void
+    {
+        $this->open($reseller);
+
+        if ($this->balance($reseller) < $priceSen) {
+            $this->setBalance($reseller, min(max(self::OPENING_BALANCE_SEN, $priceSen), self::MAX_BALANCE_SEN), null);
+        }
     }
 
     /** Sets the balance to an amount by writing the difference; 0 tests "not enough balance". */

@@ -190,22 +190,28 @@ Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:re
     // ADR-075 2026-11-14 addendum, decision 4: the portal's "bot degraded" banner.
     Route::get('/bot-status', [ResellerPortalBotStatusController::class, 'show']);
 
-    // Full self-service (planning addendum decision 7) — capped at 5
-    // active keys. Admin retains the same capability in parallel
-    // (`/admin/resellers/{reseller}/api-keys*`), not removed.
-    Route::get('/api-keys', [ResellerPortalApiKeyController::class, 'index']);
-    Route::post('/api-keys', [ResellerPortalApiKeyController::class, 'store'])->middleware('portal.code:each');
-    Route::patch('/api-keys/{api_key}', [ResellerPortalApiKeyController::class, 'update'])->middleware('portal.code:each');
-    Route::delete('/api-keys/{api_key}', [ResellerPortalApiKeyController::class, 'destroy']);
+    // Keys (capped, PR-G planning addendum decision 7) and the delivery webhook
+    // (ADR-084 PR-3 decision 4/10): URL, secret shown once, on/off, delivery log.
+    // Admin has the same for support (`/admin/resellers/{reseller}/api-keys*`, `/webhook*`).
+    // ADR-161 decision 7: the same routes again for test mode, where a key spends
+    // play money and a webhook carries made-up orders, so no emailed code is asked.
+    $keysAndWebhook = function (bool $isTest): void {
+        $code = $isTest ? [] : ['portal.code:each'];
 
-    // ADR-084 PR-3 decision 4/10 — the single delivery-webhook endpoint:
-    // URL + secret (shown once, rotatable), active toggle, dead-letter
-    // delivery log. Admin has the same capability for support
-    // (`/admin/resellers/{reseller}/webhook*`).
-    Route::get('/webhook', [ResellerPortalWebhookController::class, 'show']);
-    Route::post('/webhook', [ResellerPortalWebhookController::class, 'store'])->middleware('portal.code:each');
-    Route::post('/webhook/rotate-secret', [ResellerPortalWebhookController::class, 'rotateSecret'])->middleware('portal.code:each');
-    Route::patch('/webhook/status', [ResellerPortalWebhookController::class, 'updateStatus']);
-    Route::delete('/webhook', [ResellerPortalWebhookController::class, 'destroy']);
-    Route::get('/webhook/deliveries', [ResellerPortalWebhookController::class, 'deliveries']);
+        Route::get('/api-keys', [ResellerPortalApiKeyController::class, 'index'])->defaults('is_test', $isTest);
+        Route::post('/api-keys', [ResellerPortalApiKeyController::class, 'store'])->defaults('is_test', $isTest)->middleware($code);
+        Route::patch('/api-keys/{api_key}', [ResellerPortalApiKeyController::class, 'update'])->defaults('is_test', $isTest)->middleware($code);
+        Route::delete('/api-keys/{api_key}', [ResellerPortalApiKeyController::class, 'destroy'])->defaults('is_test', $isTest);
+
+        Route::get('/webhook', [ResellerPortalWebhookController::class, 'show'])->defaults('is_test', $isTest);
+        Route::post('/webhook', [ResellerPortalWebhookController::class, 'store'])->defaults('is_test', $isTest)->middleware($code);
+        Route::post('/webhook/rotate-secret', [ResellerPortalWebhookController::class, 'rotateSecret'])->defaults('is_test', $isTest)->middleware($code);
+        Route::patch('/webhook/status', [ResellerPortalWebhookController::class, 'updateStatus'])->defaults('is_test', $isTest);
+        Route::delete('/webhook', [ResellerPortalWebhookController::class, 'destroy'])->defaults('is_test', $isTest);
+        Route::get('/webhook/deliveries', [ResellerPortalWebhookController::class, 'deliveries'])->defaults('is_test', $isTest);
+    };
+
+    $keysAndWebhook(false);
+
+    Route::prefix('test-mode')->group(fn () => $keysAndWebhook(true));
 });

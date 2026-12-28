@@ -28,13 +28,14 @@ final class ResellerApiRejectionLog
 
         // A client hammering past its limit gets one line a minute, not one per request.
         if ($rejection->errorCode === 'RATE_LIMITED'
-            && ! Cache::add("reseller-api-rate-limited-logged:{$key->reseller_id}", true, 60)) {
+            && ! Cache::add("reseller-api-rate-limited-logged:{$key->reseller_id}:".(int) $key->is_test, true, 60)) {
             return;
         }
 
         Log::warning('Reseller API request rejected', [
             'reseller_id' => $key->reseller_id,
             'api_key_id' => $key->id,
+            'is_test' => $key->is_test,
             'error' => $rejection->errorCode,
             'status' => $rejection->statusCode,
             'method' => $request->method(),

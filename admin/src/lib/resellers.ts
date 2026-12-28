@@ -263,6 +263,8 @@ export function creditResellerWallet(id: number, values: CreditResellerWalletVal
 /** ADR-074 decision 1: a Reseller API credential. `plain_text_key` only ever appears in issueResellerApiKey()'s own response. */
 export interface ResellerApiKey {
   id: number;
+  /** ADR-161: a test key spends play money only. Absent until the API that sends it is deployed. */
+  is_test?: boolean;
   name: string;
   allowed_ips: string[];
   last_used_at: string | null;

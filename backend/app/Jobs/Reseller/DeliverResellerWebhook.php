@@ -39,9 +39,10 @@ final class DeliverResellerWebhook implements ShouldQueue
     /** ~5 attempts; `backoff()` spaces them over roughly an hour. */
     public int $tries = 5;
 
-    public function __construct(public readonly int $deliveryId)
+    public function __construct(public readonly int $deliveryId, bool $isTest = false)
     {
-        $this->onQueue('reseller-webhooks');
+        // ADR-161 decision 6: served only while no live event waits.
+        $this->onQueue($isTest ? 'reseller-test-webhooks' : 'reseller-webhooks');
     }
 
     /** @return list<int> seconds between attempts (1m, 5m, 15m, 30m, then 1h before the final give-up) */
@@ -58,7 +59,7 @@ final class DeliverResellerWebhook implements ShouldQueue
             return;
         }
 
-        $webhook = $delivery->reseller?->webhook;
+        $webhook = $delivery->reseller?->webhookFor((bool) $delivery->order?->is_test);
 
         // Endpoint removed or disabled since the event was queued —
         // terminal, not retryable.

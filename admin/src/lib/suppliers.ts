@@ -114,6 +114,8 @@ export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
     { key: "base_url", label: "Base URL", type: "text", placeholder: "https://api.digiflazz.com (no trailing slash)" },
     { key: "username", label: "Username", type: "secret" },
     { key: "api_key", label: "API Key", type: "secret" },
+    // ADR-054 2026-12-28 second addendum: signs only the API Tester's test order; Digiflazz refuses it with the production key.
+    { key: "test_api_key", label: "Development Key (test orders only)", type: "secret" },
     { key: "testing", label: "Testing Mode", type: "boolean" },
     { key: "customer_no_separator", label: "Customer No. Separator", type: "text", placeholder: "| (default — joins player ID and server ID)" },
     // ADR-067 decision 2: Digiflazz's price-list spans Games/Data/Pulsa/PLN/etc.

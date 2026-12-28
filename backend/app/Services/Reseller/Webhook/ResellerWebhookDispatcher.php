@@ -6,6 +6,7 @@ use App\Http\Resources\ResellerApi\OrderResource;
 use App\Jobs\Reseller\DeliverResellerWebhook;
 use App\Models\Order;
 use App\Models\ResellerWebhookDelivery;
+use App\Services\Order\PlacedVia;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -29,13 +30,14 @@ final class ResellerWebhookDispatcher
 {
     public function dispatch(Order $order, ResellerWebhookEvent $event): void
     {
-        // ADR-160: a test order placed by us is not the reseller's news.
-        if ($order->wallet_reseller_id === null || $order->is_test) {
+        $isTest = (bool) $order->is_test; // unset on an order that was only just created
+
+        // A test order we placed for ourselves is not the reseller's news (ADR-160); one its own test key placed is (ADR-161).
+        if ($order->wallet_reseller_id === null || ($isTest && $order->placed_via !== PlacedVia::ResellerApi)) {
             return;
         }
 
-        $order->loadMissing('walletReseller.webhook');
-        $webhook = $order->walletReseller?->webhook;
+        $webhook = $order->walletReseller?->webhookFor($isTest);
 
         if ($webhook === null || ! $webhook->is_active) {
             return;
@@ -81,6 +83,6 @@ final class ResellerWebhookDispatcher
             'reseller_id' => $order->wallet_reseller_id,
         ]);
 
-        DeliverResellerWebhook::dispatch($delivery->id);
+        DeliverResellerWebhook::dispatch($delivery->id, $isTest);
     }
 }
