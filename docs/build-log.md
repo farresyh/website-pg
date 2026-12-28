@@ -5809,3 +5809,18 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 - **231, Plunk:** closed; no monthly spend cap ([ADR-027](./adr/ADR-027-vip-membership.md) 2026-12-29 addendum).
 - **213, cancel or change method:** closed, not built ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-29 addendum). Read in the code while writing it: a held promo code can come back before the window ends when the same customer checks out again with it and CHIP confirms the cancel (ADR-118 V8).
 - **203, PekanClip:** stays open. Google did not approve `youtube.readonly` on 2026-12-28, citing YouTube Developer Policies III.F.3 (Playback Integrity). The founder is preparing the answer. The YouTube switch stays off; TikTok is not affected.
+
+## 2026-12-29: Affiliates: the portal cookie sign-in and a code for payout bank changes (PRD §16 items 239 and 236)
+
+**Trigger.** Step 5 of [ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md), asked for by the founder; the decisions are in its 2026-12-29 addendum.
+
+**What.**
+- An affiliate signs in like a reseller: one cookie for every tab, 2 days idle, 30 days at most.
+- `PUT /api/affiliate/profile/bank` is the only route to the payout bank details, behind `portal.code:each`; `PUT /api/affiliate/profile` keeps the contact fields and refuses bank ones. The Profile page has two forms.
+- `portal.own` (`RefuseImpersonation`) closes that route and the two email-code routes to an impersonating admin.
+- A password reset holds an affiliate's bank changes for 24 hours and tells its login, its contact email and the admins. The affiliate's Manage dialog shows the wait and ends it, behind step-up.
+- `PortalEmailCodeController` serves both account types. No migration.
+
+**Checked.** In a browser on a throwaway database with a fake mail server: sign-in, a bank change with the code, a cancelled code, a contact save without one, impersonation (form locked, direct call refused), the reset hold and its emails, ending the hold from the admin, and the Profile page at phone width.
+
+**During a release** the portal can be up a few minutes before the API; a bank save in that gap fails and changes nothing.
