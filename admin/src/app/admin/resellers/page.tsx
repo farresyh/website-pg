@@ -2,8 +2,8 @@
 
 /**
  * ADR-072/073 PR-B — admin Reseller (prepaid-wallet) account management:
- * register account, assign tier, activate/deactivate + the reseller_tiers
- * CRUD (ADR-073 decision 1). super_admin tier, same as Affiliates.
+ * register account, assign tier, activate/deactivate + the wallet
+ * tiers (`ResellerTiersSection`). super_admin tier, same as Affiliates.
  * PrimeReact-Tailwind primitives only (ADR-038) — this screen is new.
  *
  * PR-D added order-placing logic; PR-E (ADR-074) added the "API Keys"
@@ -38,14 +38,11 @@ import {
   formatTierDate,
   nextFirstInKL,
   listResellerTiers,
-  createResellerTier,
-  updateResellerTier,
-  deleteResellerTier,
   type ResellerRow,
   type ResellerTier,
 } from "@/lib/resellers";
 import ResellerFormModal, { type ResellerFormSubmitValues } from "@/components/resellers/ResellerFormModal";
-import ResellerTierFormModal from "@/components/resellers/ResellerTierFormModal";
+import ResellerTiersSection from "@/components/resellers/ResellerTiersSection";
 import ResellerWalletModal from "@/components/resellers/ResellerWalletModal";
 import ResellerCloseModal from "@/components/resellers/ResellerCloseModal";
 import ResellerRebateEligibilityModal from "@/components/resellers/ResellerRebateEligibilityModal";
@@ -87,12 +84,9 @@ export default function ResellersPage() {
   const [editing, setEditing] = useState<ResellerRow | null>(null);
   const [internalForm, setInternalForm] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [tierFormOpen, setTierFormOpen] = useState(false);
-  const [editingTier, setEditingTier] = useState<ResellerTier | null>(null);
   const [statusTarget, setStatusTarget] = useState<ResellerRow | null>(null);
   const [closeTarget, setCloseTarget] = useState<ResellerRow | null>(null);
   const [rebateTarget, setRebateTarget] = useState<ResellerRow | null>(null);
-  const [deleteTierTarget, setDeleteTierTarget] = useState<ResellerTier | null>(null);
   const [tierTarget, setTierTarget] = useState<ResellerRow | null>(null);
   const [tierSelectValue, setTierSelectValue] = useState<string>("");
   const [walletTarget, setWalletTarget] = useState<ResellerRow | null>(null);
@@ -326,48 +320,7 @@ export default function ResellersPage() {
         ]}
       />
 
-      {/* Wallet tiers */}
-      <div className="mt-10">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-ink">Wallet tiers</h2>
-            <p className="text-theme-xs text-ink-muted">
-              Fee-less prepaid-wallet tiers (ADR-073). Markup % is applied over supplier cost price on every wallet
-              order. A tier&apos;s markup is fixed once it exists, and moving a reseller to another tier takes effect
-              on the 1st (ADR-139).
-            </p>
-          </div>
-          <Button size="small" onClick={() => { setEditingTier(null); setTierFormOpen(true); }}>
-            <PlusIcon />
-            Add Tier
-          </Button>
-        </div>
-
-        <CardTable
-          className="shadow-xs"
-          headers={["Name", "Markup %", "Resellers", "Active", "Price List", "Actions"]}
-          rows={tiers}
-          empty="No tiers yet."
-          cells={(t) => [
-            [TD_STRONG, t.name],
-            [TD, <>{t.markup_percent}%</>],
-            [TD, t.resellers_count],
-            ["px-5 py-4", <Tag key="active" severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "yes" : "no"}</Tag>],
-            ["px-5 py-4", <Tag key="price-list" severity={t.show_on_price_list ? "success" : "secondary"}>{t.show_on_price_list ? "shown" : "hidden"}</Tag>],
-            [
-              "px-5 py-4",
-              <div key="actions" className="flex gap-1.5">
-                <Button size="small" variant="outlined" onClick={() => { setEditingTier(t); setTierFormOpen(true); }}>
-                  Edit
-                </Button>
-                <Button size="small" variant="outlined" severity="danger" onClick={() => setDeleteTierTarget(t)}>
-                  Delete
-                </Button>
-              </div>,
-            ],
-          ]}
-        />
-      </div>
+      <ResellerTiersSection tiers={tiers} busy={busy} guard={guard} onChanged={refresh} />
 
       {walletTarget && (
         <ResellerWalletModal
@@ -427,24 +380,6 @@ export default function ResellersPage() {
           setInviteOpen(false);
           notify.success(`Invite sent to ${application.email}`);
           router.push(`/admin/applications?application=${application.id}`);
-        }}
-      />
-
-      <ResellerTierFormModal
-        isOpen={tierFormOpen}
-        onClose={() => { setTierFormOpen(false); setEditingTier(null); }}
-        editing={editingTier}
-        onSubmit={async (values) => {
-          if (editingTier) {
-            await updateResellerTier(editingTier.id, values);
-            notify.success("Tier updated");
-          } else {
-            await createResellerTier(values);
-            notify.success("Tier created");
-          }
-          setTierFormOpen(false);
-          setEditingTier(null);
-          await refresh();
         }}
       />
 
@@ -529,27 +464,6 @@ export default function ResellersPage() {
         />
       )}
 
-      {/* Delete tier confirm */}
-      <ConfirmModal
-        open={deleteTierTarget !== null}
-        onClose={() => setDeleteTierTarget(null)}
-        title={<>Delete tier {deleteTierTarget?.name}?</>}
-        confirmLabel="Delete"
-        danger
-        disabled={busy === deleteTierTarget?.id}
-        onConfirm={() =>
-          deleteTierTarget &&
-          guard(deleteTierTarget.id, async () => {
-            await deleteResellerTier(deleteTierTarget.id);
-            setDeleteTierTarget(null);
-            await refresh();
-          })
-        }
-      >
-        <p className="text-sm text-ink-muted">
-          Soft-delete. Blocked if any reseller is currently assigned to this tier.
-        </p>
-      </ConfirmModal>
     </div>
   );
 }
