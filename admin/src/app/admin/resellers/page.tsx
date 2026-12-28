@@ -7,28 +7,32 @@
  * PrimeReact-Tailwind primitives only (ADR-038) — this screen is new.
  *
  * PR-D added order-placing logic; PR-E (ADR-074) added the "API Keys"
- * row action (`ResellerApiKeysModal`, issue/revoke); PR-F (ADR-075)
+ * action (`ResellerApiKeysModal`, issue/revoke); PR-F (ADR-075)
  * added "WhatsApp Groups" (`ResellerWhatsAppGroupsModal`, link/unlink
  * against the platform-wide pending list); PR-G added "Portal Users"
  * (`ResellerPortalUsersModal`, admin-triggered set-password invite —
  * registration itself stays admin-created, no self-serve signup, PR-G
- * planning addendum decision 1). This closes the ADR-072..075 family —
- * see the phasing note in `docs/adr.md`.
+ * planning addendum decision 1). Every row action sits in one Manage menu.
  */
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
+import ActionMenu from "@/components/common/ActionMenu";
 import ConfirmModal from "@/components/common/ConfirmModal";
+import PageHeader from "@/components/common/PageHeader";
+import { useConfirm } from "@/components/common/useConfirm";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SimpleSelect } from "@/components/ui/select";
-import { Plus as PlusIcon } from "@primeicons/react/plus";
+import { notify } from "@/components/ui/toast";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
-import { notify } from "@/components/ui/toast";
 import {
   listResellers,
   createInternalReseller,
@@ -39,8 +43,6 @@ import {
   nextFirstInKL,
   listResellerTiers,
   type ResellerRow,
-  type TopupSummary,
-  type ResellerTier,
 } from "@/lib/resellers";
 import ResellerFormModal, { type ResellerFormSubmitValues } from "@/components/resellers/ResellerFormModal";
 import ResellerTiersSection from "@/components/resellers/ResellerTiersSection";
@@ -53,7 +55,7 @@ import ResellerWebhookModal from "@/components/resellers/ResellerWebhookModal";
 import ResellerWhatsAppGroupsModal from "@/components/resellers/ResellerWhatsAppGroupsModal";
 import ResellerPortalUsersModal from "@/components/resellers/ResellerPortalUsersModal";
 import ResellerStatusCell from "@/components/resellers/ResellerStatusCell";
-import Link from "next/link";
+import ResellerStatusHistoryModal from "@/components/resellers/ResellerStatusHistoryModal";
 import InviteApplicantModal from "@/components/partner-applications/InviteApplicantModal";
 import { BalanceCell, ResellerTopupCards, TopupsCell } from "@/components/resellers/ResellerTopups";
 
@@ -76,10 +78,8 @@ function matchesStatus(r: ResellerRow, f: StatusFilter): boolean {
 export default function ResellersPage() {
   const router = useRouter();
   const session = useClientSession();
-  const [resellers, setResellers] = useState<ResellerRow[] | null>(null);
-  const [tiers, setTiers] = useState<ResellerTier[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const { ask, confirmDialog } = useConfirm();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ResellerRow | null>(null);
@@ -95,31 +95,17 @@ export default function ResellersPage() {
   const [webhookTarget, setWebhookTarget] = useState<ResellerRow | null>(null);
   const [whatsAppGroupsTarget, setWhatsAppGroupsTarget] = useState<ResellerRow | null>(null);
   const [portalUsersTarget, setPortalUsersTarget] = useState<ResellerRow | null>(null);
-  // ADR-142 decisions 25–26: is auto-deactivation on, and the status filter.
-  const [dormancy, setDormancy] = useState<{ enabled: boolean; days: number } | null>(null);
-  const [topupSummary, setTopupSummary] = useState<TopupSummary | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<ResellerRow | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  function refresh() {
-    return Promise.all([listResellers(), listResellerTiers()])
-      .then(([r, ti]) => {
-        setResellers(r.resellers);
-        setDormancy(r.dormancy);
-        setTopupSummary(r.topup_summary ?? null);
-        setTiers(ti.tiers);
-      })
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load resellers."));
-  }
+  const list = useListQuery(session ? "resellers" : null, () => Promise.all([listResellers(), listResellerTiers()]));
+  const error = listErrorMessage(list.error, "Could not load resellers.");
+  // After an action: the new rows, without dimming the table.
+  const refresh = () => list.refresh({ quiet: false });
 
   useEffect(() => {
-    const s = getClientSession();
-    if (!s) {
-      router.replace("/login");
-      return;
-    }
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!getClientSession()) router.replace("/login");
+  }, [router]);
 
   async function guard(key: number, fn: () => Promise<void>, success?: string) {
     if (!session) return;
@@ -167,42 +153,56 @@ export default function ResellersPage() {
     await refresh();
   }
 
-  if (error && !resellers) {
+  function askActivate(r: ResellerRow) {
+    ask({
+      title: `Activate ${r.business_name}?`,
+      body: "They can place orders again at once, paid from their balance.",
+      confirmLabel: "Activate",
+      onConfirm: () =>
+        guard(r.id, async () => {
+          await updateResellerStatus(r.id, true);
+          await refresh();
+        }, "Reseller activated"),
+    });
+  }
+
+  if (error && !list.data) {
     return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
   }
 
-  if (!session || !resellers) {
+  if (!session) {
     return <p className="text-sm text-ink-muted">Loading…</p>;
   }
 
+  // ADR-142 decisions 25–26: `dormancy` says whether auto-deactivation is on.
+  const [listed, tierList] = list.data ?? [null, null];
+  const resellers = listed?.resellers ?? [];
+  const dormancy = listed?.dormancy;
+  const tiers = tierList?.tiers ?? [];
   const shown = resellers.filter((r) => matchesStatus(r, statusFilter));
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-ink">Resellers</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Prepaid-wallet wholesale buyers (Reseller API / Bot channels). Distinct from Affiliates — a reseller
-            spends from a deposited balance, never earns.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outlined" onClick={() => { setEditing(null); setInternalForm(true); setFormOpen(true); }}>
-            Create internal account
-          </Button>
-          <Button onClick={() => setInviteOpen(true)}>
-            <PlusIcon />
-            Invite directly
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Resellers"
+        description="Businesses that buy from us at wholesale prices, paid from a balance they top up. They order in the partner portal, through the API or in a WhatsApp group."
+        updatedAt={list.updatedAt}
+        onRefresh={list.reload}
+      >
+        <Button size="small" variant="outlined" onClick={() => { setEditing(null); setInternalForm(true); setFormOpen(true); }}>
+          Create internal account
+        </Button>
+        <Button size="small" onClick={() => setInviteOpen(true)}>
+          <PlusIcon />
+          Invite directly
+        </Button>
+      </PageHeader>
 
       {error && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
-      {topupSummary && <ResellerTopupCards summary={topupSummary} resellers={resellers} />}
+      {listed?.topup_summary && <ResellerTopupCards summary={listed.topup_summary} resellers={resellers} />}
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <SimpleSelect
@@ -221,10 +221,10 @@ export default function ResellersPage() {
       </div>
 
       <CardTable
-        className="shadow-xs"
-        headers={["Business", "Tier", "Wallet balance", "Top-ups", "Setup", "Status", "Actions"]}
+        headers={["Business", "Tier", "Balance", "Top-ups", "Setup", "Status", "Actions"]}
         rows={shown}
-        empty={resellers.length === 0 ? "No resellers yet." : undefined}
+        loading={list.loading}
+        empty={resellers.length === 0 ? "No resellers yet." : "No reseller with this status."}
         cells={(r) => [
           [
             TD_STRONG,
@@ -250,7 +250,7 @@ export default function ResellersPage() {
                   {r.tier_name} <span className="text-theme-xs text-ink-subtle">(+{r.markup_percent}%)</span>
                 </span>
               ) : (
-                <span className="text-ink-subtle">— no tier —</span>
+                <span className="text-ink-subtle">No tier</span>
               )}
               {r.pending_tier_change && (
                 <p className="text-theme-xs text-ink-subtle">
@@ -262,66 +262,40 @@ export default function ResellersPage() {
           [`${TD} whitespace-nowrap`, <BalanceCell key="balance" reseller={r} />],
           [`${TD} whitespace-nowrap`, <TopupsCell key="topups" topups={r.topups} />],
           [TD, <ReadinessCell key="setup" readiness={r.readiness} />],
+          ["px-5 py-4", <ResellerStatusCell key="status" reseller={r} />],
           [
             "px-5 py-4",
-            <>
-              <ResellerStatusCell reseller={r} />
-              {!r.rebate_eligible && <p className="mt-1 text-theme-xs text-ink-subtle">rebate off</p>}
-            </>,
-          ],
-          [
-            "px-5 py-4",
-            <div key="actions" className="flex flex-wrap gap-1.5">
-              <Button size="small" variant="outlined" onClick={() => setWalletTarget(r)}>
-                Wallet
-              </Button>
-              <Button size="small" variant="outlined" onClick={() => setApiKeysTarget(r)}>
-                API Keys
-              </Button>
-              <Button size="small" variant="outlined" onClick={() => setWebhookTarget(r)}>
-                Webhook
-              </Button>
-              <Button size="small" variant="outlined" onClick={() => setWhatsAppGroupsTarget(r)}>
-                WhatsApp Groups
-              </Button>
-              <Button size="small" variant="outlined" onClick={() => setPortalUsersTarget(r)}>
-                Portal Users
-              </Button>
-              <Button size="small" variant="outlined" onClick={() => { setEditing(r); setFormOpen(true); }}>
-                Edit
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => {
-                  setTierTarget(r);
-                  setTierSelectValue(r.reseller_tier_id ? String(r.reseller_tier_id) : "");
-                }}
-              >
-                Change Tier
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={busy === r.id}
-                onClick={() =>
-                  r.is_active
-                    ? setStatusTarget(r)
-                    : guard(r.id, async () => {
-                        await updateResellerStatus(r.id, true);
-                        await refresh();
-                      }, "Reseller activated")
-                }
-              >
-                {r.is_active ? "Deactivate" : "Activate"}
-              </Button>
-              <Button size="small" variant="outlined" onClick={() => setRebateTarget(r)}>
-                Rebate
-              </Button>
-              <Button size="small" variant="outlined" severity="danger" onClick={() => setCloseTarget(r)}>
-                Close account
-              </Button>
-            </div>,
+            <ActionMenu
+              key="actions"
+              label="Manage"
+              ariaLabel={`Manage ${r.business_name}`}
+              disabled={busy === r.id}
+              groups={[
+                [
+                  { label: "Wallet", onSelect: () => setWalletTarget(r) },
+                  {
+                    label: "Change tier",
+                    onSelect: () => {
+                      setTierTarget(r);
+                      setTierSelectValue(r.reseller_tier_id ? String(r.reseller_tier_id) : "");
+                    },
+                  },
+                  { label: "Rebate programme", onSelect: () => setRebateTarget(r) },
+                ],
+                [
+                  { label: "Portal users", onSelect: () => setPortalUsersTarget(r) },
+                  { label: "API keys", onSelect: () => setApiKeysTarget(r) },
+                  { label: "Webhook", onSelect: () => setWebhookTarget(r) },
+                  { label: "WhatsApp groups", onSelect: () => setWhatsAppGroupsTarget(r) },
+                ],
+                [
+                  { label: "Edit details", onSelect: () => { setEditing(r); setFormOpen(true); } },
+                  { label: "Status history", onSelect: () => setHistoryTarget(r) },
+                  r.is_active ? { label: "Deactivate", onSelect: () => setStatusTarget(r) } : { label: "Activate", onSelect: () => askActivate(r) },
+                  { label: "Close account", danger: true, onSelect: () => setCloseTarget(r) },
+                ],
+              ]}
+            />,
           ],
         ]}
       />
@@ -367,8 +341,11 @@ export default function ResellersPage() {
           onClose={() => setPortalUsersTarget(null)}
           reseller={portalUsersTarget}
           onChanged={refresh}
+          orderingOpen={listed?.portal_ordering_open ?? false}
         />
       )}
+
+      {historyTarget && <ResellerStatusHistoryModal reseller={historyTarget} onClose={() => setHistoryTarget(null)} />}
 
       <ResellerFormModal
         isOpen={formOpen}
@@ -407,16 +384,16 @@ export default function ResellersPage() {
         }
       >
         <p className="text-sm text-ink-muted">
-          This reseller can&apos;t place new orders on either channel. The wallet balance stays untouched and
-          refundable.
+          This reseller can&apos;t place new orders anywhere: not in the portal, through the API or on WhatsApp. The
+          balance stays as it is and can still be refunded.
         </p>
       </ConfirmModal>
 
-      {/* Change tier — direct FK swap, no billing cycle/history (ADR-073 decision 1) */}
+      {/* Change tier (ADR-139 decision 7: from the next 1st, unless it is the first tier) */}
       <ConfirmModal
         open={tierTarget !== null}
         onClose={() => setTierTarget(null)}
-        title={<>Change tier — {tierTarget?.business_name}</>}
+        title={<>Change tier: {tierTarget?.business_name}</>}
         confirmLabel="Apply"
         disabled={busy === tierTarget?.id || tierSelectValue === ""}
         onConfirm={() =>
@@ -431,7 +408,7 @@ export default function ResellersPage() {
         <Label htmlFor="reseller_tier_select">Wallet tier</Label>
         <SimpleSelect
           options={[
-            { value: "", label: "— No tier —" },
+            { value: "", label: "No tier" },
             ...tiers
               .filter((t) => t.is_active || String(t.id) === tierSelectValue)
               .map((t) => ({ value: String(t.id), label: `${t.name} (+${t.markup_percent}% over cost)` })),
@@ -442,7 +419,7 @@ export default function ResellersPage() {
         <p className="mt-2 text-theme-xs text-ink-muted">
           {tierTarget?.reseller_tier_id
             ? `Takes effect on ${formatTierDate(nextFirstInKL())} (Malaysia time), so a month is priced and rewarded on one tier. Until then the current tier's prices apply. Choosing the current tier cancels a waiting change.`
-            : "Takes effect immediately on the reseller's next wallet order."}
+            : "Takes effect at once, from the reseller's next order."}
         </p>
       </ConfirmModal>
 
@@ -470,6 +447,7 @@ export default function ResellersPage() {
         />
       )}
 
+      {confirmDialog}
     </div>
   );
 }

@@ -3,22 +3,13 @@
 /**
  * ADR-133 decision 6 (PR 3c): reseller applications, the admin side of the public KYC form on
  * `onboarding.pekangame.space`. Laid out like /admin/orders (title row with Updated and Refresh,
- * underline status tabs, DataTable, View), with the detail at `?application=<id>`.
+ * underline status tabs, table, View), with the detail at `?application=<id>`.
  */
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  DataTable,
-  DataTableTableContainer,
-  DataTableTable,
-  DataTableTHead,
-  DataTableTHeadRow,
-  DataTableTHeadCell,
-  DataTableTBody,
-  DataTableRow,
-  DataTableCell,
-} from "@/components/ui/datatable";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
+import PageHeader from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tag } from "@/components/ui/tag";
@@ -31,6 +22,7 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/datetime";
 import {
   getApplication,
   getApplicationSettings,
@@ -51,8 +43,6 @@ const TABS: { value: ApplicationStatus | "all"; label: string }[] = [
   { value: "declined", label: "Declined" },
 ];
 
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
-
 function ApplicationsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -68,7 +58,6 @@ function ApplicationsPageInner() {
   const session = useClientSession();
   const applications = useListQuery(session ? JSON.stringify({ status, pageNumber }) : null, () => listApplications(status, pageNumber));
   const page = applications.data;
-  const updatedAt = applications.updatedAt;
   const listError = listErrorMessage(applications.error, "Could not load applications.");
 
   useEffect(() => {
@@ -115,30 +104,17 @@ function ApplicationsPageInner() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-page-title font-semibold text-ink">Reseller applications</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Applications from the public form at onboarding.pekangame.space and the people you invited directly. Documents are
-            asked for only after you send the stage-2 link.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {updatedAt && (
-            <span className="flex items-center gap-1.5 text-theme-xs text-ink-muted">
-              <span className="size-1.5 rounded-full bg-success-ink" />
-              Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-            </span>
-          )}
-          <Button size="small" variant="outlined" onClick={applications.reload}>
-            Refresh
-          </Button>
-          <Button size="small" onClick={() => setInviteOpen(true)}>
-            <PlusIcon />
-            Invite directly
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Reseller applications"
+        description="People who applied at onboarding.pekangame.space, and people you invited. Once their email is confirmed they send their documents, choose a tier and pay the first top-up, which opens the account."
+        updatedAt={applications.updatedAt}
+        onRefresh={applications.reload}
+      >
+        <Button size="small" onClick={() => setInviteOpen(true)}>
+          <PlusIcon />
+          Invite directly
+        </Button>
+      </PageHeader>
 
       {open !== null && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-5 py-4">
@@ -147,8 +123,8 @@ function ApplicationsPageInner() {
             <p className="font-medium text-ink">Public applications {open ? "open" : "closed"}</p>
             <p className="text-theme-xs text-ink-muted">
               {open
-                ? "Anyone can send stage 1 of the form."
-                : "The public form says applications are closed. Links you already sent, and Invite directly, still work."}
+                ? "Anyone can fill in the public form."
+                : "The public form says applications are closed. Links already sent and Invite directly still work."}
             </p>
           </div>
         </div>
@@ -175,60 +151,42 @@ function ApplicationsPageInner() {
         })}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-surface">
-        <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id" loading={applications.loading}>
-            <DataTableTableContainer>
-              <DataTableTable>
-                <DataTableTHead className="border-b border-border">
-                  <DataTableTHeadRow>
-                    <DataTableTHeadCell className={TH}>Applicant</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Contact</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Documents</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Received</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
-                  </DataTableTHeadRow>
-                </DataTableTHead>
-                <DataTableTBody className="divide-y divide-border">
-                  {({ item }) => {
-                    const a = item as unknown as ApplicationDetail;
-                    return (
-                      <DataTableRow key={a.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
-                          {a.business_name || a.owner_name}
-                          <p className="text-theme-xs font-normal text-ink-muted">
-                            {a.business_name ? `${a.owner_name} · ` : ""}
-                            {a.applicant_type === "company" ? "Company" : "Individual"}
-                          </p>
-                          {a.source === "admin" && <Tag severity="secondary" className="mt-1">Invited directly</Tag>}
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
-                          {a.email}
-                          <p className="text-theme-xs text-ink-subtle">{a.phone}</p>
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{a.documents_count || "—"}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <StatusText severity={STATUS_SEVERITY[a.status]}>{STATUS_LABELS[a.status]}</StatusText>
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
-                          {a.created_at ? new Date(a.created_at).toLocaleString() : "—"}
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Button size="small" variant="outlined" onClick={() => show(a.id)}>
-                            View
-                          </Button>
-                        </DataTableCell>
-                      </DataTableRow>
-                    );
-                  }}
-                </DataTableTBody>
-              </DataTableTable>
-            </DataTableTableContainer>
-          </DataTable>
-          {page?.data.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No applications here.</p>}
-        </div>
-      </div>
+      <CardTable
+        className=""
+        headers={["Applicant", "Contact", "Documents", "Status", "Received", "Actions"]}
+        rows={page?.data ?? []}
+        loading={applications.loading}
+        empty="No applications here."
+        cells={(a) => [
+          [
+            TD_STRONG,
+            <>
+              {a.business_name || a.owner_name}
+              <p className="text-theme-xs font-normal text-ink-muted">
+                {a.business_name ? `${a.owner_name} · ` : ""}
+                {a.applicant_type === "company" ? "Company" : "Individual"}
+              </p>
+              {a.source === "admin" && <Tag severity="secondary" className="mt-1">Invited directly</Tag>}
+            </>,
+          ],
+          [
+            TD,
+            <>
+              {a.email}
+              <p className="text-theme-xs text-ink-subtle">{a.phone}</p>
+            </>,
+          ],
+          [TD, a.documents_count || "—"],
+          [TD, <StatusText key="status" severity={STATUS_SEVERITY[a.status]}>{STATUS_LABELS[a.status]}</StatusText>],
+          [`${TD} whitespace-nowrap`, formatDateTime(a.created_at)],
+          [
+            "px-5 py-4",
+            <Button key="view" size="small" variant="outlined" onClick={() => show(a.id)}>
+              View
+            </Button>,
+          ],
+        ]}
+      />
 
       {page && page.meta.last_page > 1 && (
         <div className="mt-4 flex items-center justify-between text-sm text-ink-muted">

@@ -9,7 +9,7 @@
  */
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import PageHeader from "@/components/common/PageHeader";
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsPanels, TabsTab } from "@/components/ui/tabs";
 import { useClientSession } from "@/hooks/useClientSession";
 import { RebateLadderTab } from "@/components/rebate/RebateLadderTab";
@@ -30,19 +30,12 @@ export default function ResellerRebatePage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-page-title font-semibold text-ink">Reseller Rebate</h1>
-          <p className="mt-1 text-sm text-ink-muted">A monthly battle-pass ladder: fixed rewards per step, paid from a capped share of our own profit.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 text-theme-xs text-ink-muted">
-            <span className="size-1.5 rounded-full bg-success-ink" />
-            Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-          </span>
-          <Button size="small" variant="outlined" onClick={refresh}>Refresh</Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Reseller Rebate"
+        description="Monthly rewards for resellers: a fixed amount for each sales step they reach, paid from a limited share of our own profit."
+        updatedAt={updatedAt}
+        onRefresh={refresh}
+      />
 
       <Tabs value={tab} onValueChange={(e) => setTab(e.value as string)}>
         <TabsList>

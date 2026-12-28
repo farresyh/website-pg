@@ -35,7 +35,7 @@ test("supplier group bot: link group -> login order posted -> .done delivers", a
   await page.goto(`${ADMIN_URL}/admin/suppliers`);
   const supplierRow = page.getByRole("row", { name: /E2E Bot Supplier/ });
   await expect(supplierRow.getByText("No group")).toBeVisible();
-  await supplierRow.getByRole("button", { name: "WhatsApp Group" }).click();
+  await supplierRow.getByRole("button", { name: "WhatsApp group" }).click();
   await page.getByRole("button", { name: "Link to this supplier" }).click();
   await expect(page.getByRole("dialog").getByText(GROUP)).toBeVisible();
   await page.keyboard.press("Escape");

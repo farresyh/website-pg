@@ -101,7 +101,7 @@ class ResellerApiKeyControllerTest extends TestCase
 
         $this->patchJson("/api/resellers/{$reseller->id}/api-keys/{$issued['key']->id}", [
             'allowed_ips' => ['not-an-ip'],
-        ])->assertUnprocessable();
+        ])->assertUnprocessable()->assertJsonPath('message', 'not-an-ip is not a valid IP address.');
     }
 
     public function test_index_exposes_allowed_ips_and_last_used_ip(): void

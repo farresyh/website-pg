@@ -6,7 +6,6 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { DialogFooter } from "@/components/ui/dialog";
 import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -36,7 +35,7 @@ function messagesOf(err: unknown): string[] {
   return all.length > 0 ? all : [err.message];
 }
 
-function Content({ reseller, onClosed }: Omit<Props, "isOpen" | "onClose">) {
+function Content({ reseller, onClosed, onClose }: Omit<Props, "isOpen">) {
   const today = malaysiaToday();
   const [check, setCheck] = useState<ResellerCloseCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,13 +54,15 @@ function Content({ reseller, onClosed }: Omit<Props, "isOpen" | "onClose">) {
     setError(null);
     setSubmitting(true);
     try {
-      const result = await closeReseller(reseller.id, { transferred_on: transferredOn, bank_reference: bankReference.trim() });
+      const result = await closeReseller(reseller.id, { transferred_on: transferredOn, bank_reference: bankReference.trim() || null });
       notify.success("Account closed", `${reseller.business_name} · refunded ${formatRm(result.refunded_sen)}`);
       onClosed();
     } catch (err) {
       const messages = messagesOf(err);
       setError(messages.join(" "));
       notify.stickyError("Could not close the account", messages[0]);
+      // The balance may have moved since the check; show what is true now.
+      getResellerCloseCheck(reseller.id).then(setCheck, () => undefined);
     } finally {
       setSubmitting(false);
     }
@@ -98,7 +99,7 @@ function Content({ reseller, onClosed }: Omit<Props, "isOpen" | "onClose">) {
       ) : (
         <p className="text-sm text-ink-muted">
           {hasBalance
-            ? `Send ${formatRm(check.refund_sen)} by bank transfer to the account the money came from FIRST, then record it here. `
+            ? `Send ${formatRm(check.refund_sen)} by bank transfer to the account the money came from first, then record it here. `
             : "There is no balance to refund. "}
           Closing cancels API keys and portal logins, unlinks WhatsApp groups and turns off the webhook. This cannot be undone.
         </p>
@@ -108,10 +109,10 @@ function Content({ reseller, onClosed }: Omit<Props, "isOpen" | "onClose">) {
         <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
-      {!blocked && (
+      {!blocked && hasBalance && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="close_date">{hasBalance ? "Date the refund was sent" : "Date of closure"}</Label>
+            <Label htmlFor="close_date">Date the refund was sent</Label>
             <Input
               id="close_date"
               type="date"
@@ -129,11 +130,14 @@ function Content({ reseller, onClosed }: Omit<Props, "isOpen" | "onClose">) {
         </div>
       )}
 
-      <DialogFooter>
-        <Button type="submit" severity="danger" disabled={blocked || submitting || transferredOn === "" || bankReference.trim().length < 3}>
+      <div className="flex items-center justify-end gap-3 pt-2">
+        <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>
+          Cancel
+        </Button>
+        <Button type="submit" severity="danger" disabled={blocked || submitting || (hasBalance && (transferredOn === "" || bankReference.trim().length < 3))}>
           {submitting ? "Closing…" : "Close account"}
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   );
 }
@@ -141,7 +145,7 @@ function Content({ reseller, onClosed }: Omit<Props, "isOpen" | "onClose">) {
 export default function ResellerCloseModal({ isOpen, onClose, reseller, onClosed }: Props) {
   return (
     <Modal open={isOpen} onClose={onClose} title={<>Close {reseller.business_name}?</>} size="lg">
-      {isOpen && <Content key={reseller.id} reseller={reseller} onClosed={onClosed} />}
+      {isOpen && <Content key={reseller.id} reseller={reseller} onClosed={onClosed} onClose={onClose} />}
     </Modal>
   );
 }

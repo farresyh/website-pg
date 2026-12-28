@@ -5723,3 +5723,18 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Built.** `ResellerTopupInsights` behind `GET /api/resellers`; four cards, a Top-ups column and "About N days left" under the balance on `/admin/resellers`. The page was at the 500-line cap, so its wallet tiers moved to their own file first (ADR-157).
 
 **Checked.** Backend tests for the window, manual credits, refunds and rebates, internal and closed accounts, and the pace floor. In a browser on made-up partners at 1440, 1280 and 390 px, light and dark. **Not checked:** the page with production data.
+
+## 2026-12-28: The Partners pages on one standard (ADR-104 and ADR-131, 2026-12-28 addenda)
+
+**Trigger.** The founder asked for a check of every page and button under Partners. The findings and the fix were approved together.
+
+**Fixed.**
+- A question before: revoke a key, new webhook secret, remove a webhook, unlink a group, remove a domain, charge a fee, end an impersonation, activate a partner. "Charge fee now" says when the earnings are too low, because then it marks the fee overdue.
+- Cut off on a phone: Unlink, the API keys and webhook tables, the rebate ladder's boxes.
+- An account with RM0 closes without a bank reference. A wrong IP or reply time gets a plain sentence. "Needs:" with nothing after it now says the setup is done.
+- An impersonation session nobody ended showed as open for ever; its token lasts 60 minutes, so the list now says it expired.
+- The primary storefront is the first Affiliates row, as the page says.
+
+**Same look.** `PageHeader`, `ActionMenu`, `useConfirm` and `formatDateTime` are new; `CardTable` replaces seven hand-written tables. The ten buttons on a reseller row became one Manage menu.
+
+**Checked.** In a browser on made-up partners, at 1440 and 390 px and partly in dark mode: every page and dialog opens with nothing cut off, and Escape and Cancel on each new question send no request. **Not checked:** the remove-domain question (the sample domains cannot be removed), a screen reader, and production data.

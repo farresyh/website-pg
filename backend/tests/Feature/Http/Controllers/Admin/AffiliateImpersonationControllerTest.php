@@ -138,6 +138,11 @@ class AffiliateImpersonationControllerTest extends TestCase
 
         $this->getJson('/api/affiliate-impersonation-sessions')
             ->assertOk()
-            ->assertJsonPath('sessions.0.affiliate', 'Acme Resell');
+            ->assertJsonPath('sessions.0.affiliate', 'Acme Resell')
+            ->assertJsonPath('sessions.0.active', true);
+
+        // The token has expired, so a session nobody ended is no longer open.
+        $this->travel(61)->minutes();
+        $this->getJson('/api/affiliate-impersonation-sessions')->assertOk()->assertJsonPath('sessions.0.active', false);
     }
 }

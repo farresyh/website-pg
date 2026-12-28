@@ -11,6 +11,7 @@ import { User } from "@primeicons/react/user";
 import { File } from "@primeicons/react/file";
 import { InfoCircle } from "@primeicons/react/info-circle";
 import { ApiError } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/datetime";
 import {
   declineApplication,
   markDocumentsReviewed,
@@ -27,7 +28,7 @@ import {
  * ADR-133 decision 6: one application, read like a form (the card layout of `OrderDetailCards`),
  * with the actions its status allows. Every action is checked again by `PartnerApplicationService`.
  */
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
+const when = formatDateTime;
 const size = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -127,11 +128,11 @@ export default function ApplicationDetailView({
           )}
           {open && (
             <Button size="small" variant="outlined" severity="danger" onClick={() => setConfirm("decline")}>
-              Decline…
+              Decline
             </Button>
           )}
           <Button size="small" variant="outlined" severity="danger" onClick={() => setConfirm("delete")}>
-            Delete data…
+            Delete data
           </Button>
         </div>
       </div>
@@ -161,7 +162,7 @@ export default function ApplicationDetailView({
           </dl>
         </Card>
 
-        <Card icon={<File className="h-4 w-4 text-ink-muted" />} title="Stage 2: details and documents">
+        <Card icon={<File className="h-4 w-4 text-ink-muted" />} title="Details and documents">
           <dl className="mb-4 space-y-2 text-sm">
             <Row label="Owner address">{a.owner_address}</Row>
             {isCompany && <Row label="Business address">{a.business_address}</Row>}
@@ -197,8 +198,8 @@ export default function ApplicationDetailView({
 
         <Card icon={<InfoCircle className="h-4 w-4 text-ink-muted" />} title="Consent record">
           <dl className="space-y-2 text-sm">
-            <Row label="Stage 1 notice">{a.stage1_notice_version ? `${a.stage1_notice_version}, agreed ${when(a.stage1_consented_at)}` : "Invited directly (no stage 1)"}</Row>
-            <Row label="Stage 2 notice">{a.stage2_notice_version ? `${a.stage2_notice_version}, agreed ${when(a.stage2_consented_at)}` : null}</Row>
+            <Row label="First form">{a.stage1_notice_version ? `Privacy notice ${a.stage1_notice_version}, agreed ${when(a.stage1_consented_at)}` : "Invited directly, no first form"}</Row>
+            <Row label="Documents form">{a.stage2_notice_version ? `Privacy notice ${a.stage2_notice_version}, agreed ${when(a.stage2_consented_at)}` : null}</Row>
             <Row label="Decided">{when(a.decided_at)}</Row>
           </dl>
         </Card>

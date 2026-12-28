@@ -22,4 +22,15 @@ class UpdateResellerApiKeyRequest extends FormRequest
             'allowed_ips.*' => ['ip'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'allowed_ips.max' => 'A key takes at most 20 addresses.',
+            'allowed_ips.*.ip' => ':input is not a valid IP address.',
+        ];
+    }
 }

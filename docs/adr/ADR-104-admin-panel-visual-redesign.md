@@ -345,3 +345,14 @@ money definition is introduced.
 3. `admin/src/lib/color-tokens.test.ts` now covers all of `admin/src`. It fails on a TailAdmin or stock Tailwind palette shade, on a `dark:` colour override, and on `bg-white`. Without its `dark:` pair, `bg-white` stays white in dark mode, which happened to every card during the first restyle. The test still allows ADR-104's own numbered tokens (`cyan-50/600/700`, `purple-50/200/600`, `nude-100`), and two white surfaces that must stay white: the switch thumb and the MFA QR code.
 
 **Consequence to track.** The legacy `gray-*` / `brand-*` / `error-*` / `success-*` / `warning-*` tokens in `tokens.css` have no user left in `admin/src`. Removing them is a separate cleanup: the portal's generated copy and its own test have to be checked first.
+
+### 2026-12-28 addendum: one page frame, and a question before an action that takes something away
+
+**Context.** The founder asked for a check of every Partners page. Tokens were right everywhere, but the pages came from different months: two title sizes, statuses as pills or dots, ten buttons in one row, hand-written tables cut off on a phone, and eight kinds of button that acted on one click (revoke a key, charge a fee, unlink a group).
+
+**Decision** (founder, 2026-12-28), applied to Resellers, Reseller Rebate, Applications, Affiliates and Suppliers. Other pages move over when they are next changed:
+1. `PageHeader` is the title row of `/admin/orders`: title, one line, Updated, Refresh, the page's buttons.
+2. A list or a table in a dialog is `CardTable`, which scrolls sideways when it does not fit. A status is `StatusText` (decision 3's dot); a pill is only for a note about the row.
+3. A row with more than four actions gets one `ActionMenu`.
+4. **An action that takes something away, charges money or takes effect for a partner at once asks first**, through `useConfirm`. The question says what happens and whether it can be undone. The server's own checks and MFA step-up do not change.
+5. Text on screen never carries an ADR or requirement number. A moment is written by `formatDateTime`, in Malaysia time.

@@ -9,7 +9,6 @@
  */
 
 import { useState } from "react";
-import { DialogFooter } from "@/components/ui/dialog";
 import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -26,7 +25,7 @@ interface Props {
   onChanged: () => void;
 }
 
-function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
+function Content({ reseller, onChanged, onClose }: Omit<Props, "isOpen">) {
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,11 +60,14 @@ function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
         </div>
         {error && <p className="rounded-lg bg-danger-surface px-3 py-2 text-theme-sm text-danger-ink">{error}</p>}
       </div>
-      <DialogFooter>
+      <div className="flex items-center justify-end gap-3 pt-4">
+        <Button type="button" variant="outlined" onClick={onClose} disabled={saving}>
+          Cancel
+        </Button>
         <Button type="submit" severity={goingOut ? "danger" : undefined} disabled={saving || reason.trim().length < 3}>
           {saving ? "Saving…" : goingOut ? "Take out of the programme" : "Put back into the programme"}
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   );
 }
@@ -73,7 +75,7 @@ function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
 export default function ResellerRebateEligibilityModal({ isOpen, onClose, reseller, onChanged }: Props) {
   return (
     <Modal open={isOpen} onClose={onClose} title={<>Rebate programme: {reseller.business_name}</>} size="lg">
-      {isOpen && <Content key={reseller.id} reseller={reseller} onChanged={onChanged} />}
+      {isOpen && <Content key={reseller.id} reseller={reseller} onChanged={onChanged} onClose={onClose} />}
     </Modal>
   );
 }

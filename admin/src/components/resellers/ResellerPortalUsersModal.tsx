@@ -17,8 +17,9 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Tag } from "@/components/ui/tag";
+import { StatusText } from "@/components/orders/StatusText";
 import { ApiError } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/datetime";
 import { notify } from "@/components/ui/toast";
 import {
   getResellerDetail,
@@ -35,14 +36,11 @@ interface Props {
   onClose: () => void;
   reseller: ResellerRow;
   onChanged: () => void;
+  /** Ordering in the portal is open for every reseller, so the early switch has nothing to do. */
+  orderingOpen: boolean;
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
-function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
+function Content({ reseller, onChanged, orderingOpen }: Omit<Props, "isOpen" | "onClose">) {
   const [users, setUsers] = useState<ResellerUserRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -50,6 +48,8 @@ function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
 
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
+
+  const canOrder = orderingOpen || pilot;
 
   function refresh() {
     return getResellerDetail(reseller.id)
@@ -81,11 +81,11 @@ function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
       )}
 
       <p className="text-theme-xs text-ink-muted">
-        A portal user can log into the shared reseller portal to check the wallet balance, top up via CHIP, view
-        order history, manage their own API keys, and place orders once ordering is open for the account.
+        A portal user can sign in to the reseller portal to check the balance, top up, see past orders and manage API
+        keys{canOrder ? ", and place orders" : ". They cannot place orders there yet"}.
       </p>
 
-      <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+      {!orderingOpen && <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
         <div>
           <p className="text-theme-sm font-medium text-ink">Order in the portal early</p>
           <p className="text-theme-xs text-ink-muted">
@@ -103,25 +103,25 @@ function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
             }, next ? "This reseller can order in the portal" : "Early ordering turned off")
           }
         />
-      </div>
+      </div>}
 
       <ul className="divide-y divide-border">
         {(users ?? []).map((u) => (
-          <li key={u.id} className="flex items-center justify-between py-2 text-theme-sm">
-            <div>
+          <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-theme-sm">
+            <div className="min-w-0 break-words">
               <p className="font-medium text-ink">{u.name}</p>
               <p className="text-theme-xs text-ink-muted">
-                {u.email} · last login {formatDate(u.last_login_at)}
+                {u.email} · last sign-in {formatDateTime(u.last_login_at)}
               </p>
               {u.actions_held_until && (
                 <p className="text-theme-xs text-warning-ink">
-                  Password reset: orders, new API keys and webhook changes wait until {formatDate(u.actions_held_until)}. End it early
+                  Password reset: orders, new API keys and webhook changes wait until {formatDateTime(u.actions_held_until)}. End it early
                   only after they confirm on their registered WhatsApp number.
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              {u.invite_pending ? <Tag severity="warn">invite pending</Tag> : <Tag severity="success">active</Tag>}
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusText severity={u.invite_pending ? "warn" : "success"}>{u.invite_pending ? "Invite pending" : "Active"}</StatusText>
               {u.actions_held_until && (
                 <Button
                   type="button"
@@ -178,7 +178,6 @@ function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
         </div>
         <Button
           type="button"
-          size="small"
           disabled={busy !== null || !newUserName || !newUserEmail}
           onClick={() =>
             run("add-user", async () => {
@@ -186,7 +185,7 @@ function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
               setNewUserName("");
               setNewUserEmail("");
               setUsers(d.users);
-            }, "User added — set-password invite sent")
+            }, "User added, set-password invite sent")
           }
         >
           {busy === "add-user" ? "Adding…" : "Add user"}
@@ -196,10 +195,10 @@ function Content({ reseller, onChanged }: Omit<Props, "isOpen" | "onClose">) {
   );
 }
 
-export default function ResellerPortalUsersModal({ isOpen, onClose, reseller, onChanged }: Props) {
+export default function ResellerPortalUsersModal({ isOpen, onClose, reseller, onChanged, orderingOpen }: Props) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={<>{reseller.business_name} — Portal Users</>} size="2xl">
-      {isOpen && <Content key={reseller.id} reseller={reseller} onChanged={onChanged} />}
+    <Modal open={isOpen} onClose={onClose} title={<>Portal users: {reseller.business_name}</>} size="2xl">
+      {isOpen && <Content key={reseller.id} reseller={reseller} onChanged={onChanged} orderingOpen={orderingOpen} />}
     </Modal>
   );
 }

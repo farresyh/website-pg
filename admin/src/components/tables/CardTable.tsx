@@ -33,14 +33,16 @@ interface Props<T extends { id: number | string }> {
   cells: (row: T) => [string, ReactNode][];
   /** Space around the card, or its shadow. */
   className?: string;
+  /** From `useListQuery`: skeleton rows on the first load, dimmed rows on a reload. */
+  loading?: boolean;
 }
 
-export function CardTable<T extends { id: number | string }>({ title, headers, rows, empty, cells, className = "mb-6" }: Props<T>) {
+export function CardTable<T extends { id: number | string }>({ title, headers, rows, empty, cells, className = "mb-6", loading = false }: Props<T>) {
   return (
     <section className={`overflow-hidden rounded-lg border border-border bg-surface ${className}`}>
       {title && <div className="border-b border-border px-5 py-3.5">{title}</div>}
       <div className="max-w-full overflow-x-auto">
-        <DataTable data={rows as unknown as Record<string, unknown>[]} dataKey="id">
+        <DataTable data={rows as unknown as Record<string, unknown>[]} dataKey="id" loading={loading}>
           <DataTableTableContainer>
             <DataTableTable>
               <DataTableTHead className="border-b border-border">
@@ -65,7 +67,7 @@ export function CardTable<T extends { id: number | string }>({ title, headers, r
             </DataTableTable>
           </DataTableTableContainer>
         </DataTable>
-        {empty && rows.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">{empty}</p>}
+        {empty && !loading && rows.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">{empty}</p>}
       </div>
     </section>
   );

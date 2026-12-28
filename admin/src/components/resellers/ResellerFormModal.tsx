@@ -112,7 +112,7 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
             <Label htmlFor="reseller_tier_id">Wallet tier</Label>
             <SimpleSelect options={tierOptions} value={tierId} onChange={setTierId} />
             <p className="mt-1 text-theme-xs text-ink-muted">
-              Required. Markup % applied over cost price on every wallet order. Can be changed later.
+              Required. The markup is added to our cost on every order. You can change the tier later.
             </p>
           </div>
         )}
@@ -151,7 +151,7 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
             Cancel
           </Button>
           <Button type="submit" disabled={submitting || (!isEditing && tierId === "")}>
-            {submitting ? "Saving…" : isEditing ? "Save Changes" : internal ? "Create Internal Account" : "Create Reseller"}
+            {submitting ? "Saving…" : isEditing ? "Save changes" : internal ? "Create internal account" : "Create reseller"}
           </Button>
         </div>
       </form>
@@ -161,7 +161,7 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
 
 export default function ResellerFormModal({ isOpen, onClose, onSubmit, editing, tiers, internal = false }: Props) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={editing !== null ? `Edit ${editing.business_name}` : internal ? "Create Internal Account" : "Add Reseller"} size="2xl">
+    <Modal open={isOpen} onClose={onClose} title={editing !== null ? `Edit ${editing.business_name}` : internal ? "Create internal account" : "Add reseller"} size="2xl">
       {isOpen && (
         <Fields
           key={editing?.id ?? (internal ? "new-internal" : "new")}

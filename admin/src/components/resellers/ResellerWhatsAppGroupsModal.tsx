@@ -24,7 +24,7 @@ interface Props {
 
 export default function ResellerWhatsAppGroupsModal({ isOpen, onClose, reseller }: Props) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={<>{reseller.business_name} — WhatsApp Groups</>} size="2xl">
+    <Modal open={isOpen} onClose={onClose} title={<>WhatsApp groups: {reseller.business_name}</>} size="2xl">
       {isOpen && (
         <WhatsAppGroupLinker
           key={reseller.id}
