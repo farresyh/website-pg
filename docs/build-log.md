@@ -5789,6 +5789,15 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 - **Checkout:** a request with no `player_id` key answered 500 ("Undefined array key", three times on production, 2026-12-28 04:56 MYT). It now answers 422 and names the field. The request stopped before an order or payment existed.
 - **Packages:** `egulias/email-validator` 4.0.7 (two high advisories), `league/commonmark` 2.12.0, `masterminds/html5` 2.14.0, `nesbot/carbon` 3.17.0. `composer audit` is clean.
 - **Admin MCP server:** `orders-needing-attention` listed every failed order for ever: 81 on production, all of them already made good. It now leaves out compensated orders by the panel's own rule, `Order::scopeCompensated()`.
-- **Docs:** the Philippine checkout is open again; the seller optimizer's week restarts from run #147.
+- **Docs:** the Philippine checkout is open again; the seller optimizer's run record is current.
 
 **Not done.** `docs-site` has two high advisories (`css-select`, `domutils`) whose fix is a major Astro upgrade: its own PR.
+
+## 2026-12-29: Backlog decisions: 213, 219 and 231 closed, 203 updated (docs only)
+
+The founder's decisions, passed on by the founder's OpenBot assistant.
+
+- **219, seller optimizer:** closed without the week of complete runs. On production, runs #132 to #149 completed except #142, #144 and #146, which stopped with "Chrome stopped answering for 120 seconds"; the run after each one completed. Accepted limit: the Mac must be awake and Chrome open at the run times. Idea not built: the extension holds `chrome.power.requestKeepAwake` while it serves a run.
+- **231, Plunk:** closed; no monthly spend cap ([ADR-027](./adr/ADR-027-vip-membership.md) 2026-12-29 addendum).
+- **213, cancel or change method:** closed, not built ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-29 addendum). Read in the code while writing it: a held promo code can come back before the window ends when the same customer checks out again with it and CHIP confirms the cancel (ADR-118 V8).
+- **203, PekanClip:** stays open. Google did not approve `youtube.readonly` on 2026-12-28, citing YouTube Developer Policies III.F.3 (Playback Integrity). The founder is preparing the answer. The YouTube switch stays off; TikTok is not affected.
