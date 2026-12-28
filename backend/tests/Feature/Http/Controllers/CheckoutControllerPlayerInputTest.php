@@ -14,6 +14,21 @@ class CheckoutControllerPlayerInputTest extends TestCase
     use CheckoutControllerFixtures;
     use RefreshDatabase;
 
+    /** Seen on production 2026-12-27: a request with no player_id key answered 500 instead of naming the field. */
+    public function test_rejects_checkout_with_no_player_id_at_all(): void
+    {
+        $this->bindGateway();
+        ['game' => $game, 'package' => $package] = $this->gameAndPackage();
+        $payload = $this->payload($game, $package);
+        unset($payload['player_id']);
+
+        $response = $this->postJson('/api/checkout', $payload);
+
+        $response->assertUnprocessable();
+        $response->assertJsonValidationErrors('player_id');
+        $this->assertSame(0, Order::query()->count());
+    }
+
     public function test_rejects_checkout_for_a_game_requiring_an_extra_field_without_it(): void
     {
         $this->bindGateway();

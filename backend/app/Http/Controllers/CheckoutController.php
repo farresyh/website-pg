@@ -123,6 +123,8 @@ class CheckoutController extends Controller
         } elseif (filled($data['credentials'] ?? null)) {
             throw ValidationException::withMessages(['credentials' => ['This game does not take a login.']]);
         }
+        // A key the client left out is absent from validated(); the contract below names it as required.
+        $data['player_id'] ??= null;
 
         // ADR-097 decision 19 + 2026-10-05 addendum — the same per-game
         // player-input contract every channel enforces.
