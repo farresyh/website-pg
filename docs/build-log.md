@@ -5715,3 +5715,34 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Found by search only.** The founder took both reseller pages off the storefront's own links: the footer link was removed before release and Price List left the phone menu. Both stay in the sitemap. The title, description and a short section are in Malay, after a look at what people type into Google.
 
 **Checked.** Backend tests for the facts, the switch, another owned brand and no tier. On a throwaway system in a browser: 200 on the primary brand, 404 on another owned brand and under `/sg`, the sitemap row only on the primary, sign-ups open and closed, at 1280 and 390 px with no sideways scroll. **Not checked:** the page with production data, and a screen reader.
+
+## 2026-12-28 — Reseller top-up figures (PRD §16 item 104, ADR-073 2026-12-28 addendum)
+
+**Trigger.** Read on production: 18 paid top-ups, RM8,114.01 since 5 September, one reseller about 74% of it, and 13 of 31 attempts not completed. No screen showed any of this.
+
+**Built.** `ResellerTopupInsights` behind `GET /api/resellers`; four cards, a Top-ups column and "About N days left" under the balance on `/admin/resellers`. The page was at the 500-line cap, so its wallet tiers moved to their own file first (ADR-157).
+
+**Checked.** Backend tests for the window, manual credits, refunds and rebates, internal and closed accounts, and the pace floor. In a browser on made-up partners at 1440, 1280 and 390 px, light and dark. **Not checked:** the page with production data.
+
+## 2026-12-28: The Partners pages on one standard (ADR-104 and ADR-131, 2026-12-28 addenda)
+
+**Trigger.** The founder asked for a check of every page and button under Partners. The findings and the fix were approved together.
+
+**Fixed.**
+- A question before: revoke a key, new webhook secret, remove a webhook, unlink a group, remove a domain, charge a fee, end an impersonation, activate a partner. "Charge fee now" says when the earnings are too low, because then it marks the fee overdue.
+- Cut off on a phone: Unlink, the API keys and webhook tables, the rebate ladder's boxes.
+- An account with RM0 closes without a bank reference. A wrong IP or reply time gets a plain sentence. "Needs:" with nothing after it now says the setup is done.
+- An impersonation session nobody ended showed as open for ever; its token lasts 60 minutes, so the list now says it expired.
+- The primary storefront is the first Affiliates row, as the page says.
+
+**Same look.** `PageHeader`, `ActionMenu`, `useConfirm` and `formatDateTime` are new; `CardTable` replaces seven hand-written tables. The ten buttons on a reseller row became one Manage menu.
+
+**Checked.** In a browser on made-up partners, at 1440 and 390 px and partly in dark mode: every page and dialog opens with nothing cut off, and Escape and Cancel on each new question send no request. **Not checked:** the remove-domain question (the sample domains cannot be removed), a screen reader, and production data.
+
+## 2026-12-28: Hero Banner shows its pictures, and only PekanGame's (ADR-060, 2026-12-28 addendum)
+
+**Trigger.** The founder saw several live banners, some from other storefronts, and no picture of any.
+
+**Fixed.** The list and its three writes cover the PekanGame set only. Each row shows its picture at the storefront's 2:1 crop, where it leads, and Live, Scheduled, Ended or Hidden instead of the switch alone; the form previews the picture. The page uses `PageHeader` and `CardTable`. "Next order" no longer counts other brands' rows.
+
+**Checked.** Backend tests (another brand's slide is not listed and answers 404 to edit, hide and delete). In a browser on made-up banners at 1440 and 390 px: show, edit, delete with its question, a scheduled, a broken and a missing picture. **Not checked:** the page with production data, and a screen reader.

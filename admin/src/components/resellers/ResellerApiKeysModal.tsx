@@ -14,7 +14,12 @@ import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
+import { StatusText } from "@/components/orders/StatusText";
+import { useConfirm } from "@/components/common/useConfirm";
 import { ApiError } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/datetime";
 import { notify } from "@/components/ui/toast";
 import {
   listResellerApiKeys,
@@ -24,7 +29,6 @@ import {
   type ResellerRow,
   type ResellerApiKey,
 } from "@/lib/resellers";
-import { Textarea } from "@/components/ui/textarea";
 
 interface Props {
   isOpen: boolean;
@@ -32,16 +36,12 @@ interface Props {
   reseller: ResellerRow;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
 function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
   const [keys, setKeys] = useState<ResellerApiKey[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [issuing, setIssuing] = useState(false);
-  const [revokingId, setRevokingId] = useState<number | null>(null);
+  const { ask, confirmDialog } = useConfirm();
   const [freshPlainTextKey, setFreshPlainTextKey] = useState<string | null>(null);
   const [ipEditId, setIpEditId] = useState<number | null>(null);
   const [ipDraft, setIpDraft] = useState("");
@@ -103,17 +103,16 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
   }
 
   async function handleRevoke(key: ResellerApiKey) {
-    setRevokingId(key.id);
     try {
       await revokeResellerApiKey(reseller.id, key.id);
       notify.success("API key revoked");
       await refresh();
     } catch (err) {
       notify.error("Could not revoke key", err instanceof ApiError ? err.message : "Action failed.");
-    } finally {
-      setRevokingId(null);
     }
   }
+
+  const editing = keys?.find((k) => k.id === ipEditId);
 
   return (
     <div className="space-y-6">
@@ -124,7 +123,7 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
       {freshPlainTextKey && (
         <div className="space-y-2 rounded-lg border border-warning-ink/30 bg-warning-surface p-4">
           <p className="text-theme-xs font-medium text-warning-ink">
-            Copy this key now — it will never be shown again.
+            Copy this key now. It is shown only once.
           </p>
           <code className="block break-all rounded-md bg-surface px-3 py-2 text-theme-sm text-ink">
             {freshPlainTextKey}
@@ -137,110 +136,112 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
 
       <form onSubmit={handleIssue} className="space-y-3 rounded-lg border border-border p-4">
         <p className="text-theme-xs font-medium text-ink-muted">
-          Issue a new key — hand it to the reseller&apos;s own system as a Bearer token for the Reseller API.
+          Issue a key for the reseller&apos;s own system. It sends the key as a Bearer token with every API request.
         </p>
-        <div className="flex items-end gap-3">
-          <div className="flex-1">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-48 flex-1">
             <Label htmlFor="api_key_name">Label</Label>
             <Input id="api_key_name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Production key" required />
           </div>
-          <Button type="submit" size="small" disabled={issuing}>
-            {issuing ? "Issuing…" : "Issue Key"}
+          <Button type="submit" disabled={issuing}>
+            {issuing ? "Issuing…" : "Issue key"}
           </Button>
         </div>
       </form>
 
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full text-left text-theme-sm">
-          <thead className="bg-subtle">
-            <tr>
-              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Label</th>
-              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Last used</th>
-              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">IP allowlist</th>
-              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Status</th>
-              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {(keys ?? []).map((key) => (
-              <React.Fragment key={key.id}>
-                <tr>
-                  <td className="px-4 py-2 text-ink">{key.name}</td>
-                  <td className="px-4 py-2 text-ink-muted">
-                    {key.last_used_at ? formatDate(key.last_used_at) : "Never"}
-                    {key.last_used_ip && <span className="block text-theme-xs text-ink-subtle">from {key.last_used_ip}</span>}
-                  </td>
-                  <td className="px-4 py-2 text-ink-muted">
-                    {key.revoked_at ? (
-                      "—"
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => openIpEditor(key)}
-                        className="text-theme-xs text-cyan-ink hover:underline"
-                      >
-                        {key.allowed_ips.length === 0 ? "Any IP — restrict" : `${key.allowed_ips.length} IP${key.allowed_ips.length > 1 ? "s" : ""} — edit`}
-                      </button>
-                    )}
-                  </td>
-                  <td className="px-4 py-2">
-                    {key.revoked_at ? (
-                      <span className="text-danger-ink">Revoked {formatDate(key.revoked_at)}</span>
-                    ) : (
-                      <span className="text-success-ink">Active</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    {!key.revoked_at && (
-                      <Button type="button" size="small" severity="danger" disabled={revokingId === key.id} onClick={() => handleRevoke(key)}>
-                        {revokingId === key.id ? "…" : "Revoke"}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-                {ipEditId === key.id && (
-                  <tr className="bg-subtle">
-                    <td colSpan={5} className="px-4 py-3">
-                      <div className="space-y-2">
-                        <p className="text-theme-xs text-ink-muted">
-                          One IPv4/IPv6 address per line (or comma-separated). Empty = any IP. Exact match, no ranges.
-                        </p>
-                        <Textarea
-                          value={ipDraft}
-                          onChange={(e) => setIpDraft(e.target.value)}
-                          rows={4}
-                          placeholder={"203.0.113.7\n198.51.100.24"}
-                          className="font-mono text-theme-xs"
-                        />
-                        <div className="flex gap-2">
-                          <Button type="button" size="small" disabled={savingIps} onClick={() => handleSaveIps(key)}>
-                            {savingIps ? "Saving…" : "Save"}
-                          </Button>
-                          <Button type="button" size="small" variant="outlined" onClick={() => setIpEditId(null)}>
-                            Cancel
-                          </Button>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </React.Fragment>
-            ))}
-            {keys !== null && keys.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-ink-subtle">No API keys yet.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <CardTable
+        className=""
+        headers={["Label", "Last used", "Allowed IPs", "Status", ""]}
+        rows={keys ?? []}
+        empty={keys === null ? "Loading…" : "No API keys yet."}
+        cells={(key) => [
+          [TD_STRONG, key.name],
+          [
+            `${TD} whitespace-nowrap`,
+            <>
+              {key.last_used_at ? formatDateTime(key.last_used_at) : "Never"}
+              {key.last_used_ip && <span className="block text-theme-xs text-ink-subtle">from {key.last_used_ip}</span>}
+            </>,
+          ],
+          [
+            `${TD} whitespace-nowrap`,
+            key.revoked_at ? (
+              "—"
+            ) : (
+              <Button type="button" size="small" variant="outlined" onClick={() => openIpEditor(key)}>
+                {key.allowed_ips.length === 0 ? "Any IP" : `${key.allowed_ips.length} IP${key.allowed_ips.length > 1 ? "s" : ""}`} · Edit
+              </Button>
+            ),
+          ],
+          [
+            `${TD} whitespace-nowrap`,
+            key.revoked_at ? (
+              <>
+                <StatusText severity="danger">Revoked</StatusText>
+                <span className="block text-theme-xs text-ink-subtle">{formatDateTime(key.revoked_at)}</span>
+              </>
+            ) : (
+              <StatusText severity="success">Active</StatusText>
+            ),
+          ],
+          [
+            "px-5 py-4 text-right",
+            !key.revoked_at && (
+              <Button
+                type="button"
+                size="small"
+                variant="outlined"
+                severity="danger"
+                onClick={() =>
+                  ask({
+                    title: `Revoke ${key.name}?`,
+                    body: "The reseller's system stops working with this key at once. This cannot be undone; they need a new key to order through the API again.",
+                    confirmLabel: "Revoke key",
+                    danger: true,
+                    onConfirm: () => handleRevoke(key),
+                  })
+                }
+              >
+                Revoke
+              </Button>
+            ),
+          ],
+        ]}
+      />
+
+      {editing && !editing.revoked_at && (
+        <div className="space-y-3 rounded-lg border border-border bg-subtle p-4">
+          <div>
+            <Label htmlFor="api_key_ips">Allowed IPs for {editing.name}</Label>
+            <Textarea
+              id="api_key_ips"
+              value={ipDraft}
+              onChange={(e) => setIpDraft(e.target.value)}
+              rows={4}
+              placeholder={"203.0.113.7\n198.51.100.24"}
+              className="font-mono text-theme-xs"
+            />
+            <p className="mt-1 text-theme-xs text-ink-muted">One address per line, no ranges. Leave empty to allow any IP.</p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outlined" onClick={() => setIpEditId(null)}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={savingIps} onClick={() => handleSaveIps(editing)}>
+              {savingIps ? "Saving…" : "Save IPs"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {confirmDialog}
     </div>
   );
 }
 
 export default function ResellerApiKeysModal({ isOpen, onClose, reseller }: Props) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={<>{reseller.business_name} — API Keys</>} size="2xl">
+    <Modal open={isOpen} onClose={onClose} title={<>API keys: {reseller.business_name}</>} size="2xl">
       {isOpen && <Content key={reseller.id} reseller={reseller} />}
     </Modal>
   );

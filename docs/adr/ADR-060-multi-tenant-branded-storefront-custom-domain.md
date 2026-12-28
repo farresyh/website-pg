@@ -419,3 +419,11 @@ The absorb addendum keeps meta templates, OG image and schema toggles admin-cent
 - `default_og_image` is now read from the resolved brand's own `affiliate_seo_settings` row. The admin SEO Settings page still edits only the primary's row, so an affiliate storefront has no default share image (as before); a game page keeps the game's own `seo_og_image`, which is game art, not brand art.
 - Still admin-authored, not an affiliate field (the founder's 2026-08-31 rule stands). An editor for an affiliate's image is a later item, PRD §16 item 160.
 - Image spec for whoever makes one: 1200 × 630, PNG or JPG under ~300 KB, logo and text inside the central ~1000 × 520.
+
+### 2026-12-28 addendum: the admin banner page is the PekanGame set only
+
+PR-6 put every brand's hero slides in one table and gave each brand its own editor in the partner portal, but `/admin/hero-slides` kept listing all of them, unlabelled: on production 3 of the 6 live rows belonged to other storefronts. The tenant scope does nothing for an admin, so editing, hiding or deleting one of those rows worked, and a delete left its uploaded file behind. No storefront showed a wrong banner; the public read was always per brand.
+
+- `HeroSlide::global()` (`affiliate_id` null) is the set that page reads. Update, show/hide and delete answer 404 for a brand's own slide.
+- A brand's banner has one editor, the partner portal. An admin changes one through Impersonate on the Affiliates page, which is recorded.
+- Rejected: a storefront filter on the admin page. It would be a second editor for the same rows, without the portal's upload and clean-up.

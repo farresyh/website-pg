@@ -14,6 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
+import { CardTable, TD } from "@/components/tables/CardTable";
+import { formatDateTime } from "@/lib/datetime";
 import { rebateEntryLabel } from "@/lib/rebate";
 import { notify } from "@/components/ui/toast";
 import {
@@ -32,10 +34,6 @@ interface Props {
   onClose: () => void;
   reseller: ResellerRow;
   onCredited: () => void;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 const typeLabel: Record<string, string> = {
@@ -109,7 +107,7 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
       const row = await setResellerBalanceCap(reseller.id, balanceCapSen);
       setCap({ own: row.balance_cap_sen, effective: row.effective_balance_cap_sen });
       setCapRm(row.balance_cap_sen === null ? "" : String(row.balance_cap_sen / 100));
-      notify.success("Balance cap saved", row.balance_cap_sen === null ? "Using the platform default" : formatRm(row.balance_cap_sen));
+      notify.success("Balance cap saved", row.balance_cap_sen === null ? "Using the default" : formatRm(row.balance_cap_sen));
       onCredited();
     } catch (err) {
       notify.stickyError("Could not save the balance cap", err instanceof ApiError ? err.message : "Something went wrong.");
@@ -121,7 +119,7 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
   function handleSaveCap() {
     const sen = Math.round(parseFloat(capRm) * 100);
     if (!Number.isFinite(sen) || sen < 1) {
-      setError("Enter a valid balance cap, or use the platform default.");
+      setError("Enter a valid balance cap, or use the default.");
       return;
     }
     setError(null);
@@ -157,27 +155,27 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
 
       <div className="space-y-3 rounded-lg border border-border p-4">
         <p className="text-theme-xs font-medium text-ink-muted">
-          Balance cap — a top-up or manual credit that would take the balance above it is blocked. Currently{" "}
+          The most this balance can hold. A top-up or manual credit that would go above it is refused. Now{" "}
           <span className="font-semibold text-ink">{formatRm(cap.effective)}</span>
-          {cap.own === null ? " (platform default)." : " (set for this reseller)."}
+          {cap.own === null ? " (the default)." : " (set for this reseller)."}
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-40 flex-1">
             <Label htmlFor="wallet_cap">Cap for this reseller (RM)</Label>
-            <Input id="wallet_cap" inputMode="decimal" value={capRm} onChange={(e) => setCapRm(e.target.value)} placeholder="Platform default" />
+            <Input id="wallet_cap" inputMode="decimal" value={capRm} onChange={(e) => setCapRm(e.target.value)} placeholder="Default" />
           </div>
-          <Button type="button" size="small" disabled={savingCap} onClick={handleSaveCap}>
-            {savingCap ? "Saving…" : "Set Cap"}
+          <Button type="button" disabled={savingCap} onClick={handleSaveCap}>
+            {savingCap ? "Saving…" : "Set cap"}
           </Button>
-          <Button type="button" size="small" variant="outlined" disabled={savingCap || cap.own === null} onClick={() => saveCap(null)}>
-            Use platform default
+          <Button type="button" variant="outlined" disabled={savingCap || cap.own === null} onClick={() => saveCap(null)}>
+            Use the default
           </Button>
         </div>
       </div>
 
       <form onSubmit={handleCredit} className="space-y-3 rounded-lg border border-border p-4">
         <p className="text-theme-xs font-medium text-ink-muted">
-          Manual credit — for a top-up paid outside CHIP (e.g. direct bank transfer). Attach a receipt for audit.
+          Manual credit, for a top-up paid by direct bank transfer. Attach the receipt for the records.
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
@@ -200,62 +198,51 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
           <Input id="wallet_note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Bank transfer ref #..." />
         </div>
         <div className="flex justify-end">
-          <Button type="submit" size="small" disabled={submitting}>
-            {submitting ? "Crediting…" : "Credit Wallet"}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Crediting…" : "Credit wallet"}
           </Button>
         </div>
       </form>
 
       <div>
-        <p className="mb-2 text-theme-xs font-medium text-ink-muted">Ledger history</p>
-        <div className="overflow-hidden rounded-lg border border-border">
-          <div className="max-h-72 overflow-y-auto">
-            <table className="w-full text-left text-theme-sm">
-              <thead className="sticky top-0 bg-subtle">
-                <tr>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Date</th>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Type</th>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Amount</th>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Note / Receipt</th>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Reference</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {wallet.entries.data.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="px-4 py-2 text-ink-muted">{formatDate(entry.created_at)}</td>
-                    <td className="px-4 py-2 text-ink">{typeLabel[entry.type] ?? entry.type}</td>
-                    <td className={`px-4 py-2 font-medium ${entry.amount >= 0 ? "text-success-ink" : "text-danger-ink"}`}>
-                      {entry.amount >= 0 ? "+" : ""}
-                      {formatRm(entry.amount)}
-                    </td>
-                    <td className="px-4 py-2 text-ink-muted">
-                      {entry.reason ?? (entry.rebate ? rebateEntryLabel(entry.rebate) : "—")}
-                      {entry.receipt_name && (
-                        <Button
-                          type="button"
-                          size="small"
-                          variant="outlined"
-                          className="ml-2"
-                          disabled={downloading === entry.id}
-                          onClick={() => handleDownload(entry)}
-                        >
-                          {downloading === entry.id ? "…" : entry.receipt_name}
-                        </Button>
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-ink-muted">{entry.order_number ?? "—"}</td>
-                  </tr>
-                ))}
-                {wallet.entries.data.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-ink-subtle">No ledger entries yet.</td>
-                  </tr>
+        <CardTable
+          className=""
+          title={<h3 className="text-sm font-semibold text-ink">Balance history</h3>}
+          headers={["Date", "Type", "Amount", "Note or receipt", "Order"]}
+          rows={wallet.entries.data}
+          empty="No entries yet."
+          cells={(entry) => [
+            [`${TD} whitespace-nowrap`, formatDateTime(entry.created_at)],
+            [`${TD} text-ink`, typeLabel[entry.type] ?? entry.type],
+            [
+              `px-5 py-4 text-theme-sm font-medium whitespace-nowrap ${entry.amount >= 0 ? "text-success-ink" : "text-danger-ink"}`,
+              <>
+                {entry.amount >= 0 ? "+" : ""}
+                {formatRm(entry.amount)}
+              </>,
+            ],
+            [
+              TD,
+              <>
+                {entry.reason ?? (entry.rebate ? rebateEntryLabel(entry.rebate) : "—")}
+                {entry.receipt_name && (
+                  <Button
+                    type="button"
+                    size="small"
+                    variant="outlined"
+                    className="mt-1 block max-w-48 truncate"
+                    title={entry.receipt_name}
+                    disabled={downloading === entry.id}
+                    onClick={() => handleDownload(entry)}
+                  >
+                    {downloading === entry.id ? "…" : entry.receipt_name}
+                  </Button>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </>,
+            ],
+            [`${TD} whitespace-nowrap`, entry.order_number ?? "—"],
+          ]}
+        />
         {wallet.entries.last_page > 1 && (
           <div className="mt-3 flex items-center justify-between text-theme-xs text-ink-muted">
             <span>
@@ -290,7 +277,7 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
 
 export default function ResellerWalletModal({ isOpen, onClose, reseller, onCredited }: Props) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={<>{reseller.business_name} — Wallet</>} size="2xl">
+    <Modal open={isOpen} onClose={onClose} title={<>Wallet: {reseller.business_name}</>} size="2xl">
       {isOpen && <Content key={reseller.id} reseller={reseller} onCredited={onCredited} />}
     </Modal>
   );

@@ -9,18 +9,11 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  DataTable,
-  DataTableTableContainer,
-  DataTableTable,
-  DataTableTHead,
-  DataTableTHeadRow,
-  DataTableTHeadCell,
-  DataTableTBody,
-  DataTableRow,
-  DataTableCell,
-} from "@/components/ui/datatable";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
+import PageHeader from "@/components/common/PageHeader";
+import { StatusText } from "@/components/orders/StatusText";
 import { Button } from "@/components/ui/button";
+import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
@@ -35,21 +28,22 @@ import {
   updateHeroSlideStatus,
   deleteHeroSlide,
 } from "@/lib/hero-slides";
+import SlidePicture from "@/components/hero-slides/SlidePicture";
 import HeroSlideModal from "@/components/hero-slides/HeroSlideModal";
 import { Switch } from "@/components/ui/switch";
-import { KL_TIMEZONE } from "@/lib/date-range";
+import { formatDateTime } from "@/lib/datetime";
+import { heroSlideState } from "@/lib/hero-slide-state";
 
 export default function HeroSlidesPage() {
   const router = useRouter();
   const session = useClientSession();
-
 
   const [creating, setCreating] = useState(false);
   const [editingSlide, setEditingSlide] = useState<HeroSlide | null>(null);
 
   const list = useListQuery(session ? "hero-slides" : null, listHeroSlides);
   const slides = list.data;
-  const listError = listErrorMessage(list.error, "Could not load hero slides.");
+  const listError = listErrorMessage(list.error, "Could not load the banners.");
   const refresh = list.reload;
 
   useEffect(() => {
@@ -64,7 +58,7 @@ export default function HeroSlidesPage() {
   async function handleCreateSubmit(values: SaveHeroSlideValues) {
     if (!session) return;
     await createHeroSlide(values);
-    notify.success("Hero slide created");
+    notify.success("Banner created");
     setCreating(false);
     refresh();
   }
@@ -72,7 +66,7 @@ export default function HeroSlidesPage() {
   async function handleEditSubmit(values: SaveHeroSlideValues) {
     if (!session || !editingSlide) return;
     await updateHeroSlide(editingSlide.id, values);
-    notify.success("Hero slide updated");
+    notify.success("Banner updated");
     setEditingSlide(null);
     refresh();
   }
@@ -80,7 +74,7 @@ export default function HeroSlidesPage() {
   async function handleDelete() {
     if (!session || !editingSlide) return;
     await deleteHeroSlide(editingSlide.id);
-    notify.success("Hero slide deleted");
+    notify.success("Banner deleted");
     setEditingSlide(null);
     refresh();
   }
@@ -89,7 +83,7 @@ export default function HeroSlidesPage() {
     if (!session) return;
     try {
       await updateHeroSlideStatus(slide.id, !slide.is_active);
-      notify.success(slide.is_active ? "Hero slide hidden" : "Hero slide shown");
+      notify.success(slide.is_active ? "Banner hidden" : "Banner shown");
       list.mutate((prev) => prev.map((s) => (s.id === slide.id ? { ...s, is_active: !s.is_active } : s)));
     } catch (err) {
       notify.error("Could not update status", err instanceof ApiError ? err.message : "Action failed.");
@@ -100,15 +94,17 @@ export default function HeroSlidesPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-ink">Hero Banner</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            The storefront homepage&apos;s rotating hero banner — image, copy, and CTA links, editable without a code deploy.
-          </p>
-        </div>
-        <Button onClick={() => setCreating(true)}>Add Slide</Button>
-      </div>
+      <PageHeader
+        title="Hero Banner"
+        description="The rotating banner on the PekanGame home page. A storefront with no live banner of its own shows these too. Other brands set theirs in their own partner portal, under Storefront."
+        updatedAt={list.updatedAt}
+        onRefresh={list.reload}
+      >
+        <Button size="small" onClick={() => setCreating(true)}>
+          <PlusIcon />
+          Add banner
+        </Button>
+      </PageHeader>
 
       {listError && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
@@ -116,64 +112,45 @@ export default function HeroSlidesPage() {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
-        <div className="max-w-full overflow-x-auto">
-          <DataTable data={slides ?? []} dataKey="id" loading={list.loading}>
-            <DataTableTableContainer>
-              <DataTableTable>
-                <DataTableTHead className="border-b border-border">
-                  <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Order</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Title</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Schedule</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
-                  </DataTableTHeadRow>
-                </DataTableTHead>
-                <DataTableTBody className="divide-y divide-border">
-                  {({ item }) => {
-                    const slide = item as unknown as HeroSlide;
+      <CardTable
+        loading={list.loading}
+        empty={listError ? undefined : "No banners yet. Add one to fill the home page banner."}
+        headers={["Banner", "Order", "Schedule", "Status", "Show", "Actions"]}
+        rows={slides ?? []}
+        cells={(slide) => {
+          const name = slide.title || "Picture-only banner";
+          const state = heroSlideState(slide, list.updatedAt ?? new Date(0));
 
-                    return (
-                      <DataTableRow key={slide.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{slide.sort_order}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <span className="font-medium text-ink">
-                            {slide.title || <span className="italic text-ink-subtle">Asset-only banner</span>}
-                          </span>
-                          {slide.eyebrow && <p className="text-theme-xs text-ink-subtle">{slide.eyebrow}</p>}
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
-                          {slide.starts_at || slide.ends_at ? (
-                            <>
-                              {slide.starts_at ? new Date(slide.starts_at).toLocaleDateString("en-MY", { timeZone: KL_TIMEZONE }) : "—"}
-                              {" → "}
-                              {slide.ends_at ? new Date(slide.ends_at).toLocaleDateString("en-MY", { timeZone: KL_TIMEZONE }) : "—"}
-                            </>
-                          ) : (
-                            "Always on"
-                          )}
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Switch checked={slide.is_active} onChange={() => handleToggleStatus(slide)} />
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Button size="small" variant="outlined" onClick={() => setEditingSlide(slide)}>Edit</Button>
-                        </DataTableCell>
-                      </DataTableRow>
-                    );
-                  }}
-                </DataTableTBody>
-              </DataTableTable>
-            </DataTableTableContainer>
-          </DataTable>
-          {slides?.length === 0 && (
-            <p className="p-6 text-center text-sm text-ink-muted">
-              No hero slides yet — add one to populate the homepage banner.
-            </p>
-          )}
-        </div>
-      </div>
+          return [
+            [
+              TD_STRONG,
+              <div key="banner" className="flex items-center gap-4">
+                <SlidePicture key={slide.image_url} src={slide.image_url} className="w-28 shrink-0 sm:w-40" />
+                <div className="min-w-32">
+                  {name}
+                  {slide.eyebrow && <p className="text-theme-xs font-normal text-ink-muted">{slide.eyebrow}</p>}
+                  {slide.primary_cta_href && <p className="break-all text-theme-xs font-normal text-ink-muted">Opens {slide.primary_cta_href}</p>}
+                </div>
+              </div>,
+            ],
+            [TD, slide.sort_order],
+            [
+              `${TD} whitespace-nowrap`,
+              slide.starts_at || slide.ends_at ? (
+                <>
+                  {slide.starts_at && <span className="block">From {formatDateTime(slide.starts_at)}</span>}
+                  {slide.ends_at && <span className="block">Until {formatDateTime(slide.ends_at)}</span>}
+                </>
+              ) : (
+                "Always on"
+              ),
+            ],
+            ["px-5 py-4", <StatusText key="status" severity={state.severity}>{state.label}</StatusText>],
+            ["px-5 py-4", <Switch key="show" ariaLabel={`Show ${name}, order ${slide.sort_order}`} checked={slide.is_active} onChange={() => handleToggleStatus(slide)} />],
+            ["px-5 py-4", <Button key="edit" size="small" variant="outlined" onClick={() => setEditingSlide(slide)}>Edit</Button>],
+          ];
+        }}
+      />
 
       <HeroSlideModal
         isOpen={creating}

@@ -152,3 +152,7 @@ Decided with [ADR-139](./ADR-139-reseller-milestone-rebate.md) (founder, 2026-11
 7. **Not now:** filters, CSV export, a ZIP of receipts (8 attempts is the most any reseller has; add them when asked or when volume grows), an admin view (the backend query is written so the admin can reuse it), and an invoice (decision 8 stands; whether a reseller's top-up or order needs an e-Invoice is a question for the founder's accountant, recorded on PRD §16).
 
 **Consequence to track.** If a reseller or their accountant asks for an invoice or an export, the accountant's answer decides the document; the billing list's data is already what either would need.
+
+### 2026-12-28 addendum: no bank reference when nothing is refunded (decision 14)
+
+An account with nothing to refund sends no transfer, yet the form still asked for a bank reference, so an admin had to invent one. The reference is now required only when money goes back. `ResellerClosureService` decides that under the wallet lock, from the balance it is about to debit, not from what the form believed.

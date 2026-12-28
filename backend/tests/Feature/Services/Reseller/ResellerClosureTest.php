@@ -103,7 +103,7 @@ class ResellerClosureTest extends TestCase
     {
         $reseller = $this->funded(0);
 
-        $this->close($reseller)->assertOk()->assertJsonPath('refunded_sen', 0);
+        $this->close($reseller, ['bank_reference' => null])->assertOk()->assertJsonPath('refunded_sen', 0);
 
         $this->assertSame(0, LedgerEntry::query()->where('type', 'wallet_closure_refund')->count());
         $this->assertSoftDeleted('resellers', ['id' => $reseller->id]);
@@ -259,11 +259,13 @@ class ResellerClosureTest extends TestCase
         $this->assertSame(150_000, $this->balance($reseller));
     }
 
-    public function test_the_bank_reference_is_required(): void
+    public function test_the_bank_reference_is_required_when_money_goes_back(): void
     {
         $reseller = $this->funded(1_000);
 
         $this->close($reseller, ['bank_reference' => ''])->assertUnprocessable()->assertJsonValidationErrors('bank_reference');
+        $this->assertSame(1_000, $this->balance($reseller));
+        $this->assertNotSoftDeleted('resellers', ['id' => $reseller->id]);
     }
 
     public function test_the_preflight_lists_the_blockers_and_the_balance_without_changing_anything(): void

@@ -113,7 +113,7 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
             Cancel
           </Button>
           <Button type="submit" disabled={submitting}>
-            {submitting ? "Saving…" : editing ? "Save Tier" : "Create Tier"}
+            {submitting ? "Saving…" : editing ? "Save tier" : "Create tier"}
           </Button>
         </div>
       </form>
@@ -123,7 +123,7 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
 
 export default function ResellerTierFormModal({ isOpen, onClose, onSubmit, editing }: Props) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={editing ? `Edit ${editing.name}` : "Add Wallet Tier"} size="lg">
+    <Modal open={isOpen} onClose={onClose} title={editing ? `Edit ${editing.name}` : "Add wallet tier"} size="lg">
       {isOpen && <Fields key={editing?.id ?? "new"} onClose={onClose} onSubmit={onSubmit} editing={editing} />}
     </Modal>
   );

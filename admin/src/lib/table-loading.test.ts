@@ -49,7 +49,7 @@ test("every DataTable loading state comes from useListQuery", () => {
     const text = readFileSync(file, "utf8");
     if (!/<DataTable\b[^>]*\bloading=\{/.test(text)) continue;
     const viaHook = text.includes("useListQuery(");
-    const viaProp = /\bloading: boolean;/.test(text) && /<DataTable\b[^>]*\bloading=\{loading\}/.test(text);
+    const viaProp = /\bloading\??: boolean;/.test(text) && /<DataTable\b[^>]*\bloading=\{loading\}/.test(text);
     if (!viaHook && !viaProp) offenders.push(relative(SRC, file));
   }
   assert.deepEqual(offenders, [], "load the list through useListQuery and pass its `loading`");

@@ -35,6 +35,8 @@ export interface ResellerRow {
   effective_balance_cap_sen: number;
   /** ADR-133 decision 18: only on the list. */
   readiness?: Readiness | null;
+  /** ADR-073 2026-12-28 addendum: only on the list. */
+  topups?: ResellerTopups;
   /** ADR-133 decision 12: "on_file" = approved from an application still held; "none" = an internal account; "outside_system" = documents collected outside the system. */
   kyc: "on_file" | "none" | "outside_system";
   /** A self-serve account that pressed Pay and has not paid yet (ADR-133 2026-12-23 addendum). */
@@ -46,6 +48,26 @@ export interface ResellerRow {
   rebate_eligible: boolean;
   /** ADR-159 decision 17: may order in the portal before it opens for all. */
   portal_ordering_pilot: boolean;
+}
+
+/** One reseller's top-ups. The window is `TopupSummary.window_days`. */
+export interface ResellerTopups {
+  last_at: string | null;
+  last_sen: number | null;
+  window_sen: number;
+  window_count: number;
+  /** Top-ups started in the window that failed or expired. */
+  not_paid_count: number;
+  /** Whole days the balance lasts at the recent order pace; null = too few orders to say. */
+  days_left: number | null;
+}
+
+export interface TopupSummary {
+  window_days: number;
+  total_sen: number;
+  count: number;
+  resellers: number;
+  largest: { name: string; share_percent: number } | null;
 }
 
 export interface ResellerTier {
@@ -88,7 +110,13 @@ export interface ResellerStatusChange {
 }
 
 export function listResellers() {
-  return apiFetch<{ resellers: ResellerRow[]; portal_ordering_open: boolean; dormancy: { enabled: boolean; days: number } }>("/api/resellers");
+  return apiFetch<{
+    resellers: ResellerRow[];
+    /** Absent until the API follows a release. */
+    topup_summary?: TopupSummary;
+    portal_ordering_open: boolean;
+    dormancy: { enabled: boolean; days: number };
+  }>("/api/resellers");
 }
 
 /** ADR-142 decision 26: the detail carries every status change, newest first. */
@@ -142,7 +170,7 @@ export function getResellerCloseCheck(id: number) {
  * ADR-131 decisions 12-16 — the only way to remove a reseller (there is no DELETE). The refund
  * was sent by bank transfer first. Behind MFA step-up; api-client shows the prompt and retries.
  */
-export function closeReseller(id: number, values: { transferred_on: string; bank_reference: string }) {
+export function closeReseller(id: number, values: { transferred_on: string; bank_reference: string | null }) {
   return apiFetch<{ message: string; refunded_sen: number }>(`/api/resellers/${id}/close`, { method: "POST", body: values });
 }
 

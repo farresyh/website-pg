@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class AffiliateImpersonationSession extends Model
 {
+    /** The minted token lives this long: enough for a debugging session, short enough to not linger. */
+    public const TOKEN_TTL_MINUTES = 60;
+
     protected $fillable = [
         'affiliate_id',
         'admin_user_id',
@@ -47,6 +50,7 @@ class AffiliateImpersonationSession extends Model
 
     public function isActive(): bool
     {
-        return $this->ended_at === null;
+        // A session nobody ended is over once its token has expired.
+        return $this->ended_at === null && $this->started_at->gt(now()->subMinutes(self::TOKEN_TTL_MINUTES));
     }
 }

@@ -9,13 +9,16 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SimpleSelect } from "@/components/ui/select";
 import { StatusText } from "@/components/orders/StatusText";
 import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import { formatRm } from "@/lib/money";
 import { ApiError } from "@/lib/api-client";
 import { downloadRebateMonth, formatRebatePeriod, getRebateMonth, type RebateMonth } from "@/lib/rebate";
 
+const MONTHS = Array.from({ length: 12 }, (_, m) => ({ value: String(m + 1), label: new Date(2000, m, 1).toLocaleString("en-US", { month: "long" }) }));
 const stateSeverity = { available: "info", claimed: "success", expired: "secondary" } as const;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 
@@ -55,18 +58,14 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
   return (
     <div className="pt-4">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div className="flex items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <div>
             <Label htmlFor="rebate_year">Year</Label>
-            <input id="rebate_year" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-10 w-24 rounded-lg border border-border bg-surface px-3 text-theme-sm text-ink" />
+            <Input id="rebate_year" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="w-24" />
           </div>
           <div>
             <Label htmlFor="rebate_month">Month</Label>
-            <select id="rebate_month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-10 rounded-lg border border-border bg-surface px-3 text-theme-sm text-ink">
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>{new Date(2000, m - 1, 1).toLocaleString("en-US", { month: "long" })}</option>
-              ))}
-            </select>
+            <SimpleSelect options={MONTHS} value={String(month)} onChange={(v) => setMonth(Number(v))} className="w-40" />
           </div>
           {data && (
             <span className="mb-2.5">
@@ -74,7 +73,7 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
             </span>
           )}
         </div>
-        <Button variant="outlined" size="small" disabled={exporting} onClick={handleExport}>
+        <Button variant="outlined" disabled={exporting} onClick={handleExport}>
           {exporting ? "Exporting…" : "Export CSV"}
         </Button>
       </div>
@@ -117,14 +116,14 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
                   {r.adjusted && <span className="block text-theme-xs font-normal text-warning-ink">A reward was cut to the cap</span>}
                 </>,
               ],
-              [TD, formatRm(r.sales_sen)],
-              [TD, formatRm(r.profit_sen)],
+              [`${TD} whitespace-nowrap`, formatRm(r.sales_sen)],
+              [`${TD} whitespace-nowrap`, formatRm(r.profit_sen)],
               [TD, r.reached_step === 0 ? "—" : r.reached_step],
-              [TD, formatRm(r.cap_sen)],
-              [TD_STRONG, formatRm(r.entitlement_sen)],
-              [TD, formatRm(r.claimed_sen)],
-              [TD, formatRm(r.available_sen)],
-              [TD, formatRm(r.expired_sen)],
+              [`${TD} whitespace-nowrap`, formatRm(r.cap_sen)],
+              [`${TD_STRONG} whitespace-nowrap`, formatRm(r.entitlement_sen)],
+              [`${TD} whitespace-nowrap`, formatRm(r.claimed_sen)],
+              [`${TD} whitespace-nowrap`, formatRm(r.available_sen)],
+              [`${TD} whitespace-nowrap`, formatRm(r.expired_sen)],
             ]}
           />
 
@@ -144,8 +143,8 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
                 </>,
               ],
               [TD, <StatusText key="s" severity={stateSeverity[row.state]}>{row.state === "available" ? "waiting" : row.state === "expired" ? "lapsed" : "claimed"}</StatusText>],
-              [TD, `${formatRm(row.sales_sen)} / ${formatRm(row.profit_sen)}`],
-              [TD, `${formatRm(row.ladder_cumulative_sen)} / ${formatRm(row.cap_sen)}`],
+              [`${TD} whitespace-nowrap`, `${formatRm(row.sales_sen)} / ${formatRm(row.profit_sen)}`],
+              [`${TD} whitespace-nowrap`, `${formatRm(row.ladder_cumulative_sen)} / ${formatRm(row.cap_sen)}`],
               [TD, when(row.claimed_at)],
               [TD, when(row.expired_at)],
             ]}

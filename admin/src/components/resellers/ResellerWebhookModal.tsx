@@ -12,8 +12,11 @@ import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Tag } from "@/components/ui/tag";
+import { CardTable, TD } from "@/components/tables/CardTable";
+import { StatusText } from "@/components/orders/StatusText";
+import { useConfirm } from "@/components/common/useConfirm";
 import { ApiError } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/datetime";
 import { notify } from "@/components/ui/toast";
 import {
   getResellerWebhook,
@@ -33,16 +36,18 @@ interface Props {
   reseller: ResellerRow;
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
 const DELIVERY_SEVERITY: Record<ResellerWebhookDelivery["status"], "info" | "success" | "warn" | "danger"> = {
   pending: "info",
   delivered: "success",
   failed: "warn",
   exhausted: "danger",
+};
+
+const DELIVERY_LABEL: Record<ResellerWebhookDelivery["status"], string> = {
+  pending: "Waiting",
+  delivered: "Delivered",
+  failed: "Failed, will retry",
+  exhausted: "Gave up",
 };
 
 function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
@@ -53,6 +58,7 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [freshSecret, setFreshSecret] = useState<string | null>(null);
+  const { ask, confirmDialog } = useConfirm();
 
   function refresh() {
     return Promise.all([getResellerWebhook(reseller.id), listResellerWebhookDeliveries(reseller.id)])
@@ -85,7 +91,7 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
     run(async () => {
       const { secret } = await setResellerWebhook(reseller.id, url.trim());
       if (secret) setFreshSecret(secret);
-    }, "Could not save the endpoint.", "Webhook saved");
+    }, "Could not save the address.", "Webhook saved");
 
   const rotate = () =>
     run(async () => {
@@ -93,13 +99,13 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
       setFreshSecret(secret);
     }, "Could not rotate the secret.", "Secret rotated");
 
-  const toggle = () => run(() => setResellerWebhookActive(reseller.id, !webhook!.is_active), "Could not update the endpoint.", "Webhook updated");
+  const toggle = () => run(() => setResellerWebhookActive(reseller.id, !webhook!.is_active), "Could not update the webhook.", "Webhook updated");
 
   const remove = () =>
     run(async () => {
       await deleteResellerWebhook(reseller.id);
       setFreshSecret(null);
-    }, "Could not remove the endpoint.", "Webhook removed");
+    }, "Could not remove the webhook.", "Webhook removed");
 
   if (!loaded) return <p className="text-sm text-ink-subtle">Loading…</p>;
 
@@ -112,7 +118,7 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
       {freshSecret && (
         <div className="space-y-2 rounded-lg border border-warning-ink/30 bg-warning-surface p-4">
           <p className="text-theme-xs font-medium text-warning-ink">
-            Copy this signing secret now — it will never be shown again. Hand it to the reseller over a secure channel.
+            Copy this signing secret now. It is shown only once. Send it to the reseller privately.
           </p>
           <code className="block break-all rounded-md bg-surface px-3 py-2 text-theme-sm text-ink">
             {freshSecret}
@@ -124,15 +130,15 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
       )}
 
       <div className="space-y-3 rounded-lg border border-border p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-theme-xs font-medium text-ink-muted">
-            Delivery webhook — <code>order.delivered</code> / <code>order.failed</code> / <code>order.refunded</code>, signed{" "}
-            <code>X-Hub-Signature-256</code>.
+        <div className="flex items-start justify-between gap-4">
+          <p className="min-w-0 break-words text-theme-xs font-medium text-ink-muted">
+            We tell this address when an order is delivered, failed or refunded. Each message is signed in the{" "}
+            <code>X-Hub-Signature-256</code> header.
           </p>
-          {webhook && <Tag severity={webhook.is_active ? "success" : "secondary"}>{webhook.is_active ? "Active" : "Paused"}</Tag>}
+          {webhook && <StatusText severity={webhook.is_active ? "success" : "secondary"}>{webhook.is_active ? "Active" : "Paused"}</StatusText>}
         </div>
         <div>
-          <Label htmlFor="webhook_url">Endpoint URL (HTTPS)</Label>
+          <Label htmlFor="webhook_url">Address (HTTPS)</Label>
           <Input
             id="webhook_url"
             value={url}
@@ -147,17 +153,33 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
             disabled={busy || url.trim() === "" || url.trim() === (webhook?.url ?? "")}
             onClick={save}
           >
-            {webhook ? "Update URL" : "Save endpoint"}
+            {webhook ? "Update address" : "Save address"}
           </Button>
           {webhook && (
             <>
-              <Button type="button" size="small" variant="outlined" disabled={busy} onClick={rotate}>
-                Rotate secret
+              <Button type="button" size="small" variant="outlined" disabled={busy} onClick={() =>
+                ask({
+                  title: "Make a new signing secret?",
+                  body: "The current secret stops working at once. The reseller cannot check our messages until they put the new secret in their system.",
+                  confirmLabel: "Make new secret",
+                  danger: true,
+                  onConfirm: rotate,
+                })
+              }>
+                New secret
               </Button>
               <Button type="button" size="small" variant="outlined" disabled={busy} onClick={toggle}>
                 {webhook.is_active ? "Pause" : "Resume"}
               </Button>
-              <Button type="button" size="small" severity="danger" disabled={busy} onClick={remove}>
+              <Button type="button" size="small" variant="outlined" severity="danger" disabled={busy} onClick={() =>
+                ask({
+                  title: "Remove this webhook?",
+                  body: "The reseller's system no longer hears about its orders. Adding the address again makes a new secret. To stop it for a while, use Pause.",
+                  confirmLabel: "Remove webhook",
+                  danger: true,
+                  onConfirm: remove,
+                })
+              }>
                 Remove
               </Button>
             </>
@@ -165,41 +187,30 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full text-left text-theme-sm">
-          <thead className="bg-subtle">
-            <tr>
-              {["Event", "Order", "Status", "Attempts", "Last code", "When"].map((h) => (
-                <th key={h} className="px-4 py-2 text-theme-xs font-medium text-ink-muted">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {deliveries.map((d) => (
-              <tr key={d.id}>
-                <td className="px-4 py-2 font-mono text-theme-xs text-ink">{d.event}</td>
-                <td className="px-4 py-2 text-ink-muted">{d.order_number ?? "—"}</td>
-                <td className="px-4 py-2"><Tag severity={DELIVERY_SEVERITY[d.status]}>{d.status}</Tag></td>
-                <td className="px-4 py-2 text-ink-muted">{d.attempts}</td>
-                <td className="px-4 py-2 text-ink-muted">{d.last_response_code ?? "—"}</td>
-                <td className="px-4 py-2 text-ink-muted">{formatDate(d.created_at)}</td>
-              </tr>
-            ))}
-            {deliveries.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-ink-subtle">No deliveries yet.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <CardTable
+        className=""
+        title={<h3 className="text-sm font-semibold text-ink">Messages sent</h3>}
+        headers={["Event", "Order", "Status", "Tries", "Last answer", "When"]}
+        rows={deliveries}
+        empty="No messages sent yet."
+        cells={(d) => [
+          ["px-5 py-4 font-mono text-theme-xs text-ink", d.event],
+          [`${TD} whitespace-nowrap`, d.order_number ?? "—"],
+          [TD, <StatusText key="status" severity={DELIVERY_SEVERITY[d.status]}>{DELIVERY_LABEL[d.status]}</StatusText>],
+          [TD, d.attempts],
+          [TD, d.last_response_code ?? "—"],
+          [`${TD} whitespace-nowrap`, formatDateTime(d.created_at)],
+        ]}
+      />
+
+      {confirmDialog}
     </div>
   );
 }
 
 export default function ResellerWebhookModal({ isOpen, onClose, reseller }: Props) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={<>{reseller.business_name} — Delivery Webhook</>} size="2xl">
+    <Modal open={isOpen} onClose={onClose} title={<>Webhook: {reseller.business_name}</>} size="2xl">
       {isOpen && <Content key={reseller.id} reseller={reseller} />}
     </Modal>
   );

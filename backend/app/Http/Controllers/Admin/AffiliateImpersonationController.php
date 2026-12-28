@@ -29,9 +29,6 @@ use Illuminate\Validation\ValidationException;
  */
 class AffiliateImpersonationController extends Controller
 {
-    /** Minted tokens live this long — long enough for a debugging session, short enough to not linger. */
-    private const TOKEN_TTL_MINUTES = 60;
-
     public function index(): JsonResponse
     {
         $sessions = AffiliateImpersonationSession::query()
@@ -76,7 +73,7 @@ class AffiliateImpersonationController extends Controller
             ]);
         }
 
-        $expiresAt = now()->addMinutes(self::TOKEN_TTL_MINUTES);
+        $expiresAt = now()->addMinutes(AffiliateImpersonationSession::TOKEN_TTL_MINUTES);
         $newToken = $target->createToken(
             "impersonation:admin#{$request->user()->id}",
             ['impersonate'],

@@ -82,6 +82,16 @@ class AffiliateControllerTest extends TestCase
         $response->assertJsonPath('affiliates.0.subscription.status', 'active');
     }
 
+    public function test_index_puts_the_primary_storefront_first(): void
+    {
+        $this->actAsSuperAdmin();
+        $this->affiliate(['business_name' => 'AAA First By Name']);
+        $primary = Affiliate::query()->where('is_primary', true)->first() ?? $this->affiliate(['business_name' => 'ZZZ Primary', 'is_owned' => true, 'is_primary' => true]);
+        $primary->update(['business_name' => 'ZZZ Primary']);
+
+        $this->getJson('/api/affiliates')->assertOk()->assertJsonPath('affiliates.0.business_name', 'ZZZ Primary');
+    }
+
     public function test_index_and_show_carry_the_active_membership_count(): void
     {
         // ADR-080 decision 4: the affiliate form warns before Membership

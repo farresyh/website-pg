@@ -99,7 +99,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
       return;
     }
     if (willDisableMembershipWithMembers && !acknowledgeDisable) {
-      setError(`Tick the acknowledgement below — ${activeMemberCount} active member${activeMemberCount === 1 ? "" : "s"} will lose access.`);
+      setError(`Tick the box below first: ${activeMemberCount} active member${activeMemberCount === 1 ? "" : "s"} will lose access.`);
       return;
     }
 
@@ -133,7 +133,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
   }
 
   const tierOptions = [
-    { value: "", label: "— No tier (walk-in rate) —" },
+    { value: "", label: "No tier (standard price)" },
     ...tiers
       .filter((t) => t.is_active)
       .map((t) => ({ value: String(t.id), label: `${t.name} (${formatRm(t.monthly_fee_sen)}/mo, +${t.markup_percent}%)` })),
@@ -216,7 +216,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
             Our own brand
           </label>
           <p className="mt-1 text-theme-xs text-ink-muted">
-            An internal storefront — its margin books as our own money, and it may run consumer Membership. Leave off for a third-party affiliate.
+            A storefront we own: its profit is ours, and it can sell Membership. Leave off for a third-party affiliate.
           </p>
           {isOwned && (
             <label className="mt-3 flex items-center gap-2 text-theme-sm text-ink">
@@ -261,17 +261,17 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
           )}
           {isOwned && !membershipEnabled && (
             <p className="mt-2 rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">
-              Until you tick the box above, this storefront shows standard pricing only — member prices and the <code>/membership</code> section stay hidden, even with the global membership switch on (ADR-061 makes Membership a per-brand opt-in).
+              Until you tick the box above, this storefront shows standard prices only. Member prices and the <code>/membership</code> page stay hidden, even when Membership is on for the platform.
             </p>
           )}
           {willDisableMembershipWithMembers && (
             <div className="mt-3 rounded-lg bg-danger-surface px-3 py-2 text-theme-xs text-danger-ink">
               <p>
-                <strong>{activeMemberCount} active member{activeMemberCount === 1 ? "" : "s"}</strong> {activeMemberCount === 1 ? "belongs" : "belong"} to this brand. Turning Membership off stops them renewing and removes member pricing; once their session lapses they can no longer sign in to <code>/membership</code>. Existing memberships are left to expire — there is no automatic refund. Handle any refund manually.
+                <strong>{activeMemberCount} active member{activeMemberCount === 1 ? "" : "s"}</strong> {activeMemberCount === 1 ? "belongs" : "belong"} to this brand. Turning Membership off stops them renewing and removes member pricing; once their session lapses they can no longer sign in to <code>/membership</code>. Existing memberships run until they expire, with no automatic refund. Handle any refund manually.
               </p>
               <label className="mt-2 flex items-center gap-2 font-medium">
                 <input type="checkbox" className="accent-cyan-600" checked={acknowledgeDisable} onChange={(e) => setAcknowledgeDisable(e.target.checked)} />
-                I understand — turn Membership off for this brand
+                I understand, turn Membership off for this brand
               </label>
             </div>
           )}
@@ -306,7 +306,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
             Cancel
           </Button>
           <Button type="submit" disabled={submitting}>
-            {submitting ? "Saving…" : isEditing ? "Save Changes" : "Create Affiliate"}
+            {submitting ? "Saving…" : isEditing ? "Save changes" : "Create affiliate"}
           </Button>
         </div>
       </form>
@@ -316,7 +316,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
 
 export default function AffiliateFormModal({ isOpen, onClose, onSubmit, editing, tiers }: Props) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={editing !== null ? `Edit ${editing.business_name}` : "Add Affiliate"} size="2xl">
+    <Modal open={isOpen} onClose={onClose} title={editing !== null ? `Edit ${editing.business_name}` : "Add affiliate"} size="2xl">
       {isOpen && (
         <Fields
           key={editing?.id ?? "new"}
