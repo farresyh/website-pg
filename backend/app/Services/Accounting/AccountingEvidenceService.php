@@ -38,15 +38,6 @@ final class AccountingEvidenceService
     /** A written reason must say something; "n/a" is not a reason. */
     public const MIN_NOTE_LENGTH = 10;
 
-    /** Postings that move money in or out of the company; transfers and allocations stay inside it. */
-    private const POSTING_TYPES = [
-        EnvelopePostingType::Expense,
-        EnvelopePostingType::DirectorPaidExpense,
-        EnvelopePostingType::Funding,
-        EnvelopePostingType::Repayment,
-        EnvelopePostingType::Distribution,
-    ];
-
     /**
      * The month's real-money records with no usable proof: `proofsFor()`
      * with a problem. The close gate and the month-end pack read the same rows.
@@ -169,7 +160,7 @@ final class AccountingEvidenceService
 
         return match ($subject) {
             EvidenceSubject::EnvelopePosting => BudgetEnvelopePosting::query()
-                ->whereIn('type', array_map(fn (EnvelopePostingType $t) => $t->value, self::POSTING_TYPES))
+                ->whereIn('type', EnvelopePostingType::realMoney())
                 ->whereNull('reverses_posting_id')
                 // ADR-148 S18: a payout's posting carries no proof of its own; the proof is on the withdrawal.
                 ->whereNull('withdrawal_id')

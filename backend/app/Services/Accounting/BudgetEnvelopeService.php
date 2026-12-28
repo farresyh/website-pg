@@ -6,6 +6,7 @@ use App\Models\BudgetEnvelope;
 use App\Models\BudgetEnvelopeEntry;
 use App\Models\BudgetEnvelopePosting;
 use App\Models\Campaign;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -44,6 +45,8 @@ final class BudgetEnvelopeService
         // ADR-153 decision 5: a marketing voucher posting names its voucher and is written at most once per key.
         ?int $voucherId = null,
         ?string $idempotencyKey = null,
+        // ADR-083 2026-12-29 addendum, decision 6: why this is a second payment, not the same one typed twice.
+        ?string $duplicateReason = null,
     ): BudgetEnvelopePosting {
         $lines = array_map(fn (array $l) => ['budget_envelope_id' => (int) $l['budget_envelope_id'], 'amount_sen' => (int) $l['amount_sen']], $lines);
         $this->assertHeader($type, $counterparty, $fundType, $expenseCategory);
@@ -51,19 +54,25 @@ final class BudgetEnvelopeService
         if ($withdrawalId !== null && ($type !== EnvelopePostingType::Expense || $expenseCategory !== ExpenseCategory::Advertising || $campaignId !== null)) {
             $this->reject('withdrawal_id', 'A payout is an Advertising expense with no campaign.');
         }
-        if (($type === EnvelopePostingType::MarketingVoucher) !== ($voucherId !== null && $idempotencyKey !== null)) {
+        $isVoucher = $type === EnvelopePostingType::MarketingVoucher;
+        if ($isVoucher !== ($voucherId !== null) || ($isVoucher && $idempotencyKey === null)) {
             $this->reject('type', 'A marketing voucher posting is written by the voucher itself, with its voucher and key.');
         }
         $this->assertLines($type, $lines);
 
         return AccountingFileStore::storeThen($receipt, config('filesystems.accounting_disk'), 'accounting/budget-envelopes', $transactionDate,
-            fn (?string $receiptPath) => DB::transaction(function () use ($type, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, $campaignId, $withdrawalId, $voucherId, $idempotencyKey) {
+            fn (?string $receiptPath) => DB::transaction(function () use ($type, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, $campaignId, $withdrawalId, $voucherId, $idempotencyKey, $duplicateReason, $isVoucher) {
                 // A month close posts its own allocation while the month is still open, so this never blocks it.
                 AccountingPeriod::assertOpen($transactionDate, 'transaction_date');
                 $envelopes = $this->lockEnvelopes();
 
                 // Under the global envelope lock, so a retry or a racing sweep finds the first write.
-                if ($idempotencyKey !== null && ($existing = BudgetEnvelopePosting::query()->where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                $sent = [$type, $transactionDate, $description, $counterparty, $fundType, $expenseCategory, $referenceNo, $campaignId, $voucherId, $lines];
+                $existing = PaymentRecordGuard::replay(BudgetEnvelopePosting::class, $idempotencyKey, $receiptPath, fn (BudgetEnvelopePosting $p) => $isVoucher || $sent === [
+                    $p->type, $p->transaction_date->toDateString(), $p->description, $p->counterparty, $p->fund_type, $p->expense_category, $p->reference_no, $p->campaign_id, $p->voucher_id,
+                    $p->lines->map(fn (BudgetEnvelopeEntry $l) => ['budget_envelope_id' => $l->budget_envelope_id, 'amount_sen' => $l->amount_sen])->all(),
+                ], 'posting');
+                if ($existing !== null) {
                     return $existing->load('lines');
                 }
 
@@ -82,7 +91,16 @@ final class BudgetEnvelopeService
                     }
                 }
 
-                return $this->write($type, $amount, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, campaignId: $campaignId, withdrawalId: $withdrawalId, voucherId: $voucherId, idempotencyKey: $idempotencyKey);
+                // A payout has its own once-only record, the withdrawal.
+                $duplicateReason = ! $type->movesRealMoney() || $withdrawalId !== null ? null : PaymentRecordGuard::reasonFor(
+                    $this->livePostings()->where(['type' => $type->value, 'transaction_date' => $transactionDate, 'amount_sen' => $amount, 'counterparty' => $counterparty?->value]),
+                    $this->livePostings(),
+                    $referenceNo,
+                    $duplicateReason,
+                    'posting',
+                );
+
+                return $this->write($type, $amount, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, campaignId: $campaignId, withdrawalId: $withdrawalId, voucherId: $voucherId, idempotencyKey: $idempotencyKey, duplicateReason: $duplicateReason);
             }));
     }
 
@@ -263,7 +281,7 @@ final class BudgetEnvelopeService
         return match ($type) {
             EnvelopePostingType::Funding, EnvelopePostingType::ProfitAllocation, EnvelopePostingType::MarketingVoucher => array_sum($amounts),
             EnvelopePostingType::Transfer, EnvelopePostingType::DirectorPaidExpense => array_sum(array_filter($amounts, fn (int $a) => $a > 0)),
-            EnvelopePostingType::Expense, EnvelopePostingType::Repayment, EnvelopePostingType::Distribution => -$amounts[0],
+            EnvelopePostingType::Expense, EnvelopePostingType::Repayment, EnvelopePostingType::Distribution => -array_sum($amounts),
         };
     }
 
@@ -332,7 +350,9 @@ final class BudgetEnvelopeService
             EnvelopePostingType::ProfitAllocation => true,
             EnvelopePostingType::MarketingVoucher => count($lines) === 1,
             EnvelopePostingType::Transfer => count($lines) >= 2 && $positive !== [] && $negative !== [] && array_sum($amounts) === 0,
-            EnvelopePostingType::Expense, EnvelopePostingType::Repayment, EnvelopePostingType::Distribution => count($lines) === 1 && $negative !== [],
+            EnvelopePostingType::Expense, EnvelopePostingType::Distribution => count($lines) === 1 && $negative !== [],
+            // ADR-083 2026-12-29 addendum, decision 7: one bank debit can repay a director from several envelopes.
+            EnvelopePostingType::Repayment => $positive === [],
             EnvelopePostingType::DirectorPaidExpense => count($lines) === 2
                 && $envelopeIds[0] === $envelopeIds[1]
                 && count($positive) === 1 && count($negative) === 1
@@ -346,9 +366,19 @@ final class BudgetEnvelopeService
                 EnvelopePostingType::MarketingVoucher => 'A marketing voucher posting moves exactly one envelope.',
                 EnvelopePostingType::Transfer => 'A transfer takes money out of at least one envelope and puts the same total into another.',
                 EnvelopePostingType::DirectorPaidExpense => 'A director-paid expense is one envelope, the same amount in (the loan) and out (the expense).',
+                EnvelopePostingType::Repayment => 'A repayment only takes money out of envelopes.',
                 default => "A {$type->label()} takes money out of exactly one envelope.",
             });
         }
+    }
+
+    /** Real-money postings that were neither voided nor written to void another. */
+    private function livePostings(): Builder
+    {
+        return BudgetEnvelopePosting::query()
+            ->whereIn('type', EnvelopePostingType::realMoney())
+            ->whereNull('reverses_posting_id')
+            ->whereDoesntHave('reversal');
     }
 
     /**
@@ -385,6 +415,7 @@ final class BudgetEnvelopeService
         ?int $withdrawalId = null,
         ?int $voucherId = null,
         ?string $idempotencyKey = null,
+        ?string $duplicateReason = null,
     ): BudgetEnvelopePosting {
         $posting = BudgetEnvelopePosting::query()->create([
             'type' => $type->value,
@@ -398,6 +429,7 @@ final class BudgetEnvelopeService
             'withdrawal_id' => $withdrawalId,
             'voucher_id' => $voucherId,
             'idempotency_key' => $idempotencyKey,
+            'duplicate_reason' => $duplicateReason,
             'reference_no' => $referenceNo,
             'receipt_path' => $receiptPath,
             'reverses_posting_id' => $reversesPostingId,

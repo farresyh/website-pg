@@ -6,6 +6,7 @@ use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
 use App\Services\Accounting\PaidFrom;
+use App\Services\Accounting\PaymentRecordGuard;
 use App\Support\MalaysiaTime;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,6 +38,9 @@ class StoreBudgetEnvelopePostingRequest extends FormRequest
             'reference_no' => ['nullable', 'string', 'max:191'],
             // ADR-118 V12: a KOL fee payment's campaign; the service checks it is an Advertising expense.
             'campaign_id' => ['nullable', 'integer', 'exists:campaigns,id'],
+            // ADR-083 2026-12-29 addendum, decisions 5 and 6: the form's own key, and why a record like an earlier one is real.
+            'idempotency_key' => ['nullable', 'uuid'],
+            'duplicate_reason' => ['nullable', 'string', 'min:'.PaymentRecordGuard::MIN_REASON_LENGTH, 'max:500'],
             'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'lines' => ['required', 'array', 'min:1', 'max:20'],
             'lines.*.budget_envelope_id' => ['required', 'integer', 'exists:budget_envelopes,id'],
