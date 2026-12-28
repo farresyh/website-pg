@@ -3,215 +3,129 @@
 namespace Tests\Feature\Http\Controllers\Middleware;
 
 use App\Models\AdminUser;
+use App\Models\Order;
 use App\Models\Supplier;
-use App\Services\Supplier\SupplierAdapter;
-use App\Services\Supplier\SupplierOrderRequest;
-use App\Services\Supplier\SupplierResponse;
-use App\Services\Supplier\SupplierStatusCheckRequest;
-use App\Services\Supplier\ValidationNotSupportedException;
+use App\Models\SupplierProduct;
+use App\Models\SupplierRequestLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/**
- * ADR-054 (DEV-1/2, MUI-11) — Developer API Tester. Mirrors
- * SupplierControllerTest's fake-adapter pattern: an anonymous
- * SupplierAdapter rebound onto the container, not the real HTTP
- * client — call_type-prefix logging (decision 7) is covered instead
- * at the adapter level, see GamevionAdapterTest.
- */
+/** ADR-054 2026-12-28 addendum. On the real adapter, so what is asserted is what would reach the supplier. */
 class DeveloperToolControllerTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function actingAsAdmin(): AdminUser
-    {
-        $admin = AdminUser::factory()->create(['role' => 'super_admin']);
-        Sanctum::actingAs($admin);
+    private Supplier $supplier;
 
-        return $admin;
-    }
-
-    private function fullyConfiguredSupplier(bool $sandbox = true): Supplier
+    protected function setUp(): void
     {
-        // Digiflazz: Gamevion's v2 API has no sandbox mode (ADR-137), so it
-        // can never be live-fired with createOrder from here.
-        return Supplier::query()->create([
-            'name' => 'Digiflazz',
-            'slug' => 'digiflazz',
-            'currency' => 'IDR',
-            'api_config' => [
-                'base_url' => 'https://api.digiflazz.com',
-                'username' => 'secret-user',
-                'api_key' => 'secret-key',
-                'testing' => $sandbox,
-                'customer_no_separator' => '|',
-            ],
+        parent::setUp();
+        Http::preventStrayRequests();
+        // Production mode, as the live supplier is.
+        $this->supplier = Supplier::query()->updateOrCreate(['slug' => 'digiflazz'], [
+            'name' => 'Digiflazz', 'driver' => 'digiflazz', 'currency' => 'IDR', 'is_active' => true,
+            'api_config' => ['base_url' => 'https://digiflazz.test', 'username' => 'user', 'api_key' => 'secret-key', 'testing' => false, 'customer_no_separator' => '|'],
         ]);
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
     }
 
-    private function fakeAdapter(bool $success = true): SupplierAdapter
+    private function callApi(array $body, ?Supplier $supplier = null): TestResponse
     {
-        return new class($success) implements SupplierAdapter
-        {
-            public function __construct(private bool $success) {}
-
-            public function checkBalance(): SupplierResponse
-            {
-                return SupplierResponse::success(['balance' => 5000]);
-            }
-
-            public function listProducts(): SupplierResponse
-            {
-                return SupplierResponse::success([]);
-            }
-
-            public function createOrder(SupplierOrderRequest $request): SupplierResponse
-            {
-                return $this->success
-                    ? SupplierResponse::success(['supplier_ref' => 'GV-1', 'reference_number' => $request->referenceNumber])
-                    : SupplierResponse::failure('INVALID_PRODUCT', 'unknown product');
-            }
-
-            public function checkStatus(SupplierStatusCheckRequest $request): SupplierResponse
-            {
-                return SupplierResponse::success(['status' => 'delivered']);
-            }
-
-            public function validatePlayer(string $playerId, ?string $serverId): SupplierResponse
-            {
-                throw new ValidationNotSupportedException('Gamevion has no dedicated validation endpoint');
-            }
-        };
+        return $this->postJson('/api/middleware/developer-tools/run', ['supplier_id' => ($supplier ?? $this->supplier)->id, ...$body]);
     }
 
-    public function test_dry_run_never_resolves_an_adapter_and_previews_the_request(): void
+    private function fakeTransaction(string $status, string $rc): void
     {
-        $this->actingAsAdmin();
-        $supplier = $this->fullyConfiguredSupplier();
-
-        // Deliberately no supplier-adapter.digiflazz rebind — a dry-run
-        // must never touch the adapter layer at all (decision 3).
-        $response = $this->postJson('/api/middleware/developer-tools/test', [
-            'supplier_id' => $supplier->id,
-            'method' => 'createOrder',
-            'dry_run' => true,
-            'payload' => ['product_ref' => 'diamond-100', 'player_id' => '12345678'],
-        ])->assertOk();
-
-        $response->assertJsonPath('dry_run', true);
-        $this->assertSame('diamond-100', $response->json('request.productRef'));
-        $this->assertSame('12345678', $response->json('request.playerId'));
-        $this->assertStringStartsWith('DEVTEST-', $response->json('request.referenceNumber'));
+        Http::fake(['digiflazz.test/v1/transaction' => Http::response(['data' => ['status' => $status, 'rc' => $rc, 'message' => "Transaksi {$status}", 'sn' => 'SN-1', 'price' => 10000, 'sign' => 'abc']])]);
     }
 
-    public function test_rejects_a_call_against_a_not_fully_configured_supplier(): void
+    public function test_a_test_order_is_always_the_test_product_in_testing_mode(): void
     {
-        $this->actingAsAdmin();
-        $supplier = Supplier::query()->create([
-            'name' => 'Digiflazz', 'slug' => 'digiflazz', 'currency' => 'IDR',
-            'api_config' => ['base_url' => 'https://api.digiflazz.com'],
-        ]);
+        $this->fakeTransaction('Sukses', '00');
 
-        $response = $this->postJson('/api/middleware/developer-tools/test', [
-            'supplier_id' => $supplier->id,
-            'method' => 'checkBalance',
-            'dry_run' => true,
-        ]);
+        $reference = $this->callApi(['call' => 'test_order', 'case' => 'success', 'product_ref' => 'ML86', 'player_id' => '12345'])
+            ->assertOk()->assertJsonPath('outcome', 'success')->json('reference');
 
-        $response->assertStatus(422);
-        $this->assertStringContainsString('username', $response->json('errors.supplier.0'));
+        $this->assertMatchesRegularExpression('/^DEVTEST-[0-9A-Z]{26}$/', $reference);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $r) => $r['testing'] === true && $r['buyer_sku_code'] === 'xld10' && $r['customer_no'] === '087800001230' && $r['ref_id'] === $reference);
+        $this->assertSame(0, Order::query()->count());
+        $this->assertSame('dev_test_createOrder', SupplierRequestLog::query()->sole()->call_type);
     }
 
-    /**
-     * Decision 4's load-bearing safety rule: createOrder must never
-     * live-fire against a supplier that isn't confirmed sandbox/testing.
-     */
-    public function test_live_create_order_is_blocked_when_supplier_is_in_production_mode(): void
+    /** The one guard that holds even if Digiflazz ignored `testing`. */
+    public function test_no_test_order_is_sent_while_our_catalog_sells_the_test_code(): void
     {
-        $this->actingAsAdmin();
-        $supplier = $this->fullyConfiguredSupplier(sandbox: false);
-        $this->app->bind('supplier-adapter.digiflazz', fn () => $this->fakeAdapter());
+        SupplierProduct::query()->create(['supplier_id' => $this->supplier->id, 'external_ref' => 'xld10', 'name' => 'XL 10', 'price_sen' => 100, 'last_synced_at' => now()]);
 
-        $response = $this->postJson('/api/middleware/developer-tools/test', [
-            'supplier_id' => $supplier->id,
-            'method' => 'createOrder',
-            'dry_run' => false,
-            'payload' => ['product_ref' => 'diamond-100', 'player_id' => '12345678'],
-        ]);
-
-        $response->assertStatus(422);
-        $this->assertStringContainsString('production mode', $response->json('errors.method.0'));
-    }
-
-    public function test_live_create_order_succeeds_against_a_sandboxed_supplier(): void
-    {
-        $this->actingAsAdmin();
-        $supplier = $this->fullyConfiguredSupplier(sandbox: true);
-        $this->app->bind('supplier-adapter.digiflazz', fn () => $this->fakeAdapter());
-
-        $response = $this->postJson('/api/middleware/developer-tools/test', [
-            'supplier_id' => $supplier->id,
-            'method' => 'createOrder',
-            'dry_run' => false,
-            'payload' => ['product_ref' => 'diamond-100', 'player_id' => '12345678'],
-        ])->assertOk();
-
-        $response->assertJsonPath('dry_run', false);
-        $response->assertJsonPath('success', true);
-        $this->assertStringStartsWith('DEVTEST-', $response->json('data.reference_number'));
-    }
-
-    /** ADR-054 2026-12-27 addendum: a status check of a reference the supplier never saw buys it. */
-    public function test_live_check_status_is_blocked_when_supplier_is_in_production_mode(): void
-    {
-        Http::fake();
-        $this->actingAsAdmin();
-        $supplier = $this->fullyConfiguredSupplier(sandbox: false);
-
-        $response = $this->postJson('/api/middleware/developer-tools/test', [
-            'supplier_id' => $supplier->id,
-            'method' => 'checkStatus',
-            'dry_run' => false,
-            'payload' => ['supplier_ref' => 'NEVER-SEEN', 'product_ref' => 'diamond-100', 'player_id' => '12345678'],
-        ])->assertUnprocessable();
-
-        $this->assertStringContainsString('can place a real order', $response->json('errors.method.0'));
+        $this->callApi(['call' => 'test_order', 'case' => 'success'])->assertUnprocessable()->assertJsonValidationErrors('call');
         Http::assertNothingSent();
     }
 
-    /** checkBalance/listProducts/validatePlayer may live-fire regardless of sandbox mode. */
-    public function test_read_only_methods_may_live_fire_against_a_production_supplier(): void
+    public function test_a_waiting_test_order_can_be_asked_about_again_after_a_minute(): void
     {
-        $this->actingAsAdmin();
-        $supplier = $this->fullyConfiguredSupplier(sandbox: false);
-        $this->app->bind('supplier-adapter.digiflazz', fn () => $this->fakeAdapter());
+        $this->fakeTransaction('Pending', '03');
+        $body = ['call' => 'test_order', 'case' => 'pending_failed'];
+        $reference = $this->callApi($body)->assertJsonPath('outcome', 'pending')->json('reference');
 
-        $response = $this->postJson('/api/middleware/developer-tools/test', [
-            'supplier_id' => $supplier->id,
-            'method' => 'checkBalance',
-            'dry_run' => false,
-        ])->assertOk();
+        $this->callApi([...$body, 'reference' => $reference])->assertUnprocessable();
+        Http::assertSentCount(1);
 
-        $response->assertJsonPath('success', true);
-        $this->assertSame(5000, $response->json('data.balance'));
+        $this->travel(61)->seconds();
+        $this->callApi([...$body, 'reference' => $reference])->assertOk()->assertJsonPath('reference', $reference);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $r) => $r['ref_id'] === $reference && $r['customer_no'] === '087800001234' && $r['testing'] === true);
     }
 
-    public function test_validate_player_surfaces_a_not_supported_error_cleanly(): void
+    public function test_a_reference_of_a_real_order_is_refused(): void
     {
-        $this->actingAsAdmin();
-        $supplier = $this->fullyConfiguredSupplier();
-        $this->app->bind('supplier-adapter.digiflazz', fn () => $this->fakeAdapter());
+        $this->callApi(['call' => 'test_order', 'case' => 'success', 'reference' => 'REF-01MAY5GWCJDKPZ919FB85RJRZT'])->assertUnprocessable()->assertJsonValidationErrors('reference');
+        $this->callApi(['call' => 'createOrder'])->assertUnprocessable();
+        $this->callApi(['call' => 'checkStatus'])->assertUnprocessable();
+        Http::assertNothingSent();
+    }
 
-        $response = $this->postJson('/api/middleware/developer-tools/test', [
-            'supplier_id' => $supplier->id,
-            'method' => 'validatePlayer',
-            'dry_run' => false,
-            'payload' => ['player_id' => '12345678'],
-        ]);
+    public function test_the_price_list_is_searched_and_cut_short(): void
+    {
+        $rows = array_map(fn (int $i) => ['buyer_sku_code' => "ML{$i}", 'product_name' => "Diamonds {$i}", 'category' => 'Games', 'brand' => 'MOBILE LEGENDS', 'type' => 'Umum', 'price' => 1000 + $i, 'buyer_product_status' => true, 'seller_product_status' => true], range(1, 30));
+        Http::fake(['digiflazz.test/v1/price-list' => Http::response(['data' => $rows])]);
 
-        $response->assertStatus(422);
-        $this->assertStringContainsString('no dedicated validation endpoint', $response->json('errors.method.0'));
+        $this->callApi(['call' => 'products'])->assertOk()->assertJsonPath('data.total', 30)->assertJsonCount(20, 'data.shown');
+        $this->callApi(['call' => 'products', 'search' => 'ml30'])->assertOk()->assertJsonPath('data.matches', 1)->assertJsonPath('data.shown.0.productRef', 'ML30');
+    }
+
+    public function test_the_balance_is_read_and_a_silent_supplier_is_an_answer_not_a_crash(): void
+    {
+        Http::fake(['digiflazz.test/v1/cek-saldo' => Http::response(['data' => ['deposit' => 5000]]), 'digiflazz.test/v1/price-list' => fn () => throw new ConnectionException('timed out')]);
+
+        $this->callApi(['call' => 'balance'])->assertOk()->assertJsonPath('data.balance', 5000);
+        $this->callApi(['call' => 'products'])->assertOk()->assertJsonPath('outcome', 'failure')->assertJsonPath('error_code', 'no_answer');
+    }
+
+    public function test_only_what_a_supplier_has_can_be_tried(): void
+    {
+        $gamevion = Supplier::query()->updateOrCreate(['slug' => 'gamevion'], ['name' => 'Gamevion', 'driver' => 'gamevion', 'currency' => 'MYR', 'api_config' => ['base_url' => 'https://gamevion.test', 'api_key' => 'k']]);
+        $this->callApi(['call' => 'test_order', 'case' => 'success'], $gamevion)->assertUnprocessable()->assertJsonValidationErrors('call');
+
+        $gamevion->update(['api_config' => ['base_url' => 'https://gamevion.test']]);
+        $this->assertStringContainsString('api_key', $this->callApi(['call' => 'balance'], $gamevion)->assertUnprocessable()->json('errors.supplier.0'));
+
+        $listed = collect($this->getJson('/api/middleware/developer-tools')->assertOk()->json('data'))->keyBy('name');
+        $this->assertSame([true, true], [$listed['Digiflazz']['has_test_order'], $listed['Digiflazz']['is_configured']]);
+        $this->assertSame([false, false], [$listed['Gamevion']['has_test_order'], $listed['Gamevion']['is_configured']]);
+        Http::assertNothingSent();
+    }
+
+    public function test_only_a_super_admin_may_use_it(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
+
+        $this->getJson('/api/middleware/developer-tools')->assertForbidden();
+        $this->callApi(['call' => 'balance'])->assertForbidden();
     }
 }

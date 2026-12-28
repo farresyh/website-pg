@@ -90,12 +90,11 @@ Route::middleware('admin.role:super_admin')->prefix('middleware/request-logs')->
 // ADR-116 2026-11-14 addendum, decision 12 — read-only WhatsApp outbox.
 Route::middleware('admin.role:super_admin')->get('middleware/whatsapp-outbox', [WhatsAppOutboxController::class, 'index']);
 
-// ADR-054 (DEV-1/2, MUI-11) — Developer raw API tester. Super
-// Admin only, same boundary as every other supplier-facing screen
-// here; also the one screen in this area whose real (non-dry-run)
-// calls can reach a live supplier API on demand.
+// ADR-054: the API tester. Reads, and Digiflazz's own test order; it cannot
+// place a real one.
 Route::middleware('admin.role:super_admin')->prefix('middleware/developer-tools')->group(function () {
-    Route::post('/test', [DeveloperToolController::class, 'test']);
+    Route::get('/', [DeveloperToolController::class, 'index']);
+    Route::post('/run', [DeveloperToolController::class, 'run']);
 });
 
 // MID-1..6/SUPP-3 — Price Sync Stage 2: browse the raw Gamevion
