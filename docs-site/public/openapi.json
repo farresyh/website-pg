@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "PekanGame Reseller API",
-        "version": "1.8.0",
+        "version": "1.8.1",
         "description": "Order placement, order status, price list, and Purchase Balance for a PekanGame reseller account. Every request needs a Bearer API key issued by PekanGame \u2014 Authorization: Bearer <key>."
     },
     "servers": [
@@ -192,8 +192,8 @@
                                                             "available_at": null
                                                         },
                                                         {
-                                                            "code": "MLMY-86",
-                                                            "name": "86 Diamonds",
+                                                            "code": "MLMY-70",
+                                                            "name": "70 Diamonds",
                                                             "price_sen": 6300,
                                                             "available_at": "2026-11-22T17:30:00Z"
                                                         }
@@ -503,7 +503,7 @@
                                             "items": [
                                                 {
                                                     "order_number": "PG-7QK2M9X4RJ8T",
-                                                    "product_code": "MLMY-86",
+                                                    "product_code": "MLMY-70",
                                                     "player_id": "123456789",
                                                     "server_id": "2201",
                                                     "price_sen": 6300,
@@ -708,7 +708,7 @@
                                     "examples": [
                                         {
                                             "order_number": "PG-7QK2M9X4RJ8T",
-                                            "product_code": "MLMY-86",
+                                            "product_code": "MLMY-70",
                                             "player_id": "123456789",
                                             "server_id": "2201",
                                             "price_sen": 6300,
@@ -782,7 +782,7 @@
                                     "examples": [
                                         {
                                             "order_number": "PG-7QK2M9X4RJ8T",
-                                            "product_code": "MLMY-86",
+                                            "product_code": "MLMY-70",
                                             "player_id": "123456789",
                                             "server_id": "2201",
                                             "price_sen": 6300,
@@ -966,7 +966,7 @@
                                     "examples": [
                                         {
                                             "order_number": "PG-7QK2M9X4RJ8T",
-                                            "product_code": "MLMY-86",
+                                            "product_code": "MLMY-70",
                                             "player_id": "123456789",
                                             "server_id": "2201",
                                             "price_sen": 6300,
@@ -1160,7 +1160,7 @@
                         ],
                         "description": "The product code the order was placed with. `null` only when the\ngame no longer has a code in the catalogue.",
                         "examples": [
-                            "MLMY-86"
+                            "MLMY-70"
                         ]
                     },
                     "player_id": {
@@ -1276,7 +1276,7 @@
                         "type": "string",
                         "description": "A `packages[].code` from `GET /v1/catalog`.",
                         "examples": [
-                            "MLMY-86"
+                            "MLMY-70"
                         ],
                         "maxLength": 32
                     },

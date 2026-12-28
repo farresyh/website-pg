@@ -54,7 +54,7 @@ API Reference) plus three envelope fields, `event`, `event_id` and
 ```json
 {
   "order_number": "PG-7QK2M9X4RJ8T",
-  "product_code": "MLMY-86",
+  "product_code": "MLMY-70",
   "player_id": "123456789",
   "server_id": "2201",
   "price_sen": 6300,

@@ -34,7 +34,7 @@ class CatalogController extends Controller
             'checkout_input' => ['field' => 'server_id', 'options' => null, 'player_id_format' => 'numeric'],
             'packages' => [
                 ['code' => 'MLMY-14', 'name' => '14 Diamonds', 'price_sen' => 1200, 'available_at' => null],
-                ['code' => 'MLMY-86', 'name' => '86 Diamonds', 'price_sen' => 6300, 'available_at' => '2026-11-22T17:30:00Z'],
+                ['code' => 'MLMY-70', 'name' => '70 Diamonds', 'price_sen' => 6300, 'available_at' => '2026-11-22T17:30:00Z'],
             ],
         ]],
     ]])]

@@ -30,7 +30,7 @@ class PlaceOrderRequest extends FormRequest
             /**
              * A `packages[].code` from `GET /v1/catalog`.
              *
-             * @example MLMY-86
+             * @example MLMY-70
              */
             'product_code' => ['required', 'string', 'max:32'],
             /**
