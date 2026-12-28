@@ -28,7 +28,7 @@ class WebhookController extends Controller
         $reseller = $this->reseller($request);
 
         return response()->json([
-            'webhook' => ResellerWebhookPresenter::webhook($reseller->webhook),
+            'webhook' => ResellerWebhookPresenter::webhook($reseller->webhookFor($this->isTestMode($request))),
         ]);
     }
 
@@ -41,7 +41,7 @@ class WebhookController extends Controller
     {
         $reseller = $this->reseller($request);
 
-        $result = $this->webhooks->setEndpoint($reseller, $request->validated('url'));
+        $result = $this->webhooks->setEndpoint($reseller, $request->validated('url'), $this->isTestMode($request));
 
         return response()->json([
             'webhook' => ResellerWebhookPresenter::webhook($result['webhook']),
@@ -53,7 +53,7 @@ class WebhookController extends Controller
     public function rotateSecret(Request $request): JsonResponse
     {
         $reseller = $this->reseller($request);
-        $webhook = $reseller->webhook;
+        $webhook = $reseller->webhookFor($this->isTestMode($request));
 
         abort_if($webhook === null, 404, 'No webhook endpoint is configured.');
 
@@ -65,7 +65,7 @@ class WebhookController extends Controller
     public function updateStatus(UpdateWebhookStatusRequest $request): JsonResponse
     {
         $reseller = $this->reseller($request);
-        $webhook = $reseller->webhook;
+        $webhook = $reseller->webhookFor($this->isTestMode($request));
 
         abort_if($webhook === null, 404, 'No webhook endpoint is configured.');
 
@@ -79,7 +79,7 @@ class WebhookController extends Controller
     public function destroy(Request $request): Response
     {
         $reseller = $this->reseller($request);
-        $webhook = $reseller->webhook;
+        $webhook = $reseller->webhookFor($this->isTestMode($request));
 
         if ($webhook !== null) {
             $this->webhooks->remove($webhook);
@@ -92,7 +92,7 @@ class WebhookController extends Controller
     {
         $reseller = $this->reseller($request);
 
-        $page = $reseller->webhookDeliveries()
+        $page = $reseller->webhookDeliveriesFor($this->isTestMode($request))
             ->with('order:id,order_number')
             ->latest('id')
             ->paginate(self::DELIVERIES_PER_PAGE);

@@ -155,7 +155,7 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
         rows={keys ?? []}
         empty={keys === null ? "Loading…" : "No API keys yet."}
         cells={(key) => [
-          [TD_STRONG, key.name],
+          [TD_STRONG, <>{key.name}{key.is_test && <p className="text-theme-xs font-normal text-ink-muted">Test key</p>}</>],
           [
             `${TD} whitespace-nowrap`,
             <>

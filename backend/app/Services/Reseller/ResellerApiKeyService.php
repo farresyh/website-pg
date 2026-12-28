@@ -24,23 +24,27 @@ final class ResellerApiKeyService
 {
     private const KEY_PREFIX = 'pgrk_';
 
+    /** ADR-161 decision 1: for people to tell apart; `is_test` on the row is what decides. */
+    private const TEST_KEY_PREFIX = 'pgrk_test_';
+
     /**
      * @return array{key: ResellerApiKey, plainText: string}
      */
-    public function issue(Reseller $reseller, string $name): array
+    public function issue(Reseller $reseller, string $name, bool $isTest = false): array
     {
         // ADR-133 2026-12-23 addendum, decision 9: a self-serve account gets a key only once the
-        // founder has reviewed its documents. Accounts from the old flow were reviewed at approval.
-        $unreviewed = PartnerApplication::query()->where('reseller_id', $reseller->id)
+        // founder has reviewed its documents. A test key spends nothing real, so it does not wait (ADR-161). Accounts from the old flow were reviewed at approval.
+        $unreviewed = ! $isTest && PartnerApplication::query()->where('reseller_id', $reseller->id)
             ->where('self_serve', true)->whereNull('documents_reviewed_at')->exists();
         if ($unreviewed) {
-            throw ValidationException::withMessages(['name' => ['API keys open once we have reviewed your documents. We will let you know. To order before then, ask us to link your WhatsApp group to the ordering bot.']]);
+            throw ValidationException::withMessages(['name' => ['Live API keys open once we have reviewed your documents. We will let you know. Until then you can create a test key here, and place orders under New order.']]);
         }
 
-        $plainText = self::KEY_PREFIX.Str::random(48);
+        $plainText = ($isTest ? self::TEST_KEY_PREFIX : self::KEY_PREFIX).Str::random(48);
 
         $key = ResellerApiKey::query()->create([
             'reseller_id' => $reseller->id,
+            'is_test' => $isTest,
             'name' => $name,
             'key_hash' => $this->hash($plainText),
         ]);

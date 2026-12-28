@@ -5774,3 +5774,9 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Checked on production.** A sandbox order was delivered by the real queue worker, then deleted. One Digiflazz test order was refused with code 41: the production key cannot sign it. Our balance was the same before and after.
 
 **Built.** A Development Key field for Digiflazz, used by the test order only. **Not checked:** a test order with the real development key.
+
+## 2026-12-28: Test mode for partners (PRD §16 item 151, ADR-161)
+
+**Built.** A test key on the live API: play money that refills itself, eight player IDs that choose the outcome, its own limits and its own webhook endpoint. The portal's API keys page has a Live and a Test tab on the same two panels. The order object gains `is_test`. **Partner docs v1.8.0:** a new Testing page. A Test mode page in the portal was built and removed: test mode belongs to the API.
+
+**Found while tracing.** Live and test orders share one unique index on the idempotency key, so a key first used in a test would have made the same live order fail. The admin sandbox's "Delete all" would have deleted partners' test orders.

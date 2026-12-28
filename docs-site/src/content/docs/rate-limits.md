@@ -23,6 +23,12 @@ The API is rate-limited **per reseller account**, in two separate buckets:
 Separately, requests that fail authentication are limited per IP (20 per
 minute), then return `429 RATE_LIMITED`. A valid key is never blocked by this.
 
+## Test keys
+
+[Test keys](/testing/) have limits of their own, for your account: 20 orders per
+minute, 500 orders per day and 60 reads per minute. They never use up your live
+limits.
+
 ## Headers
 
 Every response to an authenticated request carries the state of the bucket

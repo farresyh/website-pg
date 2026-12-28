@@ -96,7 +96,7 @@ class Reseller extends Model
         $query->whereDoesntHave('partnerApplication', fn ($q) => $q->where('status', PartnerApplicationStatus::AwaitingPayment));
     }
 
-    /** ADR-074 decision 1: this account's Reseller API credentials. */
+    /** ADR-074 decision 1: this account's Reseller API credentials, live and test (`is_test`, ADR-161). */
     public function apiKeys(): HasMany
     {
         return $this->hasMany(ResellerApiKey::class);
@@ -108,16 +108,27 @@ class Reseller extends Model
         return $this->hasMany(WhatsAppGroup::class, 'owner_id')->where('owner_type', WhatsAppGroup::OWNER_RESELLER);
     }
 
-    /** ADR-084 PR-3 decision 4: this account's single delivery-webhook endpoint. */
+    /** ADR-084 PR-3 decision 4: this account's live delivery-webhook endpoint. */
     public function webhook(): HasOne
     {
-        return $this->hasOne(ResellerWebhook::class);
+        return $this->hasOne(ResellerWebhook::class)->where('is_test', false);
     }
 
-    /** ADR-084 PR-3 decision 4: the (order, event) delivery log behind the portal's dead-letter view. */
-    public function webhookDeliveries(): HasMany
+    /** ADR-161 decision 6: where the events of its own test orders go. */
+    public function testWebhook(): HasOne
     {
-        return $this->hasMany(ResellerWebhookDelivery::class);
+        return $this->hasOne(ResellerWebhook::class)->where('is_test', true);
+    }
+
+    public function webhookFor(bool $isTest): ?ResellerWebhook
+    {
+        return $isTest ? $this->testWebhook : $this->webhook;
+    }
+
+    /** ADR-084 PR-3 decision 4: the (order, event) delivery log behind the dead-letter view, for live or for test orders. */
+    public function webhookDeliveriesFor(bool $isTest): HasMany
+    {
+        return $this->hasMany(ResellerWebhookDelivery::class)->whereHas('order', fn ($q) => $q->where('is_test', $isTest));
     }
 
     /**

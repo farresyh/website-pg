@@ -30,4 +30,13 @@ abstract class Controller extends BaseController
 
         return $reseller;
     }
+
+    /**
+     * ADR-161 decision 7: keys and the webhook are managed by the same code for
+     * live and for tests. The route says which, never the request.
+     */
+    protected function isTestMode(Request $request): bool
+    {
+        return (bool) ($request->route()?->defaults['is_test'] ?? false);
+    }
 }

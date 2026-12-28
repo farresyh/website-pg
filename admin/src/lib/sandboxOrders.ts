@@ -13,6 +13,7 @@ export type SandboxScenario =
   | "pending_failed"
   | "needs_review"
   | "failed_refunded"
+  | "pending_failed_refunded"
   | "combo_partial"
   | "cutoff";
 
@@ -32,6 +33,7 @@ export const SANDBOX_SCENARIOS: ScenarioInfo[] = [
   { value: "pending_failed", label: "Waits, then failed", hint: "The supplier accepts, then says after a minute or two that it failed." },
   { value: "needs_review", label: "Needs review", hint: "The supplier's answer is unclear, so a person has to decide." },
   { value: "failed_refunded", label: "Failed, then refunded", hint: "The order fails, and the test balance gets its money back after a minute or two.", needs: "reseller" },
+  { value: "pending_failed_refunded", label: "Waits, then failed and refunded", hint: "The supplier accepts, then fails after a minute or two. The test balance gets its money back after that.", needs: "reseller" },
   { value: "combo_partial", label: "Partly delivered", hint: "The first part of the combo arrives and the rest fails.", needs: "combo" },
   { value: "cutoff", label: "Held by a supplier cutoff", hint: "The supplier is closed for its daily cutoff. The order waits two minutes, then delivers.", needs: "single" },
 ];
@@ -46,7 +48,8 @@ export function scenarioLabel(value: SandboxScenario | null | undefined): string
   return SANDBOX_SCENARIOS.find((s) => s.value === value)?.label ?? "Not set";
 }
 
-export type SandboxListItem = OrderListItem & { sandbox: { scenario: SandboxScenario } | null };
+/** `placed_via` is `reseller_api` for an order placed with a partner's own test key (ADR-161). */
+export type SandboxListItem = OrderListItem & { sandbox: { scenario: SandboxScenario } | null; placed_via: string };
 
 export interface SandboxOrderDetail extends OrderDetail {
   sandbox: {

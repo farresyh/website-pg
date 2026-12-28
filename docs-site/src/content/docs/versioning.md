@@ -32,6 +32,17 @@ The version number on this documentation (shown in the API Reference) is the
 
 ## Changelog
 
+### 2026-12 — v1.8.0
+
+Test mode, and one new response field; nothing removed or renamed.
+
+- A **test key** (`pgrk_test_`) works on the same API without charging or
+  delivering anything. The `player_id` chooses the result
+  ([Testing](/testing/)). Create one in the portal under **API Keys → Test**.
+- The `Order` object (responses and the webhook body) has `is_test`. It is
+  `false` for every order made with a live key.
+- Every response to an accepted test key has the header `X-Test-Mode: true`.
+
 ### 2026-12 — v1.7.1
 
 Documentation only; the API and the webhook did not change.

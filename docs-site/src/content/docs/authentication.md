@@ -19,10 +19,11 @@ the whole credential — keep it server-side, never ship it in a browser or app.
 
 ## Keys
 
-- A key looks like `pgrk_` followed by 48 random characters.
+- A live key looks like `pgrk_` followed by 48 random characters. A
+  [test key](/testing/) starts with `pgrk_test_`.
 - The **full key is shown once**, when it is issued. PekanGame stores only a
   hash — nobody can recover it later, so copy it immediately.
-- You can hold **up to 5 active keys** per account. Use separate keys per
+- You can hold **up to 5 active live keys** and 2 test keys per account. Use separate keys per
   integration or environment so you can revoke one without disrupting the rest.
   All of them share your account's [rate limits](/rate-limits/).
 - Manage keys yourself in the partner portal under **API Keys**, or ask
@@ -45,7 +46,7 @@ spot it.
 
 - An **empty list means "any IP"** — this is the default, so a serverless or
   shared-infra integration keeps working with no configuration.
-- Matching is **exact** (no CIDR ranges yet).
+- Matching is **exact** (no CIDR ranges yet), with up to 20 addresses per key.
 - Set it per key in the portal. The portal also shows each key's
   **last-used IP**, so you can confirm traffic is coming from where you expect.
 

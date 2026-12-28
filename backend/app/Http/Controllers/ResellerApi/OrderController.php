@@ -18,6 +18,7 @@ use App\Services\Reseller\ResellerCatalogService;
 use App\Services\Reseller\ResellerInactiveException;
 use App\Services\Reseller\ResellerOrderPlacementRequest;
 use App\Services\Reseller\ResellerOrderPlacementService;
+use App\Services\Sandbox\PartnerTestOrders;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\Response;
@@ -55,12 +56,14 @@ class OrderController extends Controller
         'wallet_refund' => null,
         'created_at' => '2026-09-10T09:14:52+00:00',
         'delivered_at' => '2026-09-10T09:15:07+00:00',
+        'is_test' => false,
     ];
 
     public function __construct(
         private readonly ResellerCatalogService $catalog,
         private readonly ResellerOrderPlacementService $placement,
         private readonly CheckoutInputValidator $checkoutInputValidator,
+        private readonly PartnerTestOrders $testOrders,
     ) {}
 
     #[Endpoint(
@@ -82,8 +85,7 @@ class OrderController extends Controller
         $reseller = $this->reseller($request);
         $data = $request->validated();
 
-        $query = Order::query()->real()
-            ->where('wallet_reseller_id', $reseller->id)
+        $query = Order::query()->ofResellerApi($reseller->id, $this->isTestMode($request))
             ->with(['game:id,reseller_code', 'package:id,denomination,catalog_code', 'walletRefunds'])
             ->orderByDesc('id');
 
@@ -105,7 +107,7 @@ class OrderController extends Controller
 
     #[Endpoint(
         title: 'Place an order',
-        description: 'Charges your Purchase Balance and submits the order for fulfilment. Send a fresh `idempotency_key` (UUID) per logical order: a replay with the **same** key and payload returns the original order with HTTP 200 and an `Idempotent-Replayed: true` header; the **same** key with a different payload is a 409 conflict. `player_id` and `server_id` must meet the game\'s `checkout_input` contract from the catalogue, or the order is refused with `VALIDATION_FAILED` and nothing is charged. Optional `max_price_sen` caps the charge: if your current price is above it, the order is refused with `PRICE_CHANGED` (`details.current_price_sen`) and nothing is charged; a lower current price is charged as is. Omit it to accept the current price. It is not part of the idempotency payload.',
+        description: 'Charges your Purchase Balance and submits the order for fulfilment. Send a fresh `idempotency_key` (UUID) per logical order: a replay with the **same** key and payload returns the original order with HTTP 200 and an `Idempotent-Replayed: true` header; the **same** key with a different payload is a 409 conflict. `player_id` and `server_id` must meet the game\'s `checkout_input` contract from the catalogue, or the order is refused with `VALIDATION_FAILED` and nothing is charged. Optional `max_price_sen` caps the charge: if your current price is above it, the order is refused with `PRICE_CHANGED` (`details.current_price_sen`) and nothing is charged; a lower current price is charged as is. Omit it to accept the current price. It is not part of the idempotency payload. With a test key nothing real is charged or delivered, and `player_id` must be one of the test player IDs.',
     )]
     #[Response(status: 201, description: 'The order was placed.', type: self::ORDER_TYPE, examples: [self::ORDER_EXAMPLE])]
     #[Response(status: 200, description: 'Idempotent replay — the original order (also carries `Idempotent-Replayed: true`).', type: self::ORDER_TYPE, examples: [self::ORDER_EXAMPLE])]
@@ -137,6 +139,8 @@ class OrderController extends Controller
         }
 
         try {
+            $scenario = $this->isTestMode($request) ? $this->testOrders->prepare($reseller, $package, $data['player_id']) : null;
+
             $result = $this->placement->placeOrder($reseller, new ResellerOrderPlacementRequest(
                 playerId: $data['player_id'],
                 serverId: $data['server_id'] ?? null,
@@ -150,6 +154,7 @@ class OrderController extends Controller
                 supplierId: $package->supplier_id,
                 payloadHash: ResellerOrderPlacementRequest::hashPayload($data['product_code'], $data['player_id'], $data['server_id'] ?? null),
                 maxPriceSen: isset($data['max_price_sen']) ? (int) $data['max_price_sen'] : null,
+                scenario: $scenario,
             ));
         } catch (ResellerInactiveException $e) {
             throw ResellerApiException::resellerInactive($e->getMessage());
@@ -184,9 +189,8 @@ class OrderController extends Controller
     {
         $reseller = $this->reseller($request);
 
-        $order = Order::query()->real()
+        $order = Order::query()->ofResellerApi($reseller->id, $this->isTestMode($request))
             ->where('order_number', $orderNumber)
-            ->where('wallet_reseller_id', $reseller->id)
             ->first();
 
         if ($order === null) {

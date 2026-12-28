@@ -121,6 +121,7 @@ return [
         'redis:whatsapp-reply' => 60,
         // ADR-160: test orders are served last, so a wait there is normal.
         'redis:sandbox' => 900,
+        'redis:reseller-test-webhooks' => 900,
     ],
 
     /*
@@ -369,7 +370,8 @@ return [
         // job's own 10s HTTP timeout + 5s connect timeout.
         'supervisor-reseller-webhooks' => [
             'connection' => 'redis',
-            'queue' => ['reseller-webhooks'],
+            // ADR-161: a test event waits for every live one, and needs no worker of its own.
+            'queue' => ['reseller-webhooks', 'reseller-test-webhooks'],
             'balance' => 'off',
             'maxProcesses' => 1,
             'maxTime' => 0,

@@ -10,7 +10,7 @@ fallback.
 
 ## Setup
 
-In the partner portal, under **API Keys → Delivery webhook**:
+In the partner portal, under **API Keys → Live → Delivery webhook**:
 
 1. Enter your endpoint **URL** (must be HTTPS).
 2. Copy the **signing secret** — it is shown **once**. Store it as a server
@@ -20,6 +20,9 @@ In the partner portal, under **API Keys → Delivery webhook**:
    result.
 
 PekanGame support can also set this for you.
+
+This endpoint gets live orders only. Test orders go to a
+[test endpoint](/testing/#test-webhook) with its own secret.
 
 Events cover **every order on your account**, not only those placed through this
 API. An order placed another way, in the portal or by the WhatsApp bot, has an
@@ -62,6 +65,7 @@ API Reference) plus three envelope fields, `event`, `event_id` and
   "created_at": "2026-09-10T09:14:52+00:00",
   "held_until": null,
   "delivered_at": "2026-09-10T09:15:07+00:00",
+  "is_test": false,
   "event": "order.delivered",
   "event_id": "b3d1c2a4-5e6f-4708-9a1b-2c3d4e5f6071",
   "occurred_at": "2026-09-10T09:15:08+00:00"

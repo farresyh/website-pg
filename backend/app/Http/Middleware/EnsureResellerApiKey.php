@@ -84,7 +84,14 @@ class EnsureResellerApiKey
 
         $request->attributes->set('reseller', $reseller);
 
-        return $next($request);
+        $response = $next($request);
+
+        // ADR-161 decision 2: on every answer, an error too, so a test key left in a live system shows.
+        if ($key->is_test) {
+            $response->headers->set('X-Test-Mode', 'true');
+        }
+
+        return $response;
     }
 
     /**

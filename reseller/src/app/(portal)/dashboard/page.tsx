@@ -66,8 +66,8 @@ function ResellerDashboard({ hello }: { hello: string }) {
     Promise.all([
       getWallet(session.token),
       getResellerProfile(session.token),
-      listApiKeys(session.token),
-      getWebhook(session.token),
+      listApiKeys(session.token, "live"),
+      getWebhook(session.token, "live"),
       listOrders(session.token, "reseller", { per_page: RECENT }),
     ])
       .then(([wallet, profile, keys, webhook, orders]) => setData({ wallet, profile, keys, webhook: webhook.webhook, orders: orders.data }))

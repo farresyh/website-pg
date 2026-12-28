@@ -1,14 +1,13 @@
 "use client";
 
 /**
- * ADR-084 PR-3 decision 4/10: self-service delivery-webhook management,
- * folded into the API Keys screen (decision 10 — "extend the existing
- * API Keys area", not a new nav item). Endpoint URL, signing secret
- * (shown once, rotatable), pause toggle, and the dead-letter delivery
- * log. Mirrors the plaintext-once pattern of the API-keys block above it.
+ * ADR-084 PR-3 decision 4/10: the delivery webhook. Endpoint URL, signing
+ * secret (shown once, rotatable), pause toggle and the delivery log. One
+ * panel for both sides, like ApiKeysPanel (ADR-161 decision 6): the test
+ * endpoint has its own URL and secret.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
@@ -19,6 +18,7 @@ import {
   setWebhookActive,
   deleteWebhook,
   listWebhookDeliveries,
+  type IntegrationMode,
   type ResellerWebhook,
   type ResellerWebhookDelivery,
 } from "@/lib/reseller-portal";
@@ -34,7 +34,7 @@ const DELIVERY_SEVERITY: Record<ResellerWebhookDelivery["status"], string> = {
   exhausted: "danger",
 };
 
-export default function WebhookPanel() {
+export default function WebhookPanel({ mode }: { mode: IntegrationMode }) {
   const [webhook, setWebhookState] = useState<ResellerWebhook | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [deliveries, setDeliveries] = useState<ResellerWebhookDelivery[]>([]);
@@ -43,11 +43,11 @@ export default function WebhookPanel() {
   const [busy, setBusy] = useState(false);
   const [freshSecret, setFreshSecret] = useState<string | null>(null);
 
-  function refresh() {
+  const refresh = useCallback(() => {
     const session = getClientSession();
     if (!session) return;
 
-    return Promise.all([getWebhook(session.token), listWebhookDeliveries(session.token)])
+    return Promise.all([getWebhook(session.token, mode), listWebhookDeliveries(session.token, mode)])
       .then(([{ webhook: hook }, page]) => {
         setWebhookState(hook);
         setUrl(hook?.url ?? "");
@@ -55,11 +55,11 @@ export default function WebhookPanel() {
       })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load the webhook."))
       .finally(() => setLoaded(true));
-  }
+  }, [mode]);
 
   useEffect(() => {
     refresh();
-  }, []);
+  }, [refresh]);
 
   function run(fn: () => Promise<unknown>, fallback: string, success?: string) {
     const session = getClientSession();
@@ -77,27 +77,27 @@ export default function WebhookPanel() {
   const save = () =>
     run(async () => {
       const session = getClientSession()!;
-      const { secret } = await setWebhook(session.token, url.trim());
+      const { secret } = await setWebhook(session.token, mode, url.trim());
       if (secret) setFreshSecret(secret);
     }, "Could not save the endpoint.", "Webhook saved");
 
   const rotate = () =>
     run(async () => {
       const session = getClientSession()!;
-      const { secret } = await rotateWebhookSecret(session.token);
+      const { secret } = await rotateWebhookSecret(session.token, mode);
       setFreshSecret(secret);
     }, "Could not rotate the secret.", "Secret rotated");
 
   const toggle = () =>
     run(async () => {
       const session = getClientSession()!;
-      await setWebhookActive(session.token, !webhook!.is_active);
+      await setWebhookActive(session.token, mode, !webhook!.is_active);
     }, "Could not update the endpoint.", "Webhook updated");
 
   const remove = () =>
     run(async () => {
       const session = getClientSession()!;
-      await deleteWebhook(session.token);
+      await deleteWebhook(session.token, mode);
       setFreshSecret(null);
     }, "Could not remove the endpoint.", "Webhook removed");
 
@@ -105,10 +105,13 @@ export default function WebhookPanel() {
 
   return (
     <div className="mt-10">
-      <h2 className="mb-1 text-lg font-semibold text-ink">Delivery webhook</h2>
+      <h2 className="mb-1 text-lg font-semibold text-ink">{mode === "test" ? "Test webhook" : "Delivery webhook"}</h2>
       <p className="mb-4 text-sm text-ink-subtle">
         We POST <code>order.delivered</code> / <code>order.failed</code> / <code>order.refunded</code> to your endpoint,
-        signed with <code>X-Hub-Signature-256</code>. Polling the order stays available as a fallback.
+        signed with <code>X-Hub-Signature-256</code>.{" "}
+        {mode === "test"
+          ? "Test orders only ever go to this endpoint, with its own secret. They are never sent to your live one."
+          : "Polling the order stays available as a fallback."}
       </p>
 
       {error && <ErrorNote message={error} />}
