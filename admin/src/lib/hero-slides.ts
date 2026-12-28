@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api-client";
 
 /**
+ * The PekanGame banner set (the API leaves out other storefronts' own banners).
  * Hero Banner / Campaign management (see docs/prd.md §15 "Storefront" row).
  * Deliberately separate from a future Promotions feature (founder
  * decision, 2026-07-26) — a hero slide is marketing copy an admin

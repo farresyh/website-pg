@@ -23,13 +23,18 @@ use Illuminate\Http\JsonResponse;
  * HeroSlideController, the public read-only sibling) to keep the
  * "public routes live in a controller with no admin actions at all"
  * discipline consistent across the codebase.
+ *
+ * Only the PekanGame set (`HeroSlide::global()`): every brand's slides share
+ * the table and the tenant scope does nothing for an admin, so each action
+ * names the set itself. A brand's own slide is a 404 here; it is edited in
+ * that brand's partner portal, which also cleans up its uploaded file.
  */
 class HeroSlideController extends Controller
 {
     public function index(): JsonResponse
     {
         return response()->json(
-            HeroSlide::query()->orderBy('sort_order')->orderBy('id')->get(),
+            HeroSlide::query()->global()->orderBy('sort_order')->orderBy('id')->get(),
         );
     }
 
@@ -43,6 +48,7 @@ class HeroSlideController extends Controller
 
     public function update(SaveHeroSlideRequest $request, HeroSlide $heroSlide): JsonResponse
     {
+        $this->assertGlobal($heroSlide);
         $heroSlide->update($request->validated());
         PublicHeroSlideController::forgetCache();
 
@@ -51,6 +57,7 @@ class HeroSlideController extends Controller
 
     public function updateStatus(UpdateHeroSlideStatusRequest $request, HeroSlide $heroSlide): JsonResponse
     {
+        $this->assertGlobal($heroSlide);
         $heroSlide->update(['is_active' => $request->validated('is_active')]);
         PublicHeroSlideController::forgetCache();
 
@@ -59,9 +66,15 @@ class HeroSlideController extends Controller
 
     public function destroy(HeroSlide $heroSlide): JsonResponse
     {
+        $this->assertGlobal($heroSlide);
         $heroSlide->delete();
         PublicHeroSlideController::forgetCache();
 
         return response()->json(null, 204);
+    }
+
+    private function assertGlobal(HeroSlide $slide): void
+    {
+        abort_unless($slide->affiliate_id === null, 404);
     }
 }
