@@ -5691,3 +5691,11 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 - **2 of 2:** #1275 (merge `8b97a01f`): #1271, #1272, #1273. Live by 03:07 Malaysia.
 
 **Verified on production (read-only):** the three migrations ran; health went from degraded to ok; the Philippine rate was published at 02:35 through GCash on the new code's first run, and QR Ph was hidden at 02:50 after its second failure; no new failed job (228); the live sign-in page sends its cookie request and the API answers it; portal ordering is closed with no pilot reseller. **Not yet seen:** a real reseller signing in, or a Philippine customer paying.
+
+## 2026-12-28 — The first real portal order, and the partner docs for opening (PRD §16 item 239, ADR-159 step 4)
+
+**The founder's order, read on production:** 14 Diamonds, MLBB Malaysia, on the founder's own reseller account. One wallet debit, a matching balance, one supplier reference, delivered. It took 4 h 13 min: Digiflazz took the order within a second and answered "Pending" to every check after it. The order waited on the same reference, as designed (ADR-102). Seven earlier orders of the same product took under 30 seconds.
+
+**Partner docs (v1.7.1):** the introduction, webhooks and changelog pages say that orders can be placed in the portal. No API change.
+
+**Decided:** the founder messages the five resellers in person (ADR-159, 2026-12-28 addendum).

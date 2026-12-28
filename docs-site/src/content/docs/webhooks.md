@@ -22,7 +22,7 @@ In the partner portal, under **API Keys → Delivery webhook**:
 PekanGame support can also set this for you.
 
 Events cover **every order on your account**, not only those placed through this
-API. An order placed another way, such as by the WhatsApp bot, has an
+API. An order placed another way, in the portal or by the WhatsApp bot, has an
 `order_number` your system has not seen: ignore it, or look it up with
 `GET /v1/orders/{order_number}`.
 

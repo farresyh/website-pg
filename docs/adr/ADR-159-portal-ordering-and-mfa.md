@@ -84,3 +84,7 @@ Ordering stayed out of the portal while every reseller was made by an admin. Sig
 - **The ID check runs on the server for every order (decision 14).** An ID that passed in the last 30 minutes, the storefront's window, is not sent to the provider again.
 - **A retry is answered before anything else is judged (decision 12):** it returns its order even if the package was withdrawn or ordering was closed in between.
 - **The switch (decision 17)** is `resellers.portal_ordering_pilot` for one reseller and `platform_settings.portal_ordering_open` for all, both behind the admin's MFA code. A portal that is open counts as an order channel in the reseller's setup checklist.
+
+### 2026-12-28 addendum — the founder tells the resellers in person
+
+Replaces decision 18. There are five resellers, so the founder messages each one on WhatsApp after ordering opens. No portal announcement, email or group message is built or sent. The partner docs say that the portal takes orders.
