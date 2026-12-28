@@ -5715,3 +5715,11 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Found by search only.** The founder took both reseller pages off the storefront's own links: the footer link was removed before release and Price List left the phone menu. Both stay in the sitemap. The title, description and a short section are in Malay, after a look at what people type into Google.
 
 **Checked.** Backend tests for the facts, the switch, another owned brand and no tier. On a throwaway system in a browser: 200 on the primary brand, 404 on another owned brand and under `/sg`, the sitemap row only on the primary, sign-ups open and closed, at 1280 and 390 px with no sideways scroll. **Not checked:** the page with production data, and a screen reader.
+
+## 2026-12-28 — Reseller top-up figures (PRD §16 item 104, ADR-073 2026-12-28 addendum)
+
+**Trigger.** Read on production: 18 paid top-ups, RM8,114.01 since 5 September, one reseller about 74% of it, and 13 of 31 attempts not completed. No screen showed any of this.
+
+**Built.** `ResellerTopupInsights` behind `GET /api/resellers`; four cards, a Top-ups column and "About N days left" under the balance on `/admin/resellers`. The page was at the 500-line cap, so its wallet tiers moved to their own file first (ADR-157).
+
+**Checked.** Backend tests for the window, manual credits, refunds and rebates, internal and closed accounts, and the pace floor. In a browser on made-up partners at 1440, 1280 and 390 px, light and dark. **Not checked:** the page with production data.
