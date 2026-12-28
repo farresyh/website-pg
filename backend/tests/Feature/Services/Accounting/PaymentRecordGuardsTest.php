@@ -123,6 +123,18 @@ class PaymentRecordGuardsTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('duplicate_reason');
     }
 
+    /** Production's own case: three KOL fees of RM100 on one day, each with its own bank reference. */
+    public function test_the_same_amount_on_the_same_day_with_another_reference_is_another_payment(): void
+    {
+        $this->expense(['reference_no' => 'MBB-1'])->assertCreated();
+        $this->expense(['reference_no' => 'MBB-2'])->assertCreated();
+        $this->expense()->assertUnprocessable()->assertJsonValidationErrors('duplicate_reason');
+
+        $this->transfer(['reference_no' => 'WISE-1'])->assertCreated();
+        $this->transfer(['reference_no' => 'WISE-2'])->assertCreated();
+        $this->transfer()->assertUnprocessable();
+    }
+
     public function test_a_voided_posting_another_day_another_amount_and_another_director_are_not_candidates(): void
     {
         $id = $this->expense()->json('posting.id');

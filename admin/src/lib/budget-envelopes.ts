@@ -80,6 +80,8 @@ export interface BudgetEnvelopeEntry {
   /** ADR-118 V12: the KOL campaign a fee payment belongs to. */
   campaign_name: string | null;
   reference_no: string | null;
+  /** Why it was recorded although it looks like an earlier posting. */
+  duplicate_reason: string | null;
   has_receipt: boolean;
   reverses_posting_id: number | null;
   is_voided: boolean;

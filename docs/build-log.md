@@ -5827,3 +5827,13 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decision 4: `netProfit()` and its one list of terms; the journal refuses a close that earns a different profit; the Overview shows the figure beside operating profit. On production's December so far the page showed RM7,623.65 and the accountant's profit was RM7,451.62: the RM172.03 is the month's marketing vouchers. No allocation, journal or closed month changes.
 
 **Verified.** `NetProfitTest` (3, red first), including a voucher whose balance comes back the next month. Two hand-written copies of the sum in `FinancialScenarioTest` now call the shared one.
+
+## 2026-12-29: Accounting phase 3: one payment is one record, and a statement for each account (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 5 to 8: `PaymentRecordGuard` (the form's key and the question about a second payment) in `BudgetEnvelopeService::post()` and `SupplierFundingService::recordTransfer()`; a repayment split over envelopes, in the posting form as well; `EvidenceSubject::BankStatement` in the close's proof list and the pack.
+
+**Verified.** `PaymentRecordGuardsTest` (11, 9 of the first 10 red first), `BankStatementEvidenceTest` (5) and `PaymentRecordConcurrencyTest` with two MySQL processes (4; the two transfer cases fail without the supplier lock). Browser, on a throwaway database: a RM638.34 repayment from two envelopes, the question on a second RM50 expense, and November waiting for one account's statement.
+
+**Gotcha.** The first rule asked about any two payments of the same day and amount. Production's own rows showed three real KOL fees of RM100 on one day, so two different bank references now settle it.
+
+**After release.** Closed months list their missing statements as late proof; nothing in them changes and nothing blocks. December's close asks for a statement of each of the two active cash accounts.

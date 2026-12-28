@@ -204,6 +204,7 @@ class BudgetEnvelopeController extends Controller
             'expense_category_label' => $posting->expense_category?->label(),
             'campaign_name' => $posting->campaign?->name,
             'reference_no' => $posting->reference_no,
+            'duplicate_reason' => $posting->duplicate_reason,
             'has_receipt' => $posting->receipt_path !== null,
             'reverses_posting_id' => $posting->reverses_posting_id,
             'is_voided' => $posting->reversal !== null,

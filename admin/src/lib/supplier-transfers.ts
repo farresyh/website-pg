@@ -40,6 +40,8 @@ export interface SupplierTransfer {
   effective_rate: string | null;
   receipt_path: string | null;
   reference_no: string | null;
+  /** Why it was recorded although it looks like an earlier transfer. */
+  duplicate_reason: string | null;
   voided_at: string | null;
   void_reason: string | null;
   created_by: number | null;

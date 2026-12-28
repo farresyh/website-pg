@@ -62,7 +62,8 @@ final class PaymentRecordGuard
     public static function reasonFor(Builder $alike, Builder $sameReference, ?string $referenceNo, ?string $reason, string $label): ?string
     {
         $reference = mb_strtolower(trim((string) $referenceNo));
-        $candidate = $alike->orderBy('id')->first()
+        // Two bank references that differ are two payments; a missing one proves nothing.
+        $candidate = $alike->when($reference !== '', fn (Builder $q) => $q->whereRaw("(COALESCE(TRIM(reference_no), '') = '' OR LOWER(TRIM(reference_no)) = ?)", [$reference]))->orderBy('id')->first()
             ?? ($reference === '' ? null : $sameReference->whereRaw('LOWER(TRIM(reference_no)) = ?', [$reference])->orderBy('id')->first());
         if ($candidate === null) {
             return null;
