@@ -18,7 +18,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Button } from "@/components/ui/button";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, fieldError } from "@/lib/api-client";
+import { DuplicateReason } from "@/components/accounting/DuplicateReason";
 import { notify } from "@/components/ui/toast";
 import { formatReadingTime, getSupplierTransfers, recordSupplierTransfer, spreadConfirmation, type SupplierFundingLedger, SOURCE_CHANNELS, type SourceChannel } from "@/lib/supplier-transfers";
 import type { Supplier } from "@/lib/suppliers";
@@ -47,6 +48,12 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
   const [referenceNo, setReferenceNo] = useState("");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [formKey, setFormKey] = useState(() => crypto.randomUUID());
+  const [duplicate, setDuplicate] = useState<string | null>(null);
+  const [duplicateReason, setDuplicateReason] = useState("");
+  // A confirmed rate stays confirmed only while the figures behind it are unchanged.
+  const rateKey = [transferredOn, amountMyr, feeMyr, amountForeign, supplierFee].join("|");
+  const [confirmedRate, setConfirmedRate] = useState<string | null>(null);
 
   function refresh() {
     return getSupplierTransfers(supplier.id)
@@ -63,6 +70,7 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
     e.preventDefault();
     setError(null);
     setSpreadWarning(null);
+    if (confirmSpread) setConfirmedRate(rateKey);
 
     const amountSen = Math.round(parseFloat(amountMyr) * 100);
     const feeSen = feeMyr ? Math.round(parseFloat(feeMyr) * 100) : 0;
@@ -88,7 +96,9 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
         supplier_fee: supplierFee || null,
         reference_no: referenceNo || null,
         receipt,
-        confirm_spread: confirmSpread,
+        confirm_spread: confirmSpread || confirmedRate === rateKey,
+        idempotency_key: formKey,
+        duplicate_reason: duplicate ? duplicateReason.trim() || undefined : undefined,
       });
       setAmountMyr("");
       setFeeMyr("");
@@ -97,11 +107,19 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
       setReferenceNo("");
       setPaidBy("");
       setReceipt(null);
+      setDuplicate(null);
+      setDuplicateReason("");
+      setConfirmedRate(null);
+      setFormKey(crypto.randomUUID());
       notify.success("Transfer recorded");
       await refresh();
     } catch (err) {
       const spread = spreadConfirmation(err);
+      const alike = fieldError(err, "duplicate_reason");
+      // The saved record is named; what is typed now is a new payment.
+      if (fieldError(err, "idempotency_key")) setFormKey(crypto.randomUUID());
       if (spread) setSpreadWarning(spread);
+      else if (alike) setDuplicate(alike);
       else notify.stickyError("Transfer failed", err instanceof ApiError ? err.message : "Something went wrong.");
     } finally {
       setSubmitting(false);
@@ -221,6 +239,7 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
             </Button>
           </div>
         )}
+        {duplicate && <DuplicateReason id="transfer_duplicate_reason" message={duplicate} value={duplicateReason} onChange={setDuplicateReason} />}
         <div className="flex justify-end">
           <Button type="submit" size="small" disabled={submitting}>
             {submitting ? "Recording…" : "Record Transfer"}

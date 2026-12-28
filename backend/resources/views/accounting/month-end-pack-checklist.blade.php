@@ -10,4 +10,4 @@ This pack holds everything the system records. Attach these as well:
 [ ] Loan agreement(s) for the director loans shown in the director accounts
 [ ] Anything paid outside the system that is not in 02-transaction-register
 
-Proof for every payment the system records is in 10-proofs/ (see 10-proofs/index.csv).
+Proof for every payment the system records, and the statement uploaded for each cash account at the close, is in 10-proofs/ (see 10-proofs/index.csv).

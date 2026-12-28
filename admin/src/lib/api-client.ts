@@ -54,6 +54,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The first message a 422 gives for one field, or null. */
+export function fieldError(err: unknown, field: string): string | null {
+  if (!(err instanceof ApiError) || err.status !== 422) return null;
+  const errors = err.payload?.errors as Record<string, string[] | undefined> | undefined;
+  return errors?.[field]?.[0] ?? null;
+}
+
 let csrfToken: string | null = null;
 
 async function getCsrfToken(refresh = false): Promise<string> {

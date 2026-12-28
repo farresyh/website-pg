@@ -87,7 +87,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
   }
 
   const proofStep = (
-    <Step n={1} title="Proof for every money record" sub="A receipt or a written reason for each transfer and payout." status={gaps === 0 ? done("Done") : todo(`${gaps} missing`)} open={gaps > 0}>
+    <Step n={1} title="Proof for every money record" sub="A receipt or a written reason for each transfer and payout, and the month's statement for each cash account." status={gaps === 0 ? done("Done") : todo(`${gaps} missing`)} open={gaps > 0}>
       {gaps === 0 ? <p className="text-theme-sm text-ink-muted">Every money record this month has its proof.</p> : <ProofGapsList gaps={data.proof_gaps} onAdded={onChanged} />}
     </Step>
   );

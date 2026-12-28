@@ -60,6 +60,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -69,6 +70,7 @@ use Tests\TestCase;
  */
 class FinancialScenarioTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private FinancialScenario $scenario;
@@ -1008,6 +1010,7 @@ class FinancialScenarioTest extends TestCase
     public function test_the_rebate_moves_no_gap_and_the_bridge_explains_it(): void
     {
         $s = $this->scenario;
+        $this->proveBankStatements(2026, 10);
         $gap = fn (): int => CashPositionService::gapSen(app(MonthCloseService::class)->preview(2026, 10)['position'], $s->bankAsOf('2026-10-31'));
         $rebate = fn (): array => array_intersect_key(app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 10), array_flip(['reseller_rebates_sen', 'reseller_rebate_breakage_sen']));
         $gapBefore = $gap();

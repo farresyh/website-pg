@@ -104,6 +104,9 @@ export interface RecordPostingValues {
   campaign_id?: number;
   reference_no?: string;
   receipt?: File | null;
+  /** One per form: sending the same form twice records once. */
+  idempotency_key: string;
+  duplicate_reason?: string;
 }
 
 export function getBudgetEnvelopes() {
@@ -144,6 +147,8 @@ export function recordPosting(values: RecordPostingValues) {
   if (values.campaign_id) formData.append("campaign_id", String(values.campaign_id));
   if (values.reference_no) formData.append("reference_no", values.reference_no);
   if (values.receipt) formData.append("receipt", values.receipt);
+  formData.append("idempotency_key", values.idempotency_key);
+  if (values.duplicate_reason) formData.append("duplicate_reason", values.duplicate_reason);
 
   return apiUpload<{ posting: { id: number } }>("/api/accounting/envelope-postings", formData);
 }

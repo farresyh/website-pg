@@ -14,9 +14,11 @@ use App\Services\Clipper\ClipperPayoutService;
 use App\Services\Withdrawal\WithdrawalPayoutService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Lottery;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\Support\ClipPayoutFixtures;
 use Tests\TestCase;
 
@@ -30,6 +32,7 @@ use Tests\TestCase;
 class ClipAccountingTest extends TestCase
 {
     use ClipPayoutFixtures;
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private MonthlyAccountingSummaryService $summary;
@@ -37,6 +40,7 @@ class ClipAccountingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 12);
         $this->setUpClipPayouts();
         Storage::fake(config('filesystems.accounting_disk'));
         PlatformSettings::current()->update(['clip_payout_envelope_id' => BudgetEnvelope::query()->firstOrCreate(['name' => 'Marketing Budget'])->id]);
@@ -96,7 +100,7 @@ class ClipAccountingTest extends TestCase
         // S18: the posting asks for no proof of its own; the withdrawal has one.
         $this->assertSame([], app(AccountingEvidenceService::class)->gapsFor(2026, 12));
         // T11: the Register names the clipper.
-        $rows = collect(app(TransactionRegisterService::class)->rows(\Illuminate\Support\Carbon::parse('2026-11-30 16:00:00'), \Illuminate\Support\Carbon::parse('2026-12-31 16:00:00')))->where('type', 'withdrawal_payout');
+        $rows = collect(app(TransactionRegisterService::class)->rows(Carbon::parse('2026-11-30 16:00:00'), Carbon::parse('2026-12-31 16:00:00')))->where('type', 'withdrawal_payout');
         $this->assertStringContainsString('PekanClip clipper Aina', $rows->sole()['description']);
         $this->assertSame(-6_000, $rows->sole()['net_sen']);
     }

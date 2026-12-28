@@ -14,6 +14,7 @@ use Database\Seeders\FinancialScenario\FinancialScenario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -23,6 +24,7 @@ use Tests\TestCase;
  */
 class MonthCloseGuardsTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private FinancialScenario $s;
@@ -62,6 +64,7 @@ class MonthCloseGuardsTest extends TestCase
         $closes = app(MonthCloseService::class);
         $p = $closes->preview(2026, $month);
         $bank = CashAccount::query()->firstOrCreate(['name' => 'Scenario Bank'], ['is_active' => true]);
+        $this->proveBankStatements(2026, $month);
         $balance = array_sum($p['position']['claims']) - array_sum($p['position']['assets']) + $gapSen;
 
         return $closes->close(2026, $month,
@@ -146,6 +149,7 @@ class MonthCloseGuardsTest extends TestCase
         $this->payOn('2026-09-10 10:00');
         $this->s->at('2026-10-05 10:00');
         $this->file('2026-09-01', '2026-10-04');
+        $this->proveBankStatements(2026, 9);
 
         $preview = app(MonthCloseService::class)->preview(2026, 9);
         $this->assertStringContainsString('1 CHIP payment', implode(' ', $preview['warnings']));

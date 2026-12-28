@@ -159,7 +159,7 @@ export interface PayoutToRecord {
   label: string;
 }
 
-export type EvidenceSubjectType = "envelope_posting" | "supplier_transfer" | "wallet_manual_credit" | "wallet_closure_refund" | "voucher_cash_refund" | "withdrawal";
+export type EvidenceSubjectType = "envelope_posting" | "supplier_transfer" | "wallet_manual_credit" | "wallet_closure_refund" | "voucher_cash_refund" | "withdrawal" | "bank_statement";
 
 export interface ProofGap {
   subject_type: EvidenceSubjectType;
@@ -167,6 +167,7 @@ export interface ProofGap {
   subject_id: number;
   /** Malaysia day of the money movement. */
   date: string;
+  /** 0 for a bank statement of an open month: its balance is typed at the close. */
   amount_sen: number;
   description: string;
   /** `file_missing`: a proof is recorded but its file is not in storage. */

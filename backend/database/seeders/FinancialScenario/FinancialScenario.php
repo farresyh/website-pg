@@ -398,6 +398,9 @@ final class FinancialScenario
         $preview = $closes->preview($year, $month);
         $envelope = BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->firstOrFail();
         $bank = CashAccount::query()->firstOrCreate(['name' => 'Scenario Bank'], ['is_active' => true]);
+        foreach (CashAccount::query()->where('is_active', true)->pluck('id') as $accountId) {
+            app(AccountingEvidenceService::class)->add(EvidenceSubject::BankStatement, AccountingEvidenceService::bankStatementId($accountId, $year, $month), null, 'Scenario: no real bank, so no statement.', $this->admin->id);
+        }
 
         return $closes->close(
             $year,

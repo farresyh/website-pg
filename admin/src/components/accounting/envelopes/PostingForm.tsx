@@ -14,7 +14,8 @@ import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Input } from "@/components/ui/input";
 import { todayInKL } from "@/lib/date-range";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, fieldError } from "@/lib/api-client";
+import { DuplicateReason } from "@/components/accounting/DuplicateReason";
 import { termsLabel } from "@/lib/campaigns";
 import { notify } from "@/components/ui/toast";
 import {
@@ -34,7 +35,7 @@ const HINTS: Record<PostingType, string> = {
   transfer: "Move budget from one envelope to another. The total stays the same.",
   expense: "A business cost paid from company money.",
   director_paid_expense: "A business cost a director paid from their own pocket. The envelope's budget is used, and the company now owes that director.",
-  repayment: "The company pays back part of a director's loan. Cannot exceed what is owed.",
+  repayment: "The company pays back part of a director's loan. Cannot exceed what is owed. One bank debit can come from several envelopes.",
   distribution: "A dividend paid out to a shareholder.",
 };
 
@@ -64,7 +65,12 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
   const [fetchedPreview, setFetchedPreview] = useState<{ key: string; preview: CampaignPaymentPreview } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [formKey, setFormKey] = useState(() => crypto.randomUUID());
+  const [duplicate, setDuplicate] = useState<string | null>(null);
+  const [duplicateReason, setDuplicateReason] = useState("");
 
+  // One payment, several envelopes: a loan received, or one bank debit that repays a director.
+  const isSplit = type === "funding" || type === "repayment";
   const needsDirector = type === "funding" || type === "director_paid_expense" || type === "repayment" || type === "distribution";
   const needsCategory = type === "expense" || type === "director_paid_expense";
   const owed = index.loan_balances.find((b) => b.counterparty === counterparty)?.balance_sen;
@@ -92,12 +98,13 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
   }, [previewKey, taggedCampaign, amountSen, transactionDate]);
 
   function buildLines(): PostingLine[] | string {
-    if (type === "funding") {
+    if (isSplit) {
+      const sign = type === "funding" ? 1 : -1;
       const lines = Object.entries(splits)
         .filter(([, rm]) => rm.trim() !== "")
-        .map(([id, rm]) => ({ budget_envelope_id: Number(id), amount_sen: rmToSen(rm) }));
+        .map(([id, rm]) => ({ budget_envelope_id: Number(id), amount_sen: sign * rmToSen(rm) }));
       if (lines.length === 0) return "Enter the amount for at least one envelope.";
-      if (lines.some((l) => !Number.isFinite(l.amount_sen) || l.amount_sen < 1)) return "Each envelope amount must be a valid RM amount.";
+      if (lines.some((l) => !Number.isFinite(l.amount_sen) || sign * l.amount_sen < 1)) return "Each envelope amount must be a valid RM amount.";
       return lines;
     }
 
@@ -148,6 +155,8 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
         campaign_id: taggedCampaign?.id,
         reference_no: referenceNo.trim() || undefined,
         receipt,
+        idempotency_key: formKey,
+        duplicate_reason: duplicate ? duplicateReason.trim() || undefined : undefined,
       });
       setAmount("");
       setSplits({});
@@ -155,10 +164,17 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
       setReferenceNo("");
       setReceipt(null);
       setCampaignId(0);
+      setDuplicate(null);
+      setDuplicateReason("");
+      setFormKey(crypto.randomUUID());
       notify.success("Posting recorded");
       await onRecorded();
     } catch (err) {
-      notify.stickyError("Posting failed", err instanceof ApiError ? err.message : "Something went wrong.");
+      const alike = fieldError(err, "duplicate_reason");
+      // The saved record is named; what is typed now is a new payment.
+      if (fieldError(err, "idempotency_key")) setFormKey(crypto.randomUUID());
+      if (alike) setDuplicate(alike);
+      else notify.stickyError("Posting failed", err instanceof ApiError ? err.message : "Something went wrong.");
     } finally {
       setSubmitting(false);
     }
@@ -230,7 +246,7 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
           </div>
         )}
 
-        {type === "funding" ? (
+        {isSplit ? (
           <div className="space-y-2 sm:col-span-2">
             <p className="text-theme-xs font-medium text-ink-muted">Split across envelopes (RM)</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -247,7 +263,7 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
               ))}
             </div>
             <p className="text-theme-xs text-ink-muted">
-              Total received: <span className="font-medium tabular-nums">{formatRm(splitTotal)}</span>
+              {type === "funding" ? "Total received" : "Total repaid (the exact amount on the bank statement)"}: <span className="font-medium tabular-nums">{formatRm(splitTotal)}</span>
             </p>
           </div>
         ) : (
@@ -292,6 +308,7 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
           />
         </div>
       </div>
+      {duplicate && <DuplicateReason id="posting_duplicate_reason" message={duplicate} value={duplicateReason} onChange={setDuplicateReason} />}
       <div className="flex justify-end">
         <Button type="submit" size="small" disabled={submitting}>{submitting ? "Recording…" : "Record"}</Button>
       </div>

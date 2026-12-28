@@ -26,6 +26,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -35,6 +36,7 @@ use Tests\TestCase;
  */
 class AccountingEvidenceTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private AdminUser $admin;
@@ -44,6 +46,8 @@ class AccountingEvidenceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 9);
+        $this->proveBankStatements(2026, 10);
         Storage::fake(config('filesystems.accounting_disk'));
         Storage::fake(config('filesystems.wallet_receipts_disk'));
         Carbon::setTestNow('2026-11-05 10:00:00');
@@ -276,7 +280,7 @@ class AccountingEvidenceTest extends TestCase
         $this->post('/api/accounting/evidence', ['subject_type' => 'envelope_posting', 'subject_id' => $posting->id, 'file' => $this->receipt()], ['Accept' => 'application/json'])
             ->assertCreated();
 
-        $evidence = AccountingEvidence::query()->sole();
+        $evidence = AccountingEvidence::query()->where('subject_type', EvidenceSubject::EnvelopePosting)->sole();
         $this->assertSame($super->id, $evidence->created_by);
         $this->get("/api/accounting/evidence/{$evidence->id}/file")->assertOk()->assertDownload();
         $this->assertSame([], $this->gaps());
