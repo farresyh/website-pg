@@ -5781,6 +5781,14 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 
 **Found while tracing.** Live and test orders share one unique index on the idempotency key, so a key first used in a test would have made the same live order fail. The admin sandbox's "Delete all" would have deleted partners' test orders.
 
+## 2026-12-29: The MLBB example ID in Important Notes is now a made-up one (production data)
+
+**Why.** The "User ID | Server ID" example in Important Notes was a real account, shown to the public on ten order pages. The text is admin content (`games.important_notes`), not code.
+
+**Ran on production, with the founder's go-ahead.** One transaction that replaced that single line on the ten `mobile-legends-*` games (Malaysia, Philippines, Global, Vietnam, Brazil, Indonesia, Russia, Singapore, Thailand, Turkey) with `User ID : 123456789 | Server ID : 1234`, the same numbers as the order form's placeholders, then cleared the catalog cache through `GameController`'s own methods. It stops unless exactly ten games match. No price, package or other note changed.
+
+**Checked.** Before: ten games, one line each. After: a second run finds nothing to change, and all ten live pages show the new example and not the old one, without a login.
+
 ## 2026-12-29: Audit fixes: checkout without a player ID, four packages, the agents' order list
 
 **Trigger.** The founder asked for a full check of code, docs and production (read-only) before the next backlog item.
