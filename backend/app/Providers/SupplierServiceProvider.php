@@ -37,9 +37,7 @@ class SupplierServiceProvider extends ServiceProvider
         // which can't reach a different process's HTTP client at all)
         // — so faking Gamevion for E2E has to happen at this container-
         // binding level instead, gated to a dedicated `e2e` environment
-        // only. Reuses ADR-018's own FakeSupplierAdapter (already a
-        // real, tested SupplierAdapter implementation with zero network
-        // calls) rather than inventing a second fake. Always-success:
+        // only: FakeSupplierAdapter, zero network calls. Always-success:
         // E2E's job is exercising the real UI/pipeline wiring, not
         // supplier failure handling, which PHPUnit's OrderFulfillmentService
         // tests already cover.
@@ -54,8 +52,8 @@ class SupplierServiceProvider extends ServiceProvider
         // the slug E2ESeeder actually gives its Supplier row, since
         // that's the key OrderFulfillmentService now resolves by.
         if ($this->app->environment('e2e')) {
-            $this->app->bind(SupplierAdapter::class, fn () => new FakeSupplierAdapter(simulateSuccess: true));
-            $this->app->bind('supplier-adapter.e2e-fake-supplier', fn () => new FakeSupplierAdapter(simulateSuccess: true));
+            $this->app->bind(SupplierAdapter::class, fn () => new FakeSupplierAdapter);
+            $this->app->bind('supplier-adapter.e2e-fake-supplier', fn () => new FakeSupplierAdapter);
         } else {
             // ADR-046 decision 2: credentials/mode come from the `gamevion`
             // Supplier row's api_config, not .env. timeout/connect_timeout

@@ -27,7 +27,7 @@ export default function NeedsReviewBanner({ order, sandbox }: { order: OrderDeta
     <div className="mt-3 rounded-lg bg-review-surface p-4 text-sm">
       <p className="font-medium text-review-ink">
         {sandbox
-          ? "Simulated needs_review outcome (ADR-026) — no real supplier order exists."
+          ? "The pretend supplier gave an unclear answer. On a real order, a person checks with the supplier before deciding."
           : `Delivery outcome is ambiguous — ${supplierName} never confirmed success or failure for this order.`}
       </p>
       {(errorCode || errorMessage) && (
@@ -37,7 +37,7 @@ export default function NeedsReviewBanner({ order, sandbox }: { order: OrderDeta
         </p>
       )}
       {/* ADR-102 decision 13 — plain-language explanation for why the Resend/Retry button below is disabled (or requires an override reason), on top of the raw error_code/message above. */}
-      {order.delivery_retry_unsafe_with_same_reference && (
+      {!sandbox && order.delivery_retry_unsafe_with_same_reference && (
         <p className="mt-1 text-ink-muted">
           {supplierName} already recorded a final result for this exact reference — resending under the same reference is
           unlikely to change the outcome, and swapping the package does not escape this either. Resolve via the supplier&apos;s
@@ -46,7 +46,7 @@ export default function NeedsReviewBanner({ order, sandbox }: { order: OrderDeta
       )}
       <p className="mt-1 text-ink-muted">
         {sandbox ? (
-          "In a real order these same fields would be used to cross-reference the supplier's own dashboard:"
+          "Nothing to look up here. On a real order, these are what you search the supplier's records with:"
         ) : isGamevion ? (
           <>Check Gamevion&apos;s dashboard (Date filter + Player ID/Service columns — there is no reference-number search there) before choosing an action below:</>
         ) : (

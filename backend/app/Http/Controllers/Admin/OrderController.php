@@ -217,10 +217,8 @@ class OrderController extends Controller
      */
     public function retryDelivery(Request $request, Order $order): JsonResponse
     {
-        // ADR-018 decision #2: a sandbox order id must never reach the
-        // real, queued GamevionAdapter path — it exists only for the
-        // sandbox's own synchronous FakeSupplierAdapter flow
-        // (Middleware\SandboxOrderController::resend()).
+        // ADR-018 decision #2: a test order is played on the sandbox
+        // screen only (Middleware\SandboxOrderController::replay()).
         if ($order->is_test) {
             abort(404);
         }

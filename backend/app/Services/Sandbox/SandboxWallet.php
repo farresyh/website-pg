@@ -29,6 +29,23 @@ final class SandboxWallet
         return $this->ledger->balance(LedgerOwnerType::ResellerTestWallet, $reseller->id);
     }
 
+    /**
+     * For a list. A balance not opened yet reads as what it opens with.
+     *
+     * @param  list<int>  $resellerIds
+     * @return array<int, int>
+     */
+    public function balances(array $resellerIds): array
+    {
+        $opened = LedgerAccount::query()
+            ->where('owner_type', LedgerOwnerType::ResellerTestWallet->value)
+            ->whereIn('owner_id', $resellerIds)
+            ->pluck('owner_id')
+            ->all();
+
+        return $this->ledger->balances(LedgerOwnerType::ResellerTestWallet, $opened) + array_fill_keys($resellerIds, self::OPENING_BALANCE_SEN);
+    }
+
     /** Idempotent: a second first use finds the account and adds nothing. */
     public function open(Reseller $reseller): void
     {

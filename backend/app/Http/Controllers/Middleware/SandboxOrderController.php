@@ -6,242 +6,160 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmOrderDeliveryFailedRequest;
 use App\Http\Requests\MarkOrderDeliveredRequest;
 use App\Http\Requests\Middleware\CreateSandboxOrderRequest;
-use App\Http\Requests\Middleware\ResendSandboxOrderDeliveryRequest;
-use App\Models\Affiliate;
-use App\Models\Game;
+use App\Http\Requests\Middleware\ReplaySandboxOrderRequest;
 use App\Models\Order;
 use App\Models\Package;
+use App\Models\Reseller;
+use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Fulfillment\OrderResendService;
+use App\Services\Fulfillment\OrderSettlementService;
+use App\Services\Ledger\InsufficientBalanceException;
+use App\Services\Order\AdminOrderDetail;
 use App\Services\Order\DeliveryStatus;
-use App\Services\Order\OrderCost;
-use App\Services\Order\OrderNumberService;
-use App\Services\Order\PaymentStatus;
-use App\Services\Order\PlacedVia;
-use App\Services\Pricing\PricingService;
-use App\Services\Supplier\FakeSupplierAdapter;
-use App\Services\Supplier\SupplierAdapterFactory;
+use App\Services\Reseller\NoResellerTierAssignedException;
+use App\Services\Reseller\ResellerInactiveException;
+use App\Services\Sandbox\SandboxOrderService;
+use App\Services\Sandbox\SandboxScenario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * ADR-018: a middleware-only tool for exercising the real Order
- * lifecycle (status transitions, OrderResendService's validation
- * logic, order_resend_attempts audit trail, UI) without touching real
- * data or real money. Every query here is unconditionally scoped to
- * is_test = true — the mirror image of Admin\OrderController's own
- * permanent is_test = false scope (decision #2). Payment is skipped
- * entirely (decision #3), delivery never calls the real Gamevion
- * adapter (decision #5), and DeliveryBooking is guarded against sandbox
- * orders at the source (decision #6) — see docs/adr.md.
- *
- * ADR-026: resend()'s `error_code` field is free-text, so typing
- * `duplicate_reference` reaches DeliveryStatus::NeedsReview through
- * the exact same OrderFulfillmentService::fulfill() logic a real
- * ambiguous Gamevion response would — no sandbox-specific wiring
- * needed for that transition. markDelivered() below is the sandbox
- * counterpart to Admin\OrderController::markDelivered() (ADR-026
- * decision 4a), letting that resolution path be exercised here too.
+ * The admin sandbox (ADR-018, on the ADR-160 engine): places a test order
+ * with a chosen scenario and plays it through the services a real order
+ * uses. Every action refuses a real order; Admin\OrderController refuses a
+ * test one.
  */
 class SandboxOrderController extends Controller
 {
+    public function __construct(
+        private readonly SandboxOrderService $sandbox,
+        private readonly AdminOrderDetail $detail,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
-        $query = Order::query()->where('is_test', true)->with(['game:id,name', 'package:id,name']);
+        $query = Order::query()->where('is_test', true)
+            ->with(['game:id,name', 'package:id,name', 'walletReseller:id,business_name', 'sandbox:id,order_id,scenario']);
 
         if ($search = $request->query('search')) {
             $query->where('order_number', 'like', "%{$search}%");
         }
 
-        $perPage = (int) $request->query('per_page', 25);
-
         return response()->json(
-            $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString(),
+            $query->orderByDesc('created_at')->orderByDesc('id')->paginate(25)->withQueryString(),
         );
     }
 
     public function show(Order $order): JsonResponse
     {
-        $this->assertIsSandboxOrder($order);
+        $this->assertTestOrder($order);
 
-        $order->load([
-            'game', 'package', 'supplier', 'affiliate',
-            'resendAttempts' => fn ($query) => $query->with('package:id,name')->latest(),
-        ]);
-
-        // ADR-106 2026-11-02 addendum: the same Delivery Logs figure as the admin detail.
-        return response()->json([...$order->toArray(), 'cost_vs_checkout' => OrderCost::vsCheckout($order)]);
+        return $this->detailOf($order);
     }
 
-    /**
-     * Decision #3: skips the payment gateway entirely — payment_status is paid
-     * immediately. Decision #4: created directly at delivery_status =
-     * failed, so the freshly created order is immediately usable with
-     * the same Resend Delivery flow a real failed order would use.
-     */
     public function store(CreateSandboxOrderRequest $request): JsonResponse
     {
-        $game = Game::query()->findOrFail($request->validated('game_id'));
-        $package = Package::query()->findOrFail($request->validated('package_id'));
+        $reseller = $request->validated('reseller_id') === null ? null : Reseller::query()->findOrFail($request->validated('reseller_id'));
 
-        if ($package->game_id !== $game->id) {
-            throw ValidationException::withMessages([
-                'package_id' => ['The selected package must belong to the selected game.'],
-            ]);
+        try {
+            $order = $this->sandbox->place(
+                Package::query()->findOrFail($request->validated('package_id')),
+                SandboxScenario::from($request->validated('scenario')),
+                $reseller,
+                $request->validated('player_id') ?? 'sandbox-player',
+                $request->validated('server_id'),
+            );
+        } catch (InsufficientBalanceException) {
+            throw $this->refused('reseller_id', 'The test balance of this reseller is too low for this package.');
+        } catch (NoResellerTierAssignedException) {
+            throw $this->refused('reseller_id', 'This reseller has no tier, so it has no price.');
+        } catch (ResellerInactiveException) {
+            throw $this->refused('reseller_id', 'This reseller is switched off.');
         }
 
-        if (! $package->is_active) {
-            throw ValidationException::withMessages([
-                'package_id' => ['This package is not currently active.'],
-            ]);
-        }
-
-        $affiliate = Affiliate::primary();
-        $markup = $affiliate->storefrontPriceTerms()['markup'];
-        $pricing = app(PricingService::class)->calculate(
-            $package->cost_price,
-            $package->standard_selling_price,
-            $markup,
-        );
-
-        $order = Order::query()->create([
-            'order_number' => app(OrderNumberService::class)->generate(),
-            'is_test' => true,
-            'customer_email' => $request->validated('customer_email') ?: 'sandbox@example.test',
-            'customer_name' => $request->validated('customer_name') ?: 'Sandbox Tester',
-            'customer_phone' => $request->validated('customer_phone') ?: '0100000000',
-            'player_id' => $request->validated('player_id') ?: 'sandbox-player',
-            'server_id' => $request->validated('server_id'),
-            'game_id' => $game->id,
-            'package_id' => $package->id,
-            'product_key' => $package->productKey(),
-            'product_name' => $package->name,
-            'supplier_id' => $package->supplier_id,
-            'supplier_product_ref' => $package->supplier_package_ref,
-            'affiliate_id' => $affiliate->id,
-            'cost_price' => $pricing->costPrice,
-            'standard_selling_price' => $pricing->standardSellingPrice,
-            'affiliate_markup_pct' => $markup,
-            'selling_price' => $pricing->sellingPrice,
-            'transaction_fee' => 0,
-            'final_amount' => $pricing->sellingPrice,
-            'platform_profit' => $pricing->platformProfit,
-            'affiliate_profit' => $pricing->affiliateProfit,
-            'payment_status' => PaymentStatus::Paid->value,
-            'paid_at' => now(),
-            'delivery_status' => DeliveryStatus::Failed->value,
-            'payment_method' => 'sandbox',
-            'placed_via' => PlacedVia::Sandbox->value,
-        ]);
-
-        return response()->json($order, 201);
+        return $this->detailOf($order)->setStatusCode(201);
     }
 
-    /**
-     * Decision #5: synchronous, inline, no queue dispatch — a sandbox
-     * order never depends on a queue worker actually running. Builds
-     * a FakeSupplierAdapter with the outcome the admin picked and binds it
-     * as the sandbox adapter, the only one SupplierAdapterFactory::forOrder()
-     * gives a test order. The real drivers' bindings are never touched.
-     */
-    public function resend(ResendSandboxOrderDeliveryRequest $request, Order $order): JsonResponse
+    /** Plays the next step now, not at the next sweep. */
+    public function advance(Order $order): JsonResponse
     {
-        $this->assertIsSandboxOrder($order);
+        $this->assertTestOrder($order);
 
-        $targetPackage = Package::query()->findOrFail($request->validated('package_id'));
-
-        $adapter = new FakeSupplierAdapter(
-            $request->boolean('simulate_success'),
-            $request->validated('error_code'),
-            $request->validated('error_message'),
-        );
-
-        app()->bind(SupplierAdapterFactory::SANDBOX_BINDING, fn () => $adapter);
-
-        $result = app(OrderResendService::class)->resend(
-            $order,
-            $targetPackage,
-            $request->validated('note'),
-            $request->user()?->name,
-            overrideReason: $request->validated('override_reason'),
-        );
-
-        return response()->json($result->fresh(['game', 'package', 'supplier', 'affiliate', 'resendAttempts']));
+        return $this->detailOf($this->sandbox->advance($order));
     }
 
-    /** ADR-105 2026-10-06 decision 15 — the sandbox twin of the admin resend preview. */
+    public function replay(ReplaySandboxOrderRequest $request, Order $order): JsonResponse
+    {
+        $this->assertTestOrder($order);
+
+        return $this->detailOf($this->sandbox->replay(
+            $order,
+            SandboxScenario::from($request->validated('scenario')),
+            $request->validated('package_id') === null ? null : Package::query()->findOrFail($request->validated('package_id')),
+            $request->validated('override_reason'),
+            $request->user()->name,
+        ));
+    }
+
+    /** ADR-105 2026-10-06 decision 15: the packages this order can be sent again as. */
     public function resendOptions(Order $order, OrderResendService $resend): JsonResponse
     {
-        $this->assertIsSandboxOrder($order);
+        $this->assertTestOrder($order);
 
         return response()->json(['data' => $resend->options($order)]);
     }
 
-    /**
-     * ADR-026 decision 4a's sandbox counterpart — same
-     * OrderFulfillmentService::markDeliveredManually() a real
-     * needs_review order uses, so DeliveryBooking's existing decision
-     * #6 is_test guard applies here unchanged (no new guard needed to
-     * keep this off the real ledger). No voucher-exists check, unlike
-     * the real controller's — sandbox has no voucher feature at all.
-     */
-    public function markDelivered(MarkOrderDeliveredRequest $request, Order $order, OrderFulfillmentService $fulfillment): JsonResponse
+    /** The admin's Refund to Wallet, into the test balance. */
+    public function refund(Request $request, Order $order, OrderSettlementService $settlement): JsonResponse
     {
-        $this->assertIsSandboxOrder($order);
+        $this->assertTestOrder($order);
 
-        if ($order->delivery_status !== DeliveryStatus::NeedsReview) {
-            throw ValidationException::withMessages([
-                'delivery_status' => ['Only a test order in needs-review can be marked delivered.'],
-            ]);
+        try {
+            $settlement->settle($order, $request->user()->id, 'Sandbox: refunded by an admin');
+        } catch (OrderFulfillmentException $e) {
+            throw $this->refused('delivery_status', $e->getMessage());
         }
 
-        $result = $fulfillment->markDeliveredManually(
+        return $this->detailOf($order->fresh());
+    }
+
+    /** ADR-026 decision 4a on a test order. */
+    public function markDelivered(MarkOrderDeliveredRequest $request, Order $order, OrderFulfillmentService $fulfillment): JsonResponse
+    {
+        $this->assertNeedsReview($order);
+
+        // Same rule as the real screen: one answer cannot stand for every part of a combo.
+        if ($order->isCombo()) {
+            throw $this->refused('delivery_status', 'A combo is resolved part by part. Send it again instead.');
+        }
+
+        return $this->detailOf($fulfillment->markDeliveredManually(
             $order,
             $request->validated('supplier_ref'),
             (float) $request->validated('supplier_price'),
             $request->validated('note'),
-            $request->user()?->name ?? 'Sandbox Tester',
-        );
-
-        return response()->json($result->fresh(['game', 'package', 'supplier', 'affiliate', 'resendAttempts']));
+            $request->user()->name,
+        )->fresh());
     }
 
-    /**
-     * ADR-026 addendum (2026-09-16) sandbox counterpart — same
-     * OrderFulfillmentService::confirmDeliveryFailed() a real
-     * needs_review order uses. No voucher-exists check, no partial-
-     * combo-delivery check, unlike the real controller's — sandbox has
-     * no voucher feature and never builds a combo order.
-     */
+    /** ADR-026 addendum (2026-09-16) on a test order. */
     public function confirmFailed(ConfirmOrderDeliveryFailedRequest $request, Order $order, OrderFulfillmentService $fulfillment): JsonResponse
     {
-        $this->assertIsSandboxOrder($order);
+        $this->assertNeedsReview($order);
 
-        if ($order->delivery_status !== DeliveryStatus::NeedsReview) {
-            throw ValidationException::withMessages([
-                'delivery_status' => ['Only a test order in needs-review can be confirmed failed.'],
-            ]);
-        }
-
-        $result = $fulfillment->confirmDeliveryFailed(
+        return $this->detailOf($fulfillment->confirmDeliveryFailed(
             $order,
             $request->validated('note'),
-            $request->user()?->name ?? 'Sandbox Tester',
-        );
-
-        return response()->json($result->fresh(['game', 'package', 'supplier', 'affiliate', 'resendAttempts']));
+            $request->user()->name,
+        )->fresh());
     }
 
-    /**
-     * Decision #7: a real delete — safe with no residue precisely
-     * because decision #6 means a sandbox order never had a real
-     * LedgerEntry to leave behind. order_resend_attempts cascade-
-     * deletes via its existing FK.
-     */
+    /** Legs, attempts and the scenario go with it (foreign keys). Test balance entries stay. */
     public function destroy(Order $order): JsonResponse
     {
-        $this->assertIsSandboxOrder($order);
+        $this->assertTestOrder($order);
 
         $order->delete();
 
@@ -250,23 +168,42 @@ class SandboxOrderController extends Controller
 
     public function destroyAll(): JsonResponse
     {
-        $count = Order::query()->where('is_test', true)->count();
-        Order::query()->where('is_test', true)->delete();
+        $count = Order::query()->where('is_test', true)->delete();
 
         return response()->json(['message' => "Deleted {$count} test order(s)."]);
     }
 
-    /**
-     * Route-model binding alone can't scope by is_test (it only knows
-     * the primary key) — this is the explicit, easy-to-audit guard
-     * that stops a real order id from ever being read/mutated through
-     * this controller, the mirror image of Admin\OrderController's own
-     * permanent is_test = false query scope.
-     */
-    private function assertIsSandboxOrder(Order $order): void
+    /** The admin order detail, plus what this test order plays and what it is waiting for. */
+    private function detailOf(Order $order): JsonResponse
     {
-        if (! $order->is_test) {
-            abort(404);
+        $response = $this->detail->response($order);
+
+        return $response->setData([
+            ...$response->getData(true),
+            'sandbox' => [
+                'scenario' => $order->sandbox?->scenario->value,
+                'next_step' => $this->sandbox->nextStep($order)?->value,
+            ],
+        ]);
+    }
+
+    private function assertNeedsReview(Order $order): void
+    {
+        $this->assertTestOrder($order);
+
+        if ($order->delivery_status !== DeliveryStatus::NeedsReview) {
+            throw $this->refused('delivery_status', 'Only a test order that needs review can be resolved this way.');
         }
+    }
+
+    /** Route-model binding knows only the id: this is what keeps a real order out. */
+    private function assertTestOrder(Order $order): void
+    {
+        abort_unless($order->is_test, 404);
+    }
+
+    private function refused(string $field, string $message): ValidationException
+    {
+        return ValidationException::withMessages([$field => [$message]]);
     }
 }

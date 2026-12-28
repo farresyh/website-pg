@@ -8,7 +8,6 @@ import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { getResendOptions, hasLateSupplierSuccess, resendOrderDelivery, validatePlayerForResend, type OrderDetail, type ResendOption } from "@/lib/orders";
-import { getSandboxResendOptions, resendSandboxOrderDelivery } from "@/lib/sandboxOrders";
 import { formatRm } from "@/lib/money";
 
 interface ResendDeliveryModalProps {
@@ -16,15 +15,6 @@ interface ResendDeliveryModalProps {
   onClose: () => void;
   onResent: () => void;
   order: OrderDetail;
-  /**
-   * ADR-018 decision #5/#8: this modal is shared between /admin/orders
-   * and /middleware/sandbox — sandbox mode swaps the target endpoint
-   * and adds the outcome picker (simulate success, or failure with a
-   * canned error) that FakeSupplierAdapter needs. Everything else
-   * (package picker, live cost reconciliation, player-ID re-validation
-   * gate) behaves identically in both contexts.
-   */
-  sandbox?: boolean;
 }
 
 /**
@@ -38,7 +28,7 @@ interface ResendDeliveryModalProps {
  * decision #6). Renders as a child of <Modal>, which unmounts while
  * closed — fresh state every open, same convention as CreateValidatorModal.
  */
-function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<ResendDeliveryModalProps, "isOpen">) {
+function ResendDeliveryFields({ onClose, onResent, order }: Omit<ResendDeliveryModalProps, "isOpen">) {
   const [packages, setPackages] = useState<ResendOption[] | null>(null);
   const [packagesError, setPackagesError] = useState<string | null>(null);
   const [packageId, setPackageId] = useState<number | null>(null);
@@ -63,12 +53,6 @@ function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<Resend
   const [playerIdCorrection, setPlayerIdCorrection] = useState("");
   const [serverIdCorrection, setServerIdCorrection] = useState("");
 
-  // ADR-018 decision #5: only meaningful in sandbox mode — the admin
-  // picks what FakeSupplierAdapter should return this attempt.
-  const [simulateSuccess, setSimulateSuccess] = useState(true);
-  const [errorCode, setErrorCode] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
-
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<"valid" | "invalid" | null>(null);
 
@@ -80,7 +64,7 @@ function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<Resend
   // packages, each with OrderResendService::preflight()'s impact.
   useEffect(() => {
     if (!gameId) return;
-    (sandbox ? getSandboxResendOptions : getResendOptions)(order.id)
+    getResendOptions(order.id)
       .then((active) => {
         setPackages(active);
         // Default to the order's own package — a same-package submit
@@ -143,24 +127,13 @@ function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<Resend
     setSubmitting(true);
     setError(null);
     try {
-      if (sandbox) {
-        await resendSandboxOrderDelivery(order.id, {
-          package_id: packageId,
-          note: note.trim() || undefined,
-          override_reason: overrideReason.trim() || undefined,
-          simulate_success: simulateSuccess,
-          error_code: !simulateSuccess ? errorCode.trim() || undefined : undefined,
-          error_message: !simulateSuccess ? errorMessage.trim() || undefined : undefined,
-        });
-      } else {
-        await resendOrderDelivery(order.id, {
-          package_id: packageId,
-          note: note.trim() || undefined,
-          override_reason: overrideReason.trim() || undefined,
-          player_id: playerIdCorrection.trim() || undefined,
-          server_id: serverIdCorrection.trim() || undefined,
-        });
-      }
+      await resendOrderDelivery(order.id, {
+        package_id: packageId,
+        note: note.trim() || undefined,
+        override_reason: overrideReason.trim() || undefined,
+        player_id: playerIdCorrection.trim() || undefined,
+        server_id: serverIdCorrection.trim() || undefined,
+      });
       onResent();
       onClose();
     } catch (err) {
@@ -335,41 +308,6 @@ function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<Resend
           </div>
         )}
 
-        {sandbox && (
-          <div className="rounded-lg border border-border p-3">
-            <Label>Simulated Outcome (sandbox only)</Label>
-            <div className="mt-1 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setSimulateSuccess(true)}
-                className={`rounded-lg px-3 py-1.5 text-sm ${simulateSuccess ? "bg-success-surface text-success-ink" : "bg-subtle text-ink-muted"}`}
-              >
-                Simulate Success
-              </button>
-              <button
-                type="button"
-                onClick={() => setSimulateSuccess(false)}
-                className={`rounded-lg px-3 py-1.5 text-sm ${!simulateSuccess ? "bg-danger-surface text-danger-ink" : "bg-subtle text-ink-muted"}`}
-              >
-                Simulate Failure
-              </button>
-            </div>
-
-            {!simulateSuccess && (
-              <div className="mt-3 space-y-3">
-                <div>
-                  <Label htmlFor="sandbox_error_code">Error Code (Optional)</Label>
-                  <Input id="sandbox_error_code" placeholder="e.g. insufficient_balance, or duplicate_reference to test needs_review (ADR-026)" value={errorCode} onChange={(e) => setErrorCode(e.target.value)} />
-                </div>
-                <div>
-                  <Label htmlFor="sandbox_error_message">Error Message (Optional)</Label>
-                  <Input id="sandbox_error_message" placeholder="e.g. Simulated insufficient supplier balance" value={errorMessage} onChange={(e) => setErrorMessage(e.target.value)} />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
         <div>
           <Label htmlFor="resend_note">Note (Optional)</Label>
           <Input id="resend_note" placeholder="e.g. Customer requested a bigger pack" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -392,7 +330,7 @@ function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<Resend
             Cancel
           </Button>
           <Button type="submit" disabled={!canSubmit}>
-            {submitting ? (sandbox ? "Submitting…" : "Queuing…") : isSamePackage ? "Retry Delivery" : "Resend Delivery"}
+            {submitting ? "Queuing…" : isSamePackage ? "Retry Delivery" : "Resend Delivery"}
           </Button>
         </div>
       </form>
@@ -400,12 +338,10 @@ function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<Resend
   );
 }
 
-export default function ResendDeliveryModal({ isOpen, onClose, onResent, order, sandbox }: ResendDeliveryModalProps) {
+export default function ResendDeliveryModal({ isOpen, onClose, onResent, order }: ResendDeliveryModalProps) {
   return (
     <Modal open={isOpen} onClose={onClose} title="Resend Delivery" size="lg">
-      {isOpen && (
-        <ResendDeliveryFields onClose={onClose} onResent={onResent} order={order} sandbox={sandbox} />
-      )}
+      {isOpen && <ResendDeliveryFields onClose={onClose} onResent={onResent} order={order} />}
     </Modal>
   );
 }

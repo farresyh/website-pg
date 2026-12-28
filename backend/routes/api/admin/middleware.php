@@ -15,6 +15,7 @@ use App\Http\Controllers\Middleware\PriceSyncController;
 use App\Http\Controllers\Middleware\RegionController;
 use App\Http\Controllers\Middleware\RequestLogController;
 use App\Http\Controllers\Middleware\SandboxOrderController;
+use App\Http\Controllers\Middleware\SandboxWalletController;
 use App\Http\Controllers\Middleware\SellerOptimizerController;
 use App\Http\Controllers\Middleware\SupplierController;
 use App\Http\Controllers\Middleware\SupplierProductController;
@@ -26,25 +27,24 @@ use Illuminate\Support\Facades\Route;
 | The /middleware area: suppliers, gateways, price sync, validators, backups, tools. Super admin only. Included from routes/api.php inside its admin group (`auth:sanctum` + `admin.session`).
 */
 
-// ADR-018: a middleware-only sandbox for exercising the real Order
-// lifecycle (status transitions, resend, Delivery Logs) without
-// touching real data or real money — fully separate from
-// /orders, every query unconditionally scoped to is_test.
-// Super Admin only — this whole /middleware/* area is per PRD §3
-// (see admin/src/app/middleware/layout.tsx's own doc comment);
-// fixed 2026-08-14, previously also let a regular Admin through.
+// ADR-018 and ADR-160: test orders, on the services a real order uses, with a
+// simulated supplier and play money. Every action refuses a real order.
 Route::middleware('admin.role:super_admin')->prefix('middleware/sandbox')->group(function () {
     Route::get('/', [SandboxOrderController::class, 'index']);
     Route::post('/', [SandboxOrderController::class, 'store']);
-    Route::get('/{order}', [SandboxOrderController::class, 'show']);
-    Route::get('/{order}/resend-options', [SandboxOrderController::class, 'resendOptions']);
-    Route::post('/{order}/resend', [SandboxOrderController::class, 'resend']);
-    // ADR-026 decision 4a's sandbox counterpart.
-    Route::post('/{order}/mark-delivered', [SandboxOrderController::class, 'markDelivered']);
-    // ADR-026 addendum (2026-09-16) sandbox counterpart.
-    Route::post('/{order}/confirm-failed', [SandboxOrderController::class, 'confirmFailed']);
-    Route::delete('/{order}', [SandboxOrderController::class, 'destroy']);
     Route::delete('/', [SandboxOrderController::class, 'destroyAll']);
+    Route::get('/balances', [SandboxWalletController::class, 'index']);
+    Route::put('/balances/{reseller}', [SandboxWalletController::class, 'update']);
+    Route::whereNumber('order')->prefix('{order}')->group(function () {
+        Route::get('/', [SandboxOrderController::class, 'show']);
+        Route::delete('/', [SandboxOrderController::class, 'destroy']);
+        Route::get('/resend-options', [SandboxOrderController::class, 'resendOptions']);
+        Route::post('/advance', [SandboxOrderController::class, 'advance']);
+        Route::post('/replay', [SandboxOrderController::class, 'replay']);
+        Route::post('/refund', [SandboxOrderController::class, 'refund']);
+        Route::post('/mark-delivered', [SandboxOrderController::class, 'markDelivered']);
+        Route::post('/confirm-failed', [SandboxOrderController::class, 'confirmFailed']);
+    });
 });
 
 // ADR-046 — Supplier Management: SUPP-1/CRUD/SUPP-5 only (SUPP-2/3/4

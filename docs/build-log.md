@@ -5756,3 +5756,9 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Found on the way.** Test orders were not left out by three queries of the delivery sweep, the supplier balance reading, the supplier checks, the seller optimizer's units, and five partner reads. All now ask for real orders, and `RealOrderReadersTest` holds the rule.
 
 **Checked.** Each scenario on a wallet and a storefront order, single and combo: the real balance, the profit ledger, the supplier ledger and the partner's webhook stay untouched, with any HTTP call failing the test. Undoing the test-balance debit, its refund or the webhook guard makes those tests fail. **Not checked:** a run on a real queue worker, which comes with the screen.
+
+## 2026-12-28: The new sandbox screen (PRD §16 item 152, ADR-160 addendum)
+
+**Built.** `/middleware/sandbox` on the current page design. A test order is placed as a storefront customer or from a reseller's test balance, for a package or a combo, with one of eight scenarios. The order page says what it waits for, refreshes itself, and offers Continue now, Send again, Refund to test balance, Mark as delivered, Confirm failed and Delete. Test balances are set in one dialog. The old simulator and its branch in the real Resend dialog are removed.
+
+**Checked.** Endpoint tests, each action also against a real order (404, unchanged) and a normal admin (403). In a browser on made-up data, at 1440 and 390 px, with a real queue worker: delivered, waiting then failed, sent again to needs review, confirmed failed, refunded, a combo partly delivered, a cutoff held and then sent by the worker, and an order refused for a low balance. **Not checked:** Horizon with Redis, a screen reader, and production data.

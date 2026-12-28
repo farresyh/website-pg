@@ -36,6 +36,12 @@ What the trace found in the code:
 
 ## Consequence to track
 
-- The old resend form still binds its own simulated supplier for one request (`SANDBOX_BINDING`, `FakeSupplierAdapter`). Both go when the new screen ships in item 152.
 - Item 151 decides the idempotency key: `orders` has one unique key for each reseller, shared by test and real orders. The sandbox makes its own keys, so nothing collides before then.
 - Item 151 also decides rate limits, the test webhook, and what a closed or unreviewed account may do.
+
+## 2026-12-28 addendum: the screen
+
+1. **The sandbox has its own Send again**, not the real Resend dialog in a sandbox mode. The real dialog now knows nothing of test orders. Behind it, `SandboxOrderService::replay()` takes the two paths a real order takes: `OrderResendService` for a package, a retry of the undelivered parts for a combo. The rules are checked before the new scenario is stored, so a refused replay changes nothing.
+2. **A cutoff plays only on a new order.** It holds an order before its first send.
+3. **The order says what comes next** (`next_step`: send, answer, refund). The screen shows it, and Continue now plays that step through the same `advance()` as the sweep.
+4. **The old simulator is gone** (`SANDBOX_BINDING`, the free-text error codes). `FakeSupplierAdapter` stays as the always-delivering supplier of the `e2e` environment (ADR-023). A test order with no scenario, from the old screen, opens and can be sent again with one.

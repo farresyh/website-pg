@@ -68,7 +68,7 @@ function MarkDeliveredFields({ onClose, onConfirmed, order, sandbox }: Omit<Mark
     <>
       <p className="mb-5 text-sm text-ink-muted">
         {sandbox ? (
-          <>Sandbox mode — no real Gamevion order exists to look up. Enter any value to exercise this flow.</>
+          <>This is a test order, so there is nothing to look up. Any invoice number and price will do.</>
         ) : (
           <>
             Only use this after confirming the real outcome on Gamevion&apos;s own dashboard (search by date range +
