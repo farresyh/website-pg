@@ -9,7 +9,7 @@ You order against a **product code**, not an internal ID. A code is:
 {game code}-{denomination}
 ```
 
-for example `MLMY-86` — 86 diamonds for Mobile Legends (Malaysia). For a
+for example `MLMY-70` — 70 diamonds for Mobile Legends (Malaysia). For a
 package that has no numeric denomination, the second half is a short catalogue
 code instead (`{game code}-{catalog code}`).
 
@@ -26,7 +26,7 @@ gives you both halves already joined:
       "name": "Mobile Legends (Malaysia)",
       "packages": [
         { "code": "MLMY-14", "name": "14 Diamonds", "price_sen": 1200, "available_at": null },
-        { "code": "MLMY-86", "name": "86 Diamonds", "price_sen": 6300, "available_at": null }
+        { "code": "MLMY-70", "name": "70 Diamonds", "price_sen": 6300, "available_at": null }
       ]
     }
   ]

@@ -37,7 +37,7 @@ GET /v1/catalog
       "checkout_input": { "field": "server_id", "options": null, "player_id_format": "numeric" },
       "packages": [
         { "code": "MLMY-14", "name": "14 Diamonds", "price_sen": 1200, "available_at": null },
-        { "code": "MLMY-86", "name": "86 Diamonds", "price_sen": 6300, "available_at": null }
+        { "code": "MLMY-70", "name": "70 Diamonds", "price_sen": 6300, "available_at": null }
       ]
     }
   ]
@@ -73,7 +73,7 @@ POST /v1/orders
 Content-Type: application/json
 
 {
-  "product_code": "MLMY-86",
+  "product_code": "MLMY-70",
   "player_id": "123456789",
   "server_id": "2201",
   "idempotency_key": "8f2b8c4e-1d3a-4a9c-9b1e-2f6a7c0d5e11",
@@ -110,7 +110,7 @@ On success you get **HTTP 201** and the order:
 ```json
 {
   "order_number": "PG-7QK2M9X4RJ8T",
-  "product_code": "MLMY-86",
+  "product_code": "MLMY-70",
   "player_id": "123456789",
   "server_id": "2201",
   "price_sen": 6300,
@@ -178,7 +178,7 @@ GET /v1/orders/PG-7QK2M9X4RJ8T
 ```json
 {
   "order_number": "PG-7QK2M9X4RJ8T",
-  "product_code": "MLMY-86",
+  "product_code": "MLMY-70",
   "player_id": "123456789",
   "server_id": "2201",
   "price_sen": 6300,

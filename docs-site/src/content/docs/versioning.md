@@ -32,6 +32,12 @@ The version number on this documentation (shown in the API Reference) is the
 
 ## Changelog
 
+### 2026-12 — v1.8.1
+
+Documentation only; the API and the webhook did not change.
+
+- The examples use `MLMY-70`, a product code that is in the catalogue.
+
 ### 2026-12 — v1.8.0
 
 Test mode, and one new response field; nothing removed or renamed.
