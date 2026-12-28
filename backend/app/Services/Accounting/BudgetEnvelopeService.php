@@ -55,11 +55,11 @@ final class BudgetEnvelopeService
             $this->reject('type', 'A marketing voucher posting is written by the voucher itself, with its voucher and key.');
         }
         $this->assertLines($type, $lines);
-        // A month close posts its own allocation while the month is still open, so this never blocks it.
-        AccountingPeriod::assertOpen($transactionDate, 'transaction_date');
 
         return AccountingFileStore::storeThen($receipt, config('filesystems.accounting_disk'), 'accounting/budget-envelopes', $transactionDate,
             fn (?string $receiptPath) => DB::transaction(function () use ($type, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, $campaignId, $withdrawalId, $voucherId, $idempotencyKey) {
+                // A month close posts its own allocation while the month is still open, so this never blocks it.
+                AccountingPeriod::assertOpen($transactionDate, 'transaction_date');
                 $envelopes = $this->lockEnvelopes();
 
                 // Under the global envelope lock, so a retry or a racing sweep finds the first write.
@@ -97,6 +97,10 @@ final class BudgetEnvelopeService
     public function void(BudgetEnvelopePosting $posting, string $reason, int $adminUserId, bool $reopeningClose = false): BudgetEnvelopePosting
     {
         return DB::transaction(function () use ($posting, $reason, $adminUserId, $reopeningClose) {
+            // The reversal is dated with the original, so it would change that month (ADR-127 decision 4). Before the envelopes: AccountingPeriod's lock order.
+            if (! $reopeningClose) {
+                AccountingPeriod::assertOpen($posting->transaction_date->toDateString(), 'posting');
+            }
             $this->lockEnvelopes();
             $locked = BudgetEnvelopePosting::query()->with('lines')->whereKey($posting->id)->lockForUpdate()->firstOrFail();
 
@@ -112,11 +116,6 @@ final class BudgetEnvelopeService
             // ADR-148 S19: voiding it would leave a Completed payout with no cash record.
             if ($locked->withdrawal_id !== null) {
                 $this->reject('posting', "This posting belongs to payout #{$locked->withdrawal_id} and is recorded with it; it cannot be voided.");
-            }
-
-            // The reversal is dated with the original, so it would change that month (ADR-127 decision 4).
-            if (! $reopeningClose) {
-                AccountingPeriod::assertOpen($locked->transaction_date->toDateString(), 'posting');
             }
 
             if ($locked->reverses_posting_id !== null) {

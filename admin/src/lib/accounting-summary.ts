@@ -121,6 +121,8 @@ export interface MonthClose {
   /** W9: envelope expenses + KOL accrued + clip accrued, the one total `net_sen` subtracts. */
   expenses_after_profit_sen: number;
   net_sen: number;
+  /** The gap the previous close carries. Only the change from it reaches the profit and loss (ADR-083 2026-12-29 addendum, decision 2). */
+  previous_gap_sen: number;
   position: CashPosition;
   /** The label of each key in position.assets, from the backend. */
   asset_labels: Record<string, string>;

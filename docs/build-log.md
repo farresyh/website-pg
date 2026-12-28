@@ -5809,3 +5809,15 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 - **231, Plunk:** closed; no monthly spend cap ([ADR-027](./adr/ADR-027-vip-membership.md) 2026-12-29 addendum).
 - **213, cancel or change method:** closed, not built ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-29 addendum). Read in the code while writing it: a held promo code can come back before the window ends when the same customer checks out again with it and CHIP confirms the cancel (ADR-118 V8).
 - **203, PekanClip:** stays open. Google did not approve `youtube.readonly` on 2026-12-28, citing YouTube Developer Policies III.F.3 (Playback Integrity). The founder is preparing the answer. The YouTube switch stays off; TikTok is not affected.
+
+## 2026-12-29: Accounting phase 1: a close needs complete settlement files, and holds its month (PRD §16 item 241)
+
+**Trigger.** The founder's audit of the Accounting pages, then "stress test the decisions and proceed with the fix". Design and the attempts tried: [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 1 to 3.
+
+**Built.** `SettlementCoverage` (the block and the late-payment warning); `previous_gap_sen` and the note on a new gap in `MonthCloseService` and the close panel; the `accounting_period_locks` row, taken by `AccountingPeriod::assertOpen()`, `closedDays()` and the close. Every caller now checks inside the transaction that writes.
+
+**Verified.** `ClosedMonthWriteConcurrencyTest` with two MySQL processes: 6 of its 7 cases failed on the old writers, all pass now. `MonthCloseGuardsTest`: 9 cases. The coverage rule run read-only on production: October and November pass, December stops on 16 to 31 December.
+
+**Gotcha.** `MonthCloseServiceTest`'s balanced month had three CHIP payments and no file, the very case now refused; its fixture has a file.
+
+**Not done.** No production data changed. December still waits for Fiuu's settlements (item 232), CHIP's files to the end of the month and three HitPay payouts.

@@ -450,9 +450,8 @@ final class VoucherService
      */
     public function refundInCash(Voucher $voucher, int $adminUserId, string $transferredOn, array $bank, UploadedFile $proof, string $reason): VoucherCashRefund
     {
-        AccountingPeriod::assertTransferDate($transferredOn, 'transferred_on', 'The transfer date must be a day this month, not in the future. Record the refund on the day you send it.');
-
         $refund = AccountingFileStore::storeThen($proof, config('filesystems.accounting_disk'), 'accounting/voucher-cash-refunds', $transferredOn, fn (?string $path) => DB::transaction(function () use ($voucher, $adminUserId, $transferredOn, $bank, $reason, $path) {
+            AccountingPeriod::assertTransferDate($transferredOn, 'transferred_on', 'The transfer date must be a day this month, not in the future. Record the refund on the day you send it.');
             $locked = Voucher::query()->lockForUpdate()->findOrFail($voucher->id);
 
             if (($refusal = $locked->cashRefundRefusal()) !== null) {
