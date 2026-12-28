@@ -5699,3 +5699,9 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Partner docs (v1.7.1):** the introduction, webhooks and changelog pages say that orders can be placed in the portal. No API change.
 
 **Decided:** the founder messages the five resellers in person (ADR-159, 2026-12-28 addendum).
+
+## 2026-12-28 — The reseller price list leaves the other owned brands (ADR-091, 2026-12-28 addendum)
+
+**Trigger.** Planning the partnership page (PRD §16 item 240), the founder asked whether reseller pages belong on OhahaStore and SabiqMarket at all. They do not: a page that recruits for the company is the primary brand's.
+
+**Changed.** `Affiliate::recruitsResellersIn()` replaces two copies of the `is_owned` rule. Read on production the same day: `/price-list` answered 200 on PekanGame, OhahaStore and SabiqMarket, and 404 on the two affiliates; after release only PekanGame answers. The unused `?summary=1` answer is gone.

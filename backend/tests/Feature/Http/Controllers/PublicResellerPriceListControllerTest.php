@@ -111,7 +111,7 @@ class PublicResellerPriceListControllerTest extends TestCase
         $this->assertSame(['Tier S', 'Tier SS'], collect($response->json('tiers'))->pluck('name')->all());
     }
 
-    public function test_shown_on_an_owned_non_primary_affiliate_brand(): void
+    public function test_hidden_on_an_owned_brand_that_is_not_the_primary(): void
     {
         $this->primaryAffiliate();
         $this->package($this->game());
@@ -128,7 +128,7 @@ class PublicResellerPriceListControllerTest extends TestCase
         $response = $this->getJson('/api/catalog/reseller-price-list', ['X-Storefront-Host' => 'housebrand.my']);
 
         $response->assertOk();
-        $this->assertNotEmpty($response->json('tiers'));
+        $this->assertSame(['tiers' => [], 'groups' => []], $response->json());
     }
 
     public function test_excludes_a_tier_not_marked_show_on_price_list_even_with_the_lowest_markup(): void

@@ -21,8 +21,8 @@ use App\Services\Reseller\PublicResellerPriceListService;
  * of it: Membership is `membershipEnabledEffective()` plus a plan to sell
  * (`MembershipController::plans()`), Joki is `jokiEnabledEffective()`
  * (`EnsureBrandJokiEnabled`) plus a calculator set up (`JokiCatalogController`
- * answers 404 without one), the price list is an owned brand with a tier on
- * it (`PublicResellerPriceListController`), and the Game ID Checker is a
+ * answers 404 without one), the price list is the primary brand with a tier on
+ * it (`Affiliate::recruitsResellersIn()`, `PublicResellerPriceListController`), and the Game ID Checker is a
  * family this brand sells (`PlayerCheckController::families()`). Night
  * Market is `nightMarketEnabledEffective()` (`NightMarketController`).
  * PekanClip is the primary brand only, after its launch (ADR-148 SEO/GEO addendum G8; ADR-140:
@@ -53,7 +53,7 @@ final readonly class BrandCapabilities
             'joki' => $brand->jokiEnabledEffective() && $region->sells(RegionalProduct::Joki) && $this->joki->calculator() !== null,
             // ADR-141 decision 3: the same gate as NightMarketController.
             'night_market' => $brand->nightMarketEnabledEffective() && $region->sells(RegionalProduct::NightMarket),
-            'price_list' => $brand->is_owned && $region->sells(RegionalProduct::ResellerPriceList) && $this->priceList->summary()['tiers'] !== [],
+            'price_list' => $brand->recruitsResellersIn($region) && $this->priceList->summary()['tiers'] !== [],
             'check_id' => $this->playerChecks->families($brand) !== [],
             'pekanclip' => $brand->is_primary === true && PlatformSettings::current()->pekanClipLaunched(),
         ];
