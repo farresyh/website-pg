@@ -13,7 +13,7 @@ retry of *that* order; never reuse a key for a different order.
 
 ```json
 {
-  "product_code": "MLMY-86",
+  "product_code": "MLMY-70",
   "player_id": "123456789",
   "idempotency_key": "8f2b8c4e-1d3a-4a9c-9b1e-2f6a7c0d5e11"
 }

@@ -58,7 +58,7 @@ class OrderResource extends JsonResource
              *
              * @var string|null
              *
-             * @example MLMY-86
+             * @example MLMY-70
              */
             'product_code' => $productCode,
             /** @example 123456789 */
