@@ -37,7 +37,7 @@ class AdvanceSandboxOrdersCommand extends Command
                 ->orWhere(fn ($q) => $q->where('delivery_status', DeliveryStatus::NotStarted->value)
                     ->where(fn ($q) => $q->whereNull('fulfil_not_before')->orWhere('fulfil_not_before', '<=', now()->subMinute())))
                 ->orWhere(fn ($q) => $q->where('delivery_status', DeliveryStatus::Failed->value)
-                    ->whereHas('sandbox', fn ($s) => $s->where('scenario', SandboxScenario::FailedRefunded->value))
+                    ->whereHas('sandbox', fn ($s) => $s->whereIn('scenario', SandboxScenario::REFUNDS_ITSELF))
                     ->whereNot(fn ($c) => $c->compensated())))
             ->whereHas('sandbox')
             ->with('sandbox')

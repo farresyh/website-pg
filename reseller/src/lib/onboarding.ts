@@ -91,7 +91,7 @@ const RESELLER_COPY: Record<string, StepCopy> = {
   },
   first_order: {
     title: "Place your first order",
-    text: "Orders are real and paid from your balance. Start with a small package.",
+    text: "Using the API? Try it with a test key first. Live orders are real and paid from your balance, so start with a small package.",
   },
   webhook: {
     title: "Set a delivery webhook",

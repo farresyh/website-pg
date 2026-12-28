@@ -30,21 +30,22 @@ final class ResellerWebhookService
      *
      * @return array{webhook: ResellerWebhook, secret: string|null} `secret` is non-null only when it was just generated
      */
-    public function setEndpoint(Reseller $reseller, string $url): array
+    public function setEndpoint(Reseller $reseller, string $url, bool $isTest = false): array
     {
-        $webhook = $reseller->webhook;
+        $webhook = $reseller->webhookFor($isTest);
 
         if ($webhook === null) {
             $plainText = self::generateSecret();
 
             $webhook = ResellerWebhook::query()->create([
                 'reseller_id' => $reseller->id,
+                'is_test' => $isTest,
                 'url' => $url,
                 'secret' => $plainText,
                 'is_active' => true,
             ]);
 
-            $reseller->setRelation('webhook', $webhook);
+            $reseller->setRelation($isTest ? 'testWebhook' : 'webhook', $webhook);
 
             return ['webhook' => $webhook, 'secret' => $plainText];
         }

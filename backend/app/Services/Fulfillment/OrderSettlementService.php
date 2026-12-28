@@ -272,6 +272,9 @@ final class OrderSettlementService
     private function notify(Order $order, SettlementResult $result): void
     {
         if ($order->is_test) {
+            // Nobody is told, except a partner about its own test order (ADR-161).
+            $this->webhooks->dispatch($order, ResellerWebhookEvent::OrderRefunded);
+
             return;
         }
 

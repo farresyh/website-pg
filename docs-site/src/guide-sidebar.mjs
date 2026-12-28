@@ -8,6 +8,7 @@ export const guideSidebar = [
 			{ label: 'Introduction', slug: 'introduction' },
 			{ label: 'Authentication', slug: 'authentication' },
 			{ label: 'Your first order', slug: 'first-order' },
+			{ label: 'Testing', slug: 'testing' },
 		],
 	},
 	{

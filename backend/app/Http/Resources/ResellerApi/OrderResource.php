@@ -118,6 +118,11 @@ class OrderResource extends JsonResource
              * @format date-time
              */
             'delivered_at' => $order->delivered_at?->toIso8601String(),
+            /**
+             * `true` for an order placed with a test key: nothing was charged to your
+             * Purchase Balance and nothing was delivered to a player.
+             */
+            'is_test' => (bool) $order->is_test,
         ];
     }
 }

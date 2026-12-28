@@ -4,6 +4,7 @@ namespace App\Http\Controllers\ResellerApi;
 
 use App\Http\Controllers\Controller as BaseController;
 use App\Models\Reseller;
+use App\Models\ResellerApiKey;
 use Illuminate\Http\Request;
 
 /**
@@ -47,5 +48,14 @@ abstract class Controller extends BaseController
         $reseller = $request->attributes->get('reseller');
 
         return $reseller;
+    }
+
+    /** ADR-161: the key decides whether a call is a test; nothing in the request can. */
+    protected function isTestMode(Request $request): bool
+    {
+        /** @var ResellerApiKey $key */
+        $key = $request->attributes->get('reseller_api_key');
+
+        return $key->is_test;
     }
 }

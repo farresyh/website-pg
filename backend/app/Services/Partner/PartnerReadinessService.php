@@ -104,11 +104,11 @@ final class PartnerReadinessService
         $withPassword = $this->idsWithPassword(AccountOwnerType::Reseller, $ids);
         $funded = LedgerEntry::query()->where('owner_type', LedgerOwnerType::ResellerWallet->value)->whereIn('owner_id', $ids)
             ->where('amount', '>', 0)->distinct()->pluck('owner_id')->flip();
-        $withKey = ResellerApiKey::query()->whereIn('reseller_id', $ids)->whereNull('revoked_at')->distinct()->pluck('reseller_id')->flip();
+        $withKey = ResellerApiKey::query()->whereIn('reseller_id', $ids)->where('is_test', false)->whereNull('revoked_at')->distinct()->pluck('reseller_id')->flip();
         $withGroup = WhatsAppGroup::query()->where('owner_type', WhatsAppGroup::OWNER_RESELLER)->whereIn('owner_id', $ids)
             ->where('is_active', true)->distinct()->pluck('owner_id')->flip();
         $withOrder = Order::query()->whereIn('wallet_reseller_id', $ids)->paidAndReal()->distinct()->pluck('wallet_reseller_id')->flip();
-        $withWebhook = ResellerWebhook::query()->whereIn('reseller_id', $ids)->distinct()->pluck('reseller_id')->flip();
+        $withWebhook = ResellerWebhook::query()->whereIn('reseller_id', $ids)->where('is_test', false)->distinct()->pluck('reseller_id')->flip();
 
         $portalOpen = (bool) PlatformSettings::current()->portal_ordering_open;
 

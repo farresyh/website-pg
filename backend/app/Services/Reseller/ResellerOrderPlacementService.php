@@ -100,7 +100,7 @@ final class ResellerOrderPlacementService
 
                 $order = $this->orderFactory->create(new OrderDraft(
                     pricing: $pricing,
-                    idempotencyKey: $request->idempotencyKey,
+                    idempotencyKey: self::storedKey($request->idempotencyKey, $isTest),
                     customerEmail: $reseller->email ?? "wallet+reseller-{$reseller->id}@pekangame.internal",
                     customerName: $reseller->business_name,
                     // ADR-154 decision 5: resellers are Malaysian.
@@ -194,8 +194,18 @@ final class ResellerOrderPlacementService
             ->where('wallet_reseller_id', $reseller->id)
             // ADR-160: a test order never answers for a real one, or the other way round.
             ->where('is_test', $isTest)
-            ->where('checkout_idempotency_key', $idempotencyKey)
+            ->where('checkout_idempotency_key', self::storedKey($idempotencyKey, $isTest))
             ->first();
+    }
+
+    /**
+     * ADR-161 decision 4: live and test orders share one unique index, and a
+     * partner may send both the same key. A test key is stored hashed, longer
+     * than any key a channel accepts (100), so it can never block a live order.
+     */
+    private static function storedKey(string $idempotencyKey, bool $isTest): string
+    {
+        return $isTest ? 'test:'.hash('sha512', $idempotencyKey) : $idempotencyKey;
     }
 
     /**

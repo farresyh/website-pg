@@ -213,6 +213,7 @@ class SandboxEngineTest extends TestCase
         $pending = $this->place(SandboxScenario::PendingDelivered);
         $refund = $this->place(SandboxScenario::FailedRefunded);
         $failed = $this->place(SandboxScenario::Failed);
+        $late = $this->place(SandboxScenario::PendingFailedRefunded);
 
         $this->artisan('app:advance-sandbox-orders')->assertSuccessful();
         $this->assertSame(DeliveryStatus::Pending, $pending->fresh()->delivery_status);
@@ -223,6 +224,10 @@ class SandboxEngineTest extends TestCase
         $this->assertSame(DeliveryStatus::Delivered, $pending->fresh()->delivery_status);
         $this->assertTrue($refund->fresh()->isAlreadyRefundedToWallet());
         $this->assertFalse($failed->fresh()->isAlreadyRefundedToWallet());
+        $this->assertSame(DeliveryStatus::Failed, $late->fresh()->delivery_status);
+        $this->travel(1)->minutes();
+        $this->artisan('app:advance-sandbox-orders')->assertSuccessful();
+        $this->assertTrue($late->fresh()->isAlreadyRefundedToWallet());
         $this->assertNothingRealMoved();
     }
 

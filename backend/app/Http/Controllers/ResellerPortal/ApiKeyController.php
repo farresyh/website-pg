@@ -24,6 +24,8 @@ class ApiKeyController extends Controller
 {
     private const MAX_ACTIVE_KEYS = 5;
 
+    private const MAX_ACTIVE_TEST_KEYS = 2;
+
     public function __construct(private readonly ResellerApiKeyService $apiKeys) {}
 
     public function index(Request $request): JsonResponse
@@ -31,7 +33,7 @@ class ApiKeyController extends Controller
         $reseller = $this->reseller($request);
 
         return response()->json(
-            $reseller->apiKeys()->orderByDesc('created_at')->get()->map(fn (ResellerApiKey $key) => self::publicKey($key))
+            $reseller->apiKeys()->where('is_test', $this->isTestMode($request))->orderByDesc('created_at')->get()->map(fn (ResellerApiKey $key) => self::publicKey($key))
         );
     }
 
@@ -40,15 +42,16 @@ class ApiKeyController extends Controller
     {
         $reseller = $this->reseller($request);
 
-        $activeCount = $reseller->apiKeys()->whereNull('revoked_at')->count();
+        $isTest = $this->isTestMode($request);
+        $max = $isTest ? self::MAX_ACTIVE_TEST_KEYS : self::MAX_ACTIVE_KEYS;
 
-        if ($activeCount >= self::MAX_ACTIVE_KEYS) {
+        if ($reseller->apiKeys()->where('is_test', $isTest)->whereNull('revoked_at')->count() >= $max) {
             throw ValidationException::withMessages([
-                'name' => ['You can have at most '.self::MAX_ACTIVE_KEYS.' active API keys. Revoke one before issuing another.'],
+                'name' => ['You can have at most '.$max.' active '.($isTest ? 'test' : 'API').' keys. Revoke one before issuing another.'],
             ]);
         }
 
-        $issued = $this->apiKeys->issue($reseller, $request->validated('name'));
+        $issued = $this->apiKeys->issue($reseller, $request->validated('name'), $isTest);
 
         return response()->json([
             ...self::publicKey($issued['key']),
@@ -59,9 +62,7 @@ class ApiKeyController extends Controller
     /** ADR-084 PR-4: edit this key's IP allowlist (empty array = any IP). */
     public function update(UpdateApiKeyRequest $request, ResellerApiKey $api_key): JsonResponse
     {
-        $reseller = $this->reseller($request);
-
-        abort_unless($api_key->reseller_id === $reseller->id, 404);
+        $this->assertOwnKey($request, $api_key);
 
         $this->apiKeys->setAllowedIps($api_key, $request->validated('allowed_ips'));
 
@@ -70,13 +71,17 @@ class ApiKeyController extends Controller
 
     public function destroy(Request $request, ResellerApiKey $api_key): Response
     {
-        $reseller = $this->reseller($request);
-
-        abort_unless($api_key->reseller_id === $reseller->id, 404);
+        $this->assertOwnKey($request, $api_key);
 
         $this->apiKeys->revoke($api_key);
 
         return response()->noContent();
+    }
+
+    /** The mode too: the test routes ask for no emailed code, so they must not reach a live key. */
+    private function assertOwnKey(Request $request, ResellerApiKey $key): void
+    {
+        abort_unless($key->reseller_id === $this->reseller($request)->id && $key->is_test === $this->isTestMode($request), 404);
     }
 
     /**

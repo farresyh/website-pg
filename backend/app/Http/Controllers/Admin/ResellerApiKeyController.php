@@ -72,6 +72,7 @@ class ResellerApiKeyController extends Controller
         return [
             'id' => $key->id,
             'name' => $key->name,
+            'is_test' => $key->is_test,
             'allowed_ips' => $key->allowed_ips ?? [],
             'last_used_at' => $key->last_used_at?->toIso8601String(),
             'last_used_ip' => $key->last_used_ip,

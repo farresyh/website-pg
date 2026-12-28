@@ -3,7 +3,8 @@ title: Your first order
 description: An end-to-end walkthrough — read the catalogue, place an order, and get the result.
 ---
 
-This walkthrough places one order from start to finish. Paths are shown
+This walkthrough places one order from start to finish. Try it with a
+[test key](/testing/) and player ID `999000000000001` first: nothing is charged. Paths are shown
 relative to the [base URL](/introduction/#base-url) — prepend
 `https://api.pekangame.space/api/reseller`. Every request needs the
 `Authorization: Bearer` header from [Authentication](/authentication/); it is
@@ -119,7 +120,8 @@ On success you get **HTTP 201** and the order:
   "wallet_refund": null,
   "created_at": "2026-09-10T09:14:52+00:00",
   "held_until": null,
-  "delivered_at": null
+  "delivered_at": null,
+  "is_test": false
 }
 ```
 
@@ -186,7 +188,8 @@ GET /v1/orders/PG-7QK2M9X4RJ8T
   "wallet_refund": null,
   "created_at": "2026-09-10T09:14:52+00:00",
   "held_until": null,
-  "delivered_at": "2026-09-10T09:15:07+00:00"
+  "delivered_at": "2026-09-10T09:15:07+00:00",
+  "is_test": false
 }
 ```
 

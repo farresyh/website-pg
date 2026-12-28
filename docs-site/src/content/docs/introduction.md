@@ -24,9 +24,9 @@ https://api.pekangame.space/api/reseller
 ```
 
 Every endpoint path in this documentation (`/v1/balance`, `/v1/orders`, …) is
-relative to that base. There is no sandbox and no test key yet: every order
-is real and is charged to your Purchase Balance. Start with one low-value
-order.
+relative to that base. A [test key](/testing/) works on the same URLs and
+charges nothing. With a live key every order is real and is charged to your
+Purchase Balance.
 
 The machine-readable OpenAPI 3.1 spec is at
 [`/openapi.json`](/openapi.json), for generating a client or importing into
@@ -55,8 +55,9 @@ order there before your API access does. The first order after you sign in asks
 for a code sent to your email. To use the bot, ask PekanGame to link your
 WhatsApp group to it.
 
-**API keys open once PekanGame has reviewed your documents.** You then create
-your first key in the portal (a `pgrk_` token, shown once), where you also
+**You can create a [test key](/testing/) in the portal at once. Live API keys
+open once PekanGame has reviewed your documents.** You then create your first
+live key in the portal (a `pgrk_` token, shown once), where you also
 manage the webhook and add balance.
 
 ## What is out of scope

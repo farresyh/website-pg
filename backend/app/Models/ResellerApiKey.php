@@ -15,6 +15,7 @@ class ResellerApiKey extends Model
 {
     protected $fillable = [
         'reseller_id',
+        'is_test',
         'name',
         'key_hash',
         'allowed_ips',
@@ -23,7 +24,10 @@ class ResellerApiKey extends Model
         'revoked_at',
     ];
 
+    protected $attributes = ['is_test' => false];
+
     protected $casts = [
+        'is_test' => 'boolean',
         'allowed_ips' => 'array',
         'last_used_at' => 'datetime',
         'revoked_at' => 'datetime',
