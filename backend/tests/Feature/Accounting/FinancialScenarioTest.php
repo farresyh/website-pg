@@ -434,7 +434,7 @@ class FinancialScenarioTest extends TestCase
             $this->assertSame($close->gap_sen - $previousGap, $net(fn (string $a) => $a === 'reconciliation_difference'));
 
             $p = $close->profit_lines;
-            $netResult = $p['operating_profit_sen'] - $p['envelope_manual_expenses_sen'] - $p['kol_fees_accrued_sen'] - $p['clip_fees_accrued_sen'] - $p['marketing_vouchers_envelope_sen'];
+            $netResult = MonthlyAccountingSummaryService::netProfit($p);
             $this->assertSame($netResult, $net(fn (string $a) => ! ChartOfAccounts::isBalanceSheet($a) && $a !== 'reconciliation_difference'));
 
             foreach ($journal as $r) {
@@ -500,7 +500,7 @@ class FinancialScenarioTest extends TestCase
         $s->at('2026-10-22 09:00')->postEnvelope(EnvelopePostingType::Expense, 3_000, category: ExpenseCategory::Software);
         $s->at('2026-10-27 12:00')->settleChip();
         $october = $s->at('2026-11-05 10:00')->closeMonth(2026, 10);
-        $netResult = fn (AccountingPeriodClose $c) => $c->profit_lines['operating_profit_sen'] - $c->profit_lines['envelope_manual_expenses_sen'] - $c->profit_lines['kol_fees_accrued_sen'] - $c->profit_lines['clip_fees_accrued_sen'] - $c->profit_lines['marketing_vouchers_envelope_sen'];
+        $netResult = fn (AccountingPeriodClose $c) => MonthlyAccountingSummaryService::netProfit($c->profit_lines);
         $september = $this->septemberClose;
 
         $books = app(AccountantStatements::class)->for($october);

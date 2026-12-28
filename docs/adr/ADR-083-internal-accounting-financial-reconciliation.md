@@ -731,6 +731,9 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
 2. **The change in the gap needs a note, not only the gap.** Decision 28 posts the change since the last close to the profit and loss, but the RM1 note looked at the total, so a new difference that cancelled an old one moved the profit in silence. The same RM1 now applies to both, and the page says how much of the gap is new. Where an unexplained gap is posted (decision 28) and the rule that a gap never blocks (2026-10-10, Q14) are unchanged.
 3. **One period lock.** A write dated in a month holds `accounting_period_locks` shared until it commits; a close or a reopen takes it alone, before the envelopes. `AccountingPeriod::assertOpen()` takes it, reads the latest close with a locking read (a plain read under REPEATABLE READ shows the months as they were before the wait) and refuses to run outside a transaction. An order's payment does not take it: `paidFacts()` only picks a date, and a customer's payment must never wait for a close.
 
+*Phase 2: one net profit*
+4. **One list says what a month earned after everything it spent.** `MonthlyAccountingSummaryService::AFTER_PROFIT_TERMS` (envelope expenses, marketing vouchers net of the balances given back, KOL and clip fees accrued) sits beside `PROFIT_TERMS`, and `netProfit()` sums both. The Monthly Summary, the Overview, the agents' accounting tool and the tests read it; a CI test holds each term to the journal's own account and sign; and `CloseJournal::freeze()` refuses a close whose journal earns a different profit. It is the accountant's profit before tax, before any change in the gap. A voucher's returned balance lifts the month it comes back in, as the envelope posting is dated. Operating profit and what the close shares out are unchanged, and so is the label "After envelope spending".
+
 **Stress test.**
 
 | Attempt | Before | After |
@@ -744,6 +747,9 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
 | The old gap carried unchanged | note asked | note asked, RM0.00 to profit |
 | The old gap cleared, or hidden by a new one | silent | note asked |
 | A posting, a transfer or a KOL fee during a close (two MySQL processes) | written into the closed month | waits, then refused; goes in if the close fails |
+| A marketing voucher in the month | page RM43.00 above the accountant's profit | the same |
+| Its balance returned the next month | page unmoved, journal up | both up, that month |
+| A new cost mapped on one side only | unnoticed | CI fails, and the close refuses |
 
 On production, read-only, decision 1 passes October and November as they closed (13 and 49 payments, all paid on the last day) and stops December on 16 to 31 December. All 1,688 matched CHIP orders were settled the day after payment.
 

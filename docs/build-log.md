@@ -5821,3 +5821,9 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Gotcha.** `MonthCloseServiceTest`'s balanced month had three CHIP payments and no file, the very case now refused; its fixture has a file.
 
 **Not done.** No production data changed. December still waits for Fiuu's settlements (item 232), CHIP's files to the end of the month and three HitPay payouts.
+
+## 2026-12-29: Accounting phase 2: one net profit for the page and the accountant (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decision 4: `netProfit()` and its one list of terms; the journal refuses a close that earns a different profit; the Overview shows the figure beside operating profit. On production's December so far the page showed RM7,623.65 and the accountant's profit was RM7,451.62: the RM172.03 is the month's marketing vouchers. No allocation, journal or closed month changes.
+
+**Verified.** `NetProfitTest` (3, red first), including a voucher whose balance comes back the next month. Two hand-written copies of the sum in `FinancialScenarioTest` now call the shared one.

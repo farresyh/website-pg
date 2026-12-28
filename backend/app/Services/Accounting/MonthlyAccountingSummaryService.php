@@ -192,6 +192,36 @@ final class MonthlyAccountingSummaryService
     ];
 
     /**
+     * ADR-083 2026-12-29 addendum, decision 4: what the month spent from its
+     * envelopes or owes from them, after operating profit. Never part of the
+     * allocation (each already left its envelope), always part of the profit.
+     */
+    public const AFTER_PROFIT_TERMS = [
+        'envelope_manual_expenses_sen' => -1,
+        // Net of the balances expired and revoked vouchers gave back this month.
+        'marketing_vouchers_envelope_sen' => -1,
+        'kol_fees_accrued_sen' => -1,
+        'clip_fees_accrued_sen' => -1,
+    ];
+
+    /**
+     * What the month earned after all of it: the accountant's profit before
+     * tax, less any change in the unexplained gap (`CloseJournal::freeze()`
+     * refuses a close where the two differ).
+     *
+     * @param  array<string, int>  $lines  a month's lines, live or a close's stored `profit_lines` (an old close may lack a later line)
+     */
+    public static function netProfit(array $lines): int
+    {
+        $sum = $lines['operating_profit_sen'];
+        foreach (self::AFTER_PROFIT_TERMS as $key => $sign) {
+            $sum += $sign * (int) ($lines[$key] ?? 0);
+        }
+
+        return $sum;
+    }
+
+    /**
      * The same decision: every line the Summary shows, in display order, by
      * section. Only `profit` lines can be profit terms; a new line above
      * must be placed here too (MonthlySummarySectionsTest).

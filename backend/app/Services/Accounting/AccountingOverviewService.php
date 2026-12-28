@@ -66,6 +66,8 @@ final class AccountingOverviewService
             'days_in_month' => Carbon::create($year, $month, 1)->daysInMonth,
             'revenue_sen' => $current['revenue_sen'],
             'operating_profit_sen' => $current['operating_profit_sen'],
+            // ADR-083 2026-12-29 addendum, decision 4: from the same figures as the operating profit beside it.
+            'net_sen' => $stored->get($period) !== null ? MonthlyAccountingSummaryService::netProfit($stored->get($period)->profit_lines) : $preview['net_sen'],
             // Decision 6: a comparison only between two closed months.
             'previous' => $current['closed'] && $before['closed'] ? $before : null,
             'trend' => $trend,
