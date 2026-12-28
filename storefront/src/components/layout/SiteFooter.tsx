@@ -92,19 +92,13 @@ export default async function SiteFooter() {
               <li>
                 <RegionLink href="/privacy" className="hover:text-primary-on-surface">Privacy Policy</RegionLink>
               </li>
-              {/* ADR-133 2026-12-28 addendum: the primary brand's page for new resellers; it links on to the price list. */}
-              {branding.capabilities.partnership && (
-                <li>
-                  <RegionLink href="/partnership" className="hover:text-primary-on-surface">Become a Reseller</RegionLink>
-                </li>
-              )}
               {/* ADR-148 SEO/GEO addendum G8: the domain is fixed by TikTok's consent (G1). */}
               {branding.capabilities.pekanclip && (
                 <li>
                   <a href="https://clippers.pekangame.com" className="hover:text-primary-on-surface">PekanClip: get paid to clip</a>
                 </li>
               )}
-              {/* Founder feedback 2026-09-13: /price-list has no footer link of its own. */}
+              {/* ADR-133 2026-12-28 addendum, point 6: /partnership and /price-list are found by search only, so no link here or in the menu. */}
             </ul>
           </div>
 

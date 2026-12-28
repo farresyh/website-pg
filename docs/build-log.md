@@ -5710,6 +5710,8 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 
 **Built.** `/partnership` on the primary brand, with `GET /api/catalog/partnership` behind it. The query for the tiers offered at sign-up had two copies; both now read `ResellerTier::offeredAtSignUp()`. The Game ID Checker's question list became `ui/FaqList` and serves both pages.
 
-**Release.** One step is enough. Until the API follows the storefront, the capability is absent, so the footer link and the price list's button stay hidden and the page is a 404.
+**Release.** One step is enough. Until the API follows the storefront, the capability is absent, so the price list's button stays hidden and the page is a 404.
+
+**Found by search only.** The founder took both reseller pages off the storefront's own links: the footer link was removed before release and Price List left the phone menu. Both stay in the sitemap.
 
 **Checked.** Backend tests for the facts, the switch, another owned brand and no tier. On a throwaway system in a browser: 200 on the primary brand, 404 on another owned brand and under `/sg`, the sitemap row only on the primary, sign-ups open and closed, at 1280 and 390 px with no sideways scroll. **Not checked:** the page with production data, and a screen reader.

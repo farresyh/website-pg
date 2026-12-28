@@ -11,7 +11,6 @@ const owned: BottomNavInput = {
   supportHref: "https://wa.me/601112345150?text=Salam",
   jokiEnabled: true,
   checkIdEnabled: true,
-  priceListEnabled: true,
 };
 const thirdParty: BottomNavInput = { ...owned, membershipEnabled: false, jokiEnabled: false };
 
@@ -42,10 +41,10 @@ test("without a support number Track Order fills the right pill", () => {
 test("the drawer groups Menu then Info, Menu entries following their switches", () => {
   const model = bottomNavModel(owned);
   assert.deepEqual(model.drawer.map((g) => g.title), ["Menu", "Info"]);
-  assert.deepEqual(ids(model.drawer[0].entries), ["track-order", "joki", "check-id", "price-list"]);
+  assert.deepEqual(ids(model.drawer[0].entries), ["track-order", "joki", "check-id"]);
   assert.deepEqual(ids(model.drawer[1].entries), ["about-us", "terms", "refund-policy", "privacy"]);
   assert.deepEqual(
-    ids(bottomNavModel({ ...thirdParty, checkIdEnabled: false, priceListEnabled: false }).drawer[0].entries),
+    ids(bottomNavModel({ ...thirdParty, checkIdEnabled: false }).drawer[0].entries),
     ["track-order"],
   );
 });

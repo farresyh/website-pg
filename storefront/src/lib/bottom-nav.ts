@@ -24,7 +24,6 @@ export type NavEntryId =
   | "track-order"
   | "joki"
   | "check-id"
-  | "price-list"
   | "about-us"
   | "terms"
   | "refund-policy"
@@ -49,7 +48,6 @@ export interface BottomNavInput {
   supportHref: string | null;
   jokiEnabled: boolean;
   checkIdEnabled: boolean;
-  priceListEnabled: boolean;
 }
 
 export interface BottomNavModel {
@@ -79,7 +77,6 @@ export function bottomNavModel(input: BottomNavInput): BottomNavModel {
     TRACK_ORDER,
     ...(input.jokiEnabled ? [{ id: "joki", href: "/joki", label: "Joki Rank" } as const] : []),
     ...(input.checkIdEnabled ? [{ id: "check-id", href: "/check-id", label: "Game ID Checker" } as const] : []),
-    ...(input.priceListEnabled ? [{ id: "price-list", href: "/price-list", label: "Price List" } as const] : []),
   ];
 
   const support: NavEntry[] = input.supportHref
