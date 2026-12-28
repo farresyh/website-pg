@@ -20,6 +20,7 @@ use App\Support\MalaysiaTime;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\LazyCollection;
 use RuntimeException;
 use ZipArchive;
 
@@ -52,8 +53,21 @@ final class MonthEndPackBuilder
         private readonly ChartOfAccounts $chart,
     ) {}
 
+    /** @var list<string> files the ZIP reads when it closes */
+    private array $temporary = [];
+
     /** @return string the path of a temporary ZIP the caller stores and deletes */
     public function build(AccountingPeriodClose $close, int $version): string
+    {
+        try {
+            return $this->assemble($close, $version);
+        } finally {
+            array_map(unlink(...), $this->temporary);
+            $this->temporary = [];
+        }
+    }
+
+    private function assemble(AccountingPeriodClose $close, int $version): string
     {
         $year = (int) $close->period_month->format('Y');
         $month = (int) $close->period_month->format('n');
@@ -89,6 +103,12 @@ final class MonthEndPackBuilder
         $index = [];
         $add = function (string $name, string $bytes, string $what) use ($zip, &$index) {
             $zip->addFromString($name, $bytes);
+            $index[] = [$name, $what];
+        };
+        // A list with a row per order goes in from disk; the ZIP reads it when it closes.
+        $addFile = function (string $name, string $path, string $what) use ($zip, &$index) {
+            $this->temporary[] = $path;
+            $zip->addFile($path, $name);
             $index[] = [$name, $what];
         };
 
@@ -140,14 +160,18 @@ final class MonthEndPackBuilder
             'suppliers' => $suppliers, 'differences' => $differences, 'lineTotals' => $this->lineTotals($lines),
             'proofCount' => count($proofs), 'proofGaps' => count(array_filter($proofs, fn ($p) => $p['problem'] !== null)),
         ])->output(), 'Monthly Summary, close snapshot, cash equation, director accounts, supplier balances, differences');
-        $add("02-transaction-register-{$prefix}.csv", TransactionRegisterCsv::make($this->register->rows($from, $toExclusive)), 'Every money movement of the month (Kuala Lumpur dates), with a subtotal per type');
+        $register = tempnam(sys_get_temp_dir(), 'csv-');
+        $out = fopen($register, 'w');
+        TransactionRegisterCsv::write($out, $this->register->rows($from, $toExclusive));
+        fclose($out);
+        $addFile("02-transaction-register-{$prefix}.csv", $register, 'Every money movement of the month (Kuala Lumpur dates), with a subtotal per type');
         $add("03-envelope-ledger-{$prefix}.csv", EnvelopeLedgerCsv::make($close->period_month->toDateString(), $close->period_month->copy()->endOfMonth()->toDateString()), 'Envelope postings dated in the month, one row per envelope line');
 
         foreach (MonthEndPackLabels::ordered($lines, MonthEndPackLabels::POSITION) as $key => $rows) {
-            $add("04-month-end-balances/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::position($key).($retro ? ' (rebuilt when the pack was made)' : ' (frozen at the close)'));
+            $addFile("04-month-end-balances/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::position($key).($retro ? ' (rebuilt when the pack was made)' : ' (frozen at the close)'));
         }
         foreach ($this->summary->detailLines($year, $month) as $key => $rows) {
-            $add("05-profit-line-details/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::profit($key));
+            $addFile("05-profit-line-details/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::profit($key));
         }
 
         // ADR-022 2026-12-04 addendum, decision 24: one folder per gateway (CHIP's keeps its name, 06-chip).
@@ -156,9 +180,9 @@ final class MonthEndPackBuilder
             $report = $this->chip->forMonth($year, $month, $gateway);
             $name = MonthEndPackLabels::gatewayName($gateway);
             $payouts[$name] = $report['payouts'];
-            $add("06-{$gateway}/transactions-settled-{$prefix}.csv", Csv::toString(
+            $addFile("06-{$gateway}/transactions-settled-{$prefix}.csv", Csv::toFile(
                 ['Transaction', 'Settled on', 'Settlement', 'Matched to', 'Reference', 'Gross (RM)', "{$name} fee (RM)", 'Our fee (RM)', 'Net (RM)', 'Gross mismatch'],
-                array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $report['transactions']),
+                $report['transactions']->map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : '']),
             ), "{$name} transactions settled in the month, from the reconciled rows");
             $add("06-{$gateway}/payouts-{$prefix}.csv", Csv::toString(
                 ['Settlement', 'Period', 'Gateway arrival date', 'Bank date confirmed', 'Transactions', 'Gross (RM)', 'Fee (RM)', 'Adjustment (RM)', 'Net paid out (RM)', 'Status', 'Accept note', 'Bank amount recorded (RM)'],
@@ -290,11 +314,11 @@ final class MonthEndPackBuilder
         return array_map(fn (array $rows) => AccountingLine::sum($rows), $lines);
     }
 
-    private function lineCsv(array $rows): string
+    /** @param  iterable<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>  $rows */
+    private function lineCsv(iterable $rows): string
     {
-        return Csv::toString(['Item', 'Reference', 'Amount (RM)', 'Detail'], array_map(
+        return Csv::toFile(['Item', 'Reference', 'Amount (RM)', 'Detail'], LazyCollection::make(fn () => yield from $rows)->map(
             fn (array $r) => [$r['label'], $r['reference'] ?? '', Csv::rm($r['amount_sen']), $r['detail'] === [] ? '' : json_encode($r['detail'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)],
-            $rows,
         ));
     }
 

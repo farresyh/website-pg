@@ -292,7 +292,7 @@ class VoucherCashRefundTest extends TestCase
         $this->assertSame(1000, $after['failed_order_credit_refunded_sen']);
         $this->assertSame(0, $claim(), 'the claim fell by the same RM10.00 that left the bank');
 
-        $rows = array_values(array_filter(app(TransactionRegisterService::class)->rows(null, null), fn (array $r) => $r['type'] === 'voucher_cash_refund'));
+        $rows = array_values(array_filter(app(TransactionRegisterService::class)->rows(null, null)->all(), fn (array $r) => $r['type'] === 'voucher_cash_refund'));
         $this->assertCount(1, $rows);
         $this->assertSame(-1000, $rows[0]['net_sen']);
         $this->assertSame($voucher->code, $rows[0]['reference']);

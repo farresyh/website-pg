@@ -6,42 +6,34 @@ use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipFeeRecord;
 use App\Models\Voucher;
 use App\Models\VoucherCashRefund;
-use Carbon\CarbonInterface;
+use Closure;
+use Illuminate\Database\Eloquent\Collection;
 
 /** Transaction Register rows for customers outside an order: vouchers, their cash refunds, membership fees. */
 final class CustomerRows
 {
-    /** @return list<array<string, mixed>> */
-    public function rows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    /** @return list<RegisterSource> */
+    public function sources(): array
     {
         return [
-            ...$this->voucherRows($from, $toExclusive),
-            ...$this->voucherCashRefundRows($from, $toExclusive),
-            ...$this->membershipRows($from, $toExclusive),
+            // ADR-004 Path B only — a compensation voucher IS a money-moving liability event; a
+            // standalone admin-issued (Path A) voucher is a business decision, not a checkout-generated one.
+            new RegisterSource('voucher_issued', Voucher::query()->compensation(), 'vouchers.created_at', self::voucherRow(...)),
+            new RegisterSource('voucher_cash_refund', VoucherCashRefund::query(), 'voucher_cash_refunds.created_at', self::voucherCashRefundRow(...)),
+            new RegisterSource('membership_payment', MembershipFeeRecord::query(), 'membership_fee_records.created_at', self::membershipRow(...)),
         ];
     }
 
-    /** @return list<array<string, mixed>> */
-    private function voucherRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    /** @param  Collection<int, Voucher>  $vouchers */
+    private static function voucherRow(Collection $vouchers): Closure
     {
-        return Voucher::query()
-            // ADR-004 Path B only — a compensation voucher IS a
-            // money-moving liability event; a standalone admin-issued
-            // (Path A) voucher is a business decision, not a
-            // checkout-generated one.
-            ->compensation()
-            ->whereHas('sourceOrder', fn ($o) => $o->where('is_test', false))
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive))
-            ->get()
-            ->map(fn (Voucher $voucher) => RegisterRow::of([
-                'date' => $voucher->created_at->toIso8601String(),
-                'type' => 'voucher_issued',
-                'reference' => $voucher->code,
-                'description' => 'Voucher issued'.($voucher->reason ? " — {$voucher->reason}" : ''),
-                'net_sen' => -$voucher->amount,
-            ]))
-            ->all();
+        return fn (Voucher $voucher) => RegisterRow::of([
+            'date' => $voucher->created_at->toIso8601String(),
+            'type' => 'voucher_issued',
+            'reference' => $voucher->code,
+            'description' => 'Voucher issued'.($voucher->reason ? " — {$voucher->reason}" : ''),
+            'net_sen' => -$voucher->amount,
+        ]);
     }
 
     /**
@@ -49,23 +41,19 @@ final class CustomerRows
      * out by bank transfer — cash out, like a reseller closure refund. The
      * voucher's own `voucher_issued` row stays; this one settles it.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, VoucherCashRefund>  $refunds
      */
-    private function voucherCashRefundRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function voucherCashRefundRow(Collection $refunds): Closure
     {
-        return VoucherCashRefund::query()
-            ->with('voucher:id,code')
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive))
-            ->get()
-            ->map(fn (VoucherCashRefund $refund) => RegisterRow::of([
-                'date' => $refund->created_at->toIso8601String(),
-                'type' => 'voucher_cash_refund',
-                'reference' => $refund->voucher->code,
-                'description' => "Voucher refunded by bank transfer on {$refund->transferred_on->toDateString()}, bank ref {$refund->bank_reference} — {$refund->reason}",
-                'net_sen' => -$refund->amount_sen,
-            ]))
-            ->all();
+        $refunds->load('voucher:id,code');
+
+        return fn (VoucherCashRefund $refund) => RegisterRow::of([
+            'date' => $refund->created_at->toIso8601String(),
+            'type' => 'voucher_cash_refund',
+            'reference' => $refund->voucher->code,
+            'description' => "Voucher refunded by bank transfer on {$refund->transferred_on->toDateString()}, bank ref {$refund->bank_reference} — {$refund->reason}",
+            'net_sen' => -$refund->amount_sen,
+        ]);
     }
 
     /**
@@ -90,39 +78,33 @@ final class CustomerRows
      * matching attempt — `gross_sen`/`fee_sen` fall back to the
      * fee-less shape rather than guessing.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, MembershipFeeRecord>  $records
      */
-    private function membershipRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function membershipRow(Collection $records): Closure
     {
-        $records = MembershipFeeRecord::query()
-            ->with(['membership', 'membershipPlan'])
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive))
-            ->get();
+        $records->load(['membership', 'membershipPlan']);
 
         $attemptsBySubscriptionNumber = MembershipCheckoutAttempt::query()
             ->whereIn('subscription_number', $records->pluck('idempotency_key')->filter()->unique())
             ->get(['subscription_number', 'gateway', 'payment_ref', 'total_charged_sen', 'fee_sen'])
             ->keyBy('subscription_number');
 
-        return $records
-            ->map(function (MembershipFeeRecord $record) use ($attemptsBySubscriptionNumber) {
-                $attempt = $attemptsBySubscriptionNumber->get($record->idempotency_key);
-                $grossSen = $attempt?->total_charged_sen ?? $record->amount_sen;
-                $chipFeeSen = $attempt !== null ? $attempt->total_charged_sen - $attempt->fee_sen : null;
+        return function (MembershipFeeRecord $record) use ($attemptsBySubscriptionNumber) {
+            $attempt = $attemptsBySubscriptionNumber->get($record->idempotency_key);
+            $grossSen = $attempt?->total_charged_sen ?? $record->amount_sen;
+            $chipFeeSen = $attempt !== null ? $attempt->total_charged_sen - $attempt->fee_sen : null;
 
-                return RegisterRow::of([
-                    'date' => $record->created_at->toIso8601String(),
-                    'type' => 'membership_payment',
-                    'reference' => "Membership Fee #{$record->id}",
-                    'description' => 'Membership fee — '.($record->membership?->email ?? 'unknown member').' ('.($record->membershipPlan?->name ?? 'unknown plan').')'.($record->reason ? " — {$record->reason}" : ''),
-                    'gross_sen' => $grossSen,
-                    'fee_sen' => $chipFeeSen,
-                    'net_sen' => $record->amount_sen,
-                    'funding_source' => $attempt?->gateway,
-                    'gateway_transaction_id' => $attempt?->payment_ref,
-                ]);
-            })
-            ->all();
+            return RegisterRow::of([
+                'date' => $record->created_at->toIso8601String(),
+                'type' => 'membership_payment',
+                'reference' => "Membership Fee #{$record->id}",
+                'description' => 'Membership fee — '.($record->membership?->email ?? 'unknown member').' ('.($record->membershipPlan?->name ?? 'unknown plan').')'.($record->reason ? " — {$record->reason}" : ''),
+                'gross_sen' => $grossSen,
+                'fee_sen' => $chipFeeSen,
+                'net_sen' => $record->amount_sen,
+                'funding_source' => $attempt?->gateway,
+                'gateway_transaction_id' => $attempt?->payment_ref,
+            ]);
+        };
     }
 }

@@ -2,47 +2,76 @@
 
 namespace App\Services\Accounting;
 
+use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
-use Illuminate\Support\Collection;
 
 /**
  * Supplier ledger rows in sen, signed like their amounts, built by
  * `FundedCostOfSales::valuer()`. A prepaid supplier's row from the pool's
  * opening on costs what the pool gave it (ADR-134 decision 3); any other
  * row, its units at the supplier's rate (1.0 for MYR), rounded once per
- * supplier.
+ * supplier. A supplier's rate and pool are read when its first row is.
  */
 final class SupplierRowValuer
 {
-    /**
-     * @param  array<int, float|null>  $rates  supplier_id => MYR per unit
-     * @param  array<int, MovingAveragePool>  $pools  supplier_id => pool, prepaid suppliers only
-     */
-    public function __construct(private readonly array $rates, private readonly array $pools) {}
+    /** The ledger holds four decimals, so units are added up as whole ten-thousandths: the same total in any order. */
+    private const UNIT = 10_000;
+
+    /** @var array<int, array{0: ?float, 1: ?MovingAveragePool}> supplier_id => MYR per unit, and its pool when it is prepaid */
+    private array $suppliers = [];
+
+    private int $pooledSen = 0;
+
+    /** @var array<int, int> supplier_id => units not in a pool, in ten-thousandths */
+    private array $ratedUnits = [];
+
+    public function __construct(private readonly FundedCostOfSales $rates, private readonly string $rateDay) {}
 
     public function canValue(SupplierLedgerEntry $row): bool
     {
-        return $this->pooled($row)
-            ? ($this->pools[(int) $row->supplier_id]->costs[$row->id] ?? null) !== null
-            : ($this->rates[(int) $row->supplier_id] ?? null) !== null;
+        [$rate, $pool] = $this->supplier($row);
+
+        return $pool !== null ? $pool->costOf($row) !== null : $rate !== null;
     }
 
-    /** @param  Collection<int, SupplierLedgerEntry>  $rows */
-    public function value(Collection $rows): int
+    /** Adds a row to what `sen()` returns: call it row by row, whatever the number of rows. */
+    public function add(SupplierLedgerEntry $row): void
     {
-        [$pooled, $rated] = $rows->partition(fn (SupplierLedgerEntry $row) => $this->pooled($row));
+        [, $pool] = $this->supplier($row);
+        if ($pool !== null) {
+            $this->pooledSen += $pool->costOf($row) ?? 0;
 
-        $pooledSen = (int) $pooled->sum(fn (SupplierLedgerEntry $row) => $this->pools[(int) $row->supplier_id]->costs[$row->id] ?? 0);
+            return;
+        }
 
+        $id = (int) $row->supplier_id;
+        $this->ratedUnits[$id] = ($this->ratedUnits[$id] ?? 0) + (int) round((float) $row->amount * self::UNIT);
+    }
+
+    /** What the rows added so far cost; the count starts again after it. */
+    public function sen(): int
+    {
+        $sen = $this->pooledSen;
         // Rounded once per supplier, never per row: per-row rounding would drift a sen per order from the true total.
-        $ratedSen = (int) $rated->groupBy('supplier_id')
-            ->sum(fn (Collection $group, int $supplierId) => (int) round((float) $group->sum(fn ($row) => (float) $row->amount) * ($this->rates[$supplierId] ?? 0.0) * 100));
+        foreach ($this->ratedUnits as $id => $units) {
+            $sen += (int) round($units / self::UNIT * ($this->suppliers[$id][0] ?? 0.0) * 100);
+        }
+        $this->pooledSen = 0;
+        $this->ratedUnits = [];
 
-        return $pooledSen + $ratedSen;
+        return $sen;
     }
 
-    private function pooled(SupplierLedgerEntry $row): bool
+    /** @return array{0: ?float, 1: ?MovingAveragePool} the pool is null for a row before it opened */
+    private function supplier(SupplierLedgerEntry $row): array
     {
-        return isset($this->pools[(int) $row->supplier_id]) && $row->created_at >= MovingAveragePool::opensAt();
+        $id = (int) $row->supplier_id;
+        $this->suppliers[$id] ??= [
+            $this->rates->weightedAverageRate($id, $this->rateDay),
+            Supplier::query()->whereKey($id)->pooled()->exists() ? MovingAveragePool::replay($id, $this->rates) : null,
+        ];
+        [$rate, $pool] = $this->suppliers[$id];
+
+        return [$rate, $pool !== null && $row->created_at >= MovingAveragePool::opensAt() ? $pool : null];
     }
 }

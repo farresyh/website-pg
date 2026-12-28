@@ -9,6 +9,7 @@ use App\Services\Report\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -19,6 +20,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class TransactionRegisterController extends Controller
 {
+    /** One page is built in memory; the export is the whole range. */
+    private const MAX_PER_PAGE = 200;
+
     public function __construct(private readonly TransactionRegisterService $register) {}
 
     /** `type` filters to one row kind; `page`/`per_page` back real backend pagination (2026-09-28 addendum — was unpaginated before). */
@@ -26,8 +30,8 @@ class TransactionRegisterController extends Controller
     {
         [$from, $toExclusive] = $this->rangeFromRequest($request);
         $type = $request->filled('type') ? $request->query('type') : null;
-        $page = (int) $request->query('page', 1);
-        $perPage = (int) $request->query('per_page', 20);
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = min(self::MAX_PER_PAGE, max(1, (int) $request->query('per_page', 20)));
 
         return response()->json($this->register->paginate($from, $toExclusive, $type, $page, $perPage));
     }
@@ -36,11 +40,19 @@ class TransactionRegisterController extends Controller
     {
         [$from, $toExclusive] = $this->rangeFromRequest($request);
         $type = $request->filled('type') ? $request->query('type') : null;
-        $rows = $this->register->rows($from, $toExclusive, $type);
 
-        $csv = TransactionRegisterCsv::make($rows);
+        // Written to disk first: a failure halfway is an error page, never a file that looks complete.
+        $file = tmpfile();
+        // One transaction, so every batch reads the same moment.
+        DB::transaction(fn () => TransactionRegisterCsv::write($file, $this->register->rows($from, $toExclusive, $type)));
+        rewind($file);
 
-        return response()->streamDownload(fn () => print ($csv), 'transaction-register.csv', ['Content-Type' => 'text/csv']);
+        // In pieces: fpassthru hands PHP's output buffer the whole file at once.
+        return response()->streamDownload(function () use ($file): void {
+            while (! feof($file)) {
+                echo fread($file, 1 << 16);
+            }
+        }, 'transaction-register.csv', ['Content-Type' => 'text/csv']);
     }
 
     /**

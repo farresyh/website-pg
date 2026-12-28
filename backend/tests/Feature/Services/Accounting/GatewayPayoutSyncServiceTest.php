@@ -245,7 +245,7 @@ class GatewayPayoutSyncServiceTest extends TestCase
         $this->assertTrue($row->hasGrossMismatch());
         $this->assertSame('variance', PaymentSettlement::query()->sole()->status);
         $report = app(SettlementReconciliationReport::class)->forMonth(2026, 12, 'hitpay');
-        $this->assertTrue($report['transactions'][0]['gross_mismatch']);
+        $this->assertTrue($report['transactions']->first()['gross_mismatch']);
     }
 
     public function test_a_conversion_beyond_the_quotes_buffer_is_alerted_once_per_payout(): void

@@ -9,7 +9,6 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 
 /**
  * ADR-158 decisions 16, 17 and 20: a voucher an affiliate pays for. Its face
@@ -60,20 +59,14 @@ final class AffiliateVoucherCost extends VoucherCost
     }
 
     /**
-     * The issue and return rows of every affiliate's vouchers: a claim that
+     * The issue or return rows of every affiliate's vouchers: a claim that
      * moved between an affiliate and a customer, never cash (decision 29).
      *
-     * @return Collection<int, LedgerEntry>
+     * @return Builder<LedgerEntry>
      */
-    public static function entriesBetween(?CarbonInterface $from, ?CarbonInterface $toExclusive): Collection
+    public static function entries(string ...$types): Builder
     {
-        return LedgerEntry::query()
-            ->where('owner_type', LedgerOwnerType::Affiliate->value)
-            ->whereIn('type', [self::LEDGER_ISSUE, self::LEDGER_RETURN])
-            ->when($from, fn (Builder $q) => $q->where('created_at', '>=', $from))
-            ->when($toExclusive, fn (Builder $q) => $q->where('created_at', '<', $toExclusive))
-            ->orderBy('id')
-            ->get();
+        return LedgerEntry::query()->where('owner_type', LedgerOwnerType::Affiliate->value)->whereIn('type', $types ?: [self::LEDGER_ISSUE, self::LEDGER_RETURN]);
     }
 
     protected function pays(Voucher $voucher): bool

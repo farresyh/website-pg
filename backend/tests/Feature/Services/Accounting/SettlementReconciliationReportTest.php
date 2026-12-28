@@ -3,8 +3,8 @@
 namespace Tests\Feature\Services\Accounting;
 
 use App\Models\Order;
-use App\Services\Accounting\SettlementReconciliationReport;
 use App\Services\Accounting\SettlementFileParser;
+use App\Services\Accounting\SettlementReconciliationReport;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,6 +40,7 @@ class SettlementReconciliationReportTest extends TestCase
         ]));
 
         $report = app(SettlementReconciliationReport::class)->forMonth(2026, 10, 'chip');
+        $report['transactions'] = $report['transactions']->all();
 
         $this->assertSame(['tx-1', 'tx-stray'], array_column($report['transactions'], 'transaction_id'));
         $this->assertSame(['order', 'unmatched'], array_column($report['transactions'], 'matched_type'));

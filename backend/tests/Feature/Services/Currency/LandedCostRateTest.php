@@ -132,7 +132,7 @@ class LandedCostRateTest extends TestCase
         }
 
         $pool = MovingAveragePool::replay($supplier->id, new FundedCostOfSales);
-        $this->assertSame($charged, array_map(fn ($row) => -$pool->costs[$row->id], $rows));
+        $this->assertSame($charged, array_map(fn ($row) => -$pool->costOf($row), $rows));
     }
 
     /** Decision 8: a new, corrected or voided transfer is seen with no explicit cache invalidation. */

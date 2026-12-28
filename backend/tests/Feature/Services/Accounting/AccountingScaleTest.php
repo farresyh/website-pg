@@ -93,7 +93,7 @@ class AccountingScaleTest extends TestCase
         $found = [];
         $most = $this->mostBindings(function () use (&$found) {
             [, $end] = MonthlyAccountingSummaryService::monthBounds(2026, 10);
-            $found = app(SettlementReconciliationService::class)->paidButNotSettledBefore($end, ChipGateway::KEY);
+            $found = app(SettlementReconciliationService::class)->paidButNotSettledBefore($end, ChipGateway::KEY)->all();
         });
 
         $this->assertEqualsCanonicalizing([$open->order_number, $other->order_number, $late->order_number], array_column($found, 'reference'));
@@ -108,7 +108,7 @@ class AccountingScaleTest extends TestCase
         [$from, $to] = array_map(fn ($at) => $at->toImmutable(), MonthlyAccountingSummaryService::monthBounds(2026, 10));
 
         $this->assertLessThan(30, $this->mostBindings(fn () => app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 10)), 'the Monthly Summary');
-        $this->assertLessThan(30, $this->mostBindings(fn () => app(TransactionRegisterService::class)->rows($from, $to)), 'the Register');
+        $this->assertLessThan(30, $this->mostBindings(fn () => app(TransactionRegisterService::class)->rows($from, $to)->all()), 'the Register');
         $this->assertLessThan(30, $this->mostBindings(fn () => app(ReportBridges::class)->accountingBridge($from, $to)), "the Reports' bridge");
     }
 

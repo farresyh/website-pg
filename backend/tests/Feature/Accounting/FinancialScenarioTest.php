@@ -188,7 +188,7 @@ class FinancialScenarioTest extends TestCase
             $s->at("{$day} 12:00")->settleChip();
         }
         $this->septemberClose = $s->at('2026-10-10 10:00')->closeMonth(2026, 9);
-        $this->septemberRegisterAtClose = app(TransactionRegisterService::class)->rows(...MonthlyAccountingSummaryService::monthBounds(2026, 9));
+        $this->septemberRegisterAtClose = app(TransactionRegisterService::class)->rows(...MonthlyAccountingSummaryService::monthBounds(2026, 9))->all();
 
         // After the close: the September order is delivered, the wallet moves, a failure is compensated.
         $s->at('2026-10-12 09:00')->supplierDelivers($lateSeptember);
@@ -735,7 +735,7 @@ class FinancialScenarioTest extends TestCase
         $this->assertSame($gapBefore, $gap(), 'the claim and the cash both fell by the refund');
 
         $closureRows = array_values(array_filter(
-            app(TransactionRegisterService::class)->rows(CarbonImmutable::parse('2026-10-01', 'Asia/Kuala_Lumpur'), CarbonImmutable::parse('2026-11-01', 'Asia/Kuala_Lumpur')),
+            app(TransactionRegisterService::class)->rows(CarbonImmutable::parse('2026-10-01', 'Asia/Kuala_Lumpur'), CarbonImmutable::parse('2026-11-01', 'Asia/Kuala_Lumpur'))->all(),
             fn (array $row) => $row['type'] === 'reseller_wallet_closure',
         ));
         $this->assertCount(1, $closureRows);
@@ -842,7 +842,7 @@ class FinancialScenarioTest extends TestCase
             $this->assertSame($this->septemberClose->equation[$side], $position[$side], $side);
         }
 
-        $this->assertSame($this->septemberRegisterAtClose, app(TransactionRegisterService::class)->rows(...MonthlyAccountingSummaryService::monthBounds(2026, 9)));
+        $this->assertSame($this->septemberRegisterAtClose, app(TransactionRegisterService::class)->rows(...MonthlyAccountingSummaryService::monthBounds(2026, 9))->all());
     }
 
     /** ADR-127 P1: an order recognised after its paid month gets its own Register row in the month it was recognised. */
@@ -937,7 +937,7 @@ class FinancialScenarioTest extends TestCase
             app(CashPositionService::class)->asOf(2026, 10),
             app(ReportService::class)->summary(...[...self::month(2026, 10), ReportScope::all()]),
             app(ReportService::class)->outstandingStoreCredit(ReportScope::all()),
-            app(TransactionRegisterService::class)->rows(null, null),
+            app(TransactionRegisterService::class)->rows(null, null)->all(),
         ];
         $before = $figures();
 

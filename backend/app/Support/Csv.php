@@ -27,6 +27,20 @@ final class Csv
         return $csv;
     }
 
+    /** The same document in a file of its own, for a list with a row per order. The caller deletes it. */
+    public static function toFile(array $header, iterable $rows): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'csv-');
+        $out = fopen($path, 'w');
+        self::put($out, $header);
+        foreach ($rows as $row) {
+            self::put($out, $row);
+        }
+        fclose($out);
+
+        return $path;
+    }
+
     /**
      * One row to an open stream (a streamed download writes row by row).
      *
