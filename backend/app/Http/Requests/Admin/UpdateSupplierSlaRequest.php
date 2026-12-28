@@ -18,4 +18,10 @@ class UpdateSupplierSlaRequest extends FormRequest
             'reply_sla_minutes' => ['required', 'integer', 'min:5', 'max:4320'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return ['reply_sla_minutes' => 'reply time'];
+    }
 }

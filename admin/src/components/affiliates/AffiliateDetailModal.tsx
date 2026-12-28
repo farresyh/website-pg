@@ -6,7 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Tag } from "@/components/ui/tag";
+import ConfirmModal from "@/components/common/ConfirmModal";
+import { useConfirm } from "@/components/common/useConfirm";
+import { StatusText } from "@/components/orders/StatusText";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
@@ -25,6 +27,7 @@ import {
   type AffiliateSubscriptionStatus,
   type AffiliateTier,
 } from "@/lib/affiliates";
+import { formatDateTime } from "@/lib/datetime";
 import { formatRm } from "@/lib/money";
 
 interface Props {
@@ -36,30 +39,29 @@ interface Props {
   onRefresh: () => void;
 }
 
-const subStatusSeverity: Record<AffiliateSubscriptionStatus, "success" | "warn" | "danger"> = {
-  active: "success",
-  grace: "warn",
-  lapsed: "danger",
+const SUBSCRIPTION: Record<AffiliateSubscriptionStatus, { severity: string; label: string }> = {
+  active: { severity: "success", label: "Active" },
+  grace: { severity: "warn", label: "Fee overdue" },
+  lapsed: { severity: "danger", label: "Lapsed" },
 };
 
-const domainStatusSeverity: Record<AffiliateDomainStatus, "success" | "warn" | "danger" | "secondary"> = {
-  active: "success",
-  pending: "warn",
-  failed: "danger",
-  suspended: "secondary",
+const DOMAIN: Record<AffiliateDomainStatus, { severity: string; label: string }> = {
+  active: { severity: "success", label: "Working" },
+  pending: { severity: "warn", label: "Not verified yet" },
+  failed: { severity: "danger", label: "Failed" },
+  suspended: { severity: "secondary", label: "Suspended" },
 };
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
 
 function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isOpen">) {
   const r = detail.affiliate;
   const sub = r.subscription;
 
   const [busy, setBusy] = useState<string | null>(null);
+  const { ask, confirmDialog } = useConfirm();
   const [approval, setApproval] = useState<{ domain: AffiliateDomainRow; approved: boolean } | null>(null);
+
+  const fee = sub?.monthly_fee_sen ?? 0;
+  const short = r.earnings_balance_sen < fee;
 
   const [tierId, setTierId] = useState<string>(sub ? String(sub.tier_id) : "");
   const [tierNote, setTierNote] = useState("");
@@ -94,7 +96,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
       <div className="grid grid-cols-2 gap-3 text-theme-sm sm:grid-cols-4">
         <div>
           <p className="text-theme-xs text-ink-muted">Status</p>
-          <Tag severity={r.status === "active" ? "success" : "secondary"}>{r.status}</Tag>
+          <StatusText severity={r.status === "active" ? "success" : "secondary"}>{r.status === "active" ? "Active" : "Inactive"}</StatusText>
         </div>
         <div>
           <p className="text-theme-xs text-ink-muted">Earnings balance</p>
@@ -125,19 +127,19 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
         <section className="rounded-lg border border-border p-4">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-ink">Affiliate tier</h3>
-            {sub && <Tag severity={subStatusSeverity[sub.status]}>{sub.status}</Tag>}
+            {sub && <StatusText severity={SUBSCRIPTION[sub.status].severity}>{SUBSCRIPTION[sub.status].label}</StatusText>}
           </div>
 
           {sub ? (
             <div className="mb-3 grid grid-cols-2 gap-2 text-theme-xs text-ink-muted sm:grid-cols-4">
               <div><span className="text-ink-subtle">Tier</span><br />{sub.tier_name ?? "—"}</div>
               <div><span className="text-ink-subtle">Fee</span><br />{formatRm(sub.monthly_fee_sen)}/mo</div>
-              <div><span className="text-ink-subtle">Next charge</span><br />{formatDate(sub.next_charge_at)}</div>
-              <div><span className="text-ink-subtle">Grace until</span><br />{formatDate(sub.grace_until)}</div>
+              <div><span className="text-ink-subtle">Next charge</span><br />{formatDateTime(sub.next_charge_at)}</div>
+              <div><span className="text-ink-subtle">Pay before</span><br />{formatDateTime(sub.grace_until)}</div>
             </div>
           ) : (
             <p className="mb-3 text-theme-xs text-ink-muted">
-              No subscription — this affiliate pays the walk-in rate (standard selling price).
+              No tier, so this affiliate buys at our standard selling price.
             </p>
           )}
 
@@ -152,7 +154,6 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
             </div>
             <Button
               type="button"
-              size="small"
               disabled={busy !== null || tierId === "" || (sub !== null && String(sub.tier_id) === tierId)}
               onClick={() =>
                 run("assign", async () => {
@@ -173,8 +174,19 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
                 size="small"
                 variant="outlined"
                 disabled={busy !== null}
-                onClick={() =>
-                  run("charge", async () => {
+                onClick={() => ask({
+                  title: `Charge ${r.business_name} now?`,
+                  body: short ? (
+                    <p className="text-danger-ink">
+                      The earnings balance is {formatRm(r.earnings_balance_sen)}, less than the {formatRm(fee)} fee. If this
+                      month&apos;s fee is not paid yet, nothing is taken, the fee is marked overdue, and the tier lapses if it stays unpaid.
+                    </p>
+                  ) : (
+                    `Takes the ${formatRm(fee)} monthly fee from their earnings balance of ${formatRm(r.earnings_balance_sen)}. Nothing is taken if this month's fee is already paid.`
+                  ),
+                  confirmLabel: short ? "Try anyway" : "Charge fee",
+                  danger: short,
+                  onConfirm: () => run("charge", async () => {
                     const d = await chargeAffiliateTierFee(r.id);
                     onChanged(d);
                     // Short earnings still answer 200: no debit, the cycle goes to grace.
@@ -182,10 +194,11 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
                     if (d.affiliate.subscription?.next_charge_at !== sub.next_charge_at) {
                       notify.success("Tier fee charged");
                     } else {
-                      notify.warn("Fee not charged", `Earnings too low or already charged this cycle. Status: ${d.affiliate.subscription?.status ?? "none"}.`);
+                      const now = d.affiliate.subscription?.status;
+                      notify.warn("Fee not charged", `The earnings are too low, or this month's fee is already paid. Now: ${now ? SUBSCRIPTION[now].label : "no tier"}.`);
                     }
-                  }, { sticky: true })
-                }
+                  }, { sticky: true }),
+                })}
               >
                 {busy === "charge" ? "Charging…" : "Charge fee now"}
               </Button>
@@ -215,13 +228,13 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
         <h3 className="mb-3 text-sm font-semibold text-ink">Portal users</h3>
         <ul className="mb-4 divide-y divide-border">
           {detail.users.map((u) => (
-            <li key={u.id} className="flex items-center justify-between py-2 text-theme-sm">
-              <div>
+            <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-theme-sm">
+              <div className="min-w-0 break-words">
                 <p className="font-medium text-ink">{u.name}</p>
                 <p className="text-theme-xs text-ink-muted">{u.email}</p>
               </div>
               <div className="flex items-center gap-2">
-                {u.invite_pending ? <Tag severity="warn">invite pending</Tag> : <Tag severity="success">active</Tag>}
+                <StatusText severity={u.invite_pending ? "warn" : "success"}>{u.invite_pending ? "Invite pending" : "Active"}</StatusText>
                 {/* ADR-058 2026-11-12 addendum: the invite until a password is set, a reset link after. */}
                 {u.is_active && (
                   <Button
@@ -254,7 +267,6 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
           </div>
           <Button
             type="button"
-            size="small"
             disabled={busy !== null || !newUserName || !newUserEmail}
             onClick={() =>
               run("add-user", async () => {
@@ -262,7 +274,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
                 setNewUserName("");
                 setNewUserEmail("");
                 onChanged(d);
-              }, { success: "User added — set-password invite sent" })
+              }, { success: "User added, set-password invite sent" })
             }
           >
             {busy === "add-user" ? "Adding…" : "Add user"}
@@ -283,27 +295,27 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
         ) : (
           <ul className="divide-y divide-border">
             {detail.domains.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-theme-sm">
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-theme-sm">
                 <div className="min-w-0">
-                  <p className="font-medium text-ink">
+                  <p className="break-words font-medium text-ink">
                     {d.hostname}
-                    {d.is_primary && <span className="ml-2 text-theme-xs text-cyan-ink">primary</span>}
+                    {d.is_primary && <span className="ml-2 text-theme-xs text-cyan-ink">Main address</span>}
                     {d.redirects_to && <span className="ml-2 text-theme-xs text-ink-muted">redirects to {d.redirects_to}</span>}
                   </p>
                   <p className="text-theme-xs text-ink-muted">
-                    Checked {formatDate(d.last_checked_at)}
-                    {d.last_error ? ` — ${d.last_error}` : ""}
-                    {!d.provider_managed ? " — platform-managed (config)" : ""}
+                    Checked {formatDateTime(d.last_checked_at)}
+                    {d.last_error ? ` · ${d.last_error}` : ""}
+                    {!d.provider_managed ? " · set up by us" : ""}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Tag severity={domainStatusSeverity[d.status]}>{d.status}</Tag>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusText severity={DOMAIN[d.status].severity}>{DOMAIN[d.status].label}</StatusText>
                   {/* A www redirect takes no payments, so it has nothing to approve (ADR-060 second 2026-10-30 addendum). */}
                   {!d.redirects_to && (
                     <>
-                      <Tag severity={d.payments_approved ? "success" : "warn"}>
-                        {d.payments_approved ? "Payments approved" : "Payments not approved"}
-                      </Tag>
+                      <StatusText severity={d.payments_approved ? "success" : "warn"}>
+                        {d.payments_approved ? "Payments on" : "Payments off"}
+                      </StatusText>
                       <Button
                         type="button"
                         size="small"
@@ -311,7 +323,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
                         disabled={busy !== null}
                         onClick={() => setApproval({ domain: d, approved: !d.payments_approved })}
                       >
-                        {d.payments_approved ? "Revoke payments" : "Approve payments"}
+                        {d.payments_approved ? "Stop payments" : "Approve payments"}
                       </Button>
                     </>
                   )}
@@ -326,21 +338,28 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
                           run(`domain-recheck-${d.id}`, async () => {
                             const detail2 = await recheckAffiliateDomain(r.id, d.id);
                             onChanged(detail2);
-                          }, { success: `Re-checked ${d.hostname}` })
+                          }, { success: `Checked ${d.hostname}` })
                         }
                       >
-                        {busy === `domain-recheck-${d.id}` ? "…" : "Force re-check"}
+                        {busy === `domain-recheck-${d.id}` ? "…" : "Check again"}
                       </Button>
                       <Button
                         type="button"
                         size="small"
                         variant="outlined"
+                        severity="danger"
                         disabled={busy !== null}
                         onClick={() =>
-                          run(`domain-remove-${d.id}`, async () => {
-                            const detail2 = await removeAffiliateDomain(r.id, d.id);
-                            onChanged(detail2);
-                          }, { success: `Removed ${d.hostname}` })
+                          ask({
+                            title: `Remove ${d.hostname}?`,
+                            body: "Customers can no longer open the storefront at this address. The affiliate has to add and verify it again to bring it back.",
+                            confirmLabel: "Remove domain",
+                            danger: true,
+                            onConfirm: () =>
+                              run(`domain-remove-${d.id}`, async () => {
+                                onChanged(await removeAffiliateDomain(r.id, d.id));
+                              }, { success: `Removed ${d.hostname}` }),
+                          })
                         }
                       >
                         {busy === `domain-remove-${d.id}` ? "…" : "Remove"}
@@ -356,11 +375,11 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
 
       {/* Impersonation */}
       <section className="rounded-lg border border-border p-4">
-        <h3 className="mb-1 text-sm font-semibold text-ink">Impersonate (RES-4)</h3>
+        <h3 className="mb-1 text-sm font-semibold text-ink">Impersonate</h3>
         <p className="mb-3 text-theme-xs text-ink-muted">
-          Opens the affiliate portal in a new tab as one of their users, under a short-lived (60&nbsp;min) token.
-          Audited with your identity; the portal shows a persistent &ldquo;impersonating&rdquo; banner. End the
-          session from that banner, or from the list below.
+          Opens the affiliate&apos;s partner portal in a new tab, signed in as one of their users, for up to 60 minutes.
+          Your name is recorded. End the session from the banner in the portal, or from the list at the bottom of the
+          Affiliates page.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-56 flex-1">
@@ -369,7 +388,6 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
           </div>
           <Button
             type="button"
-            size="small"
             disabled={busy !== null || r.status !== "active"}
             onClick={() =>
               run("impersonate", async () => {
@@ -384,7 +402,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
                   "_blank",
                   "noopener",
                 );
-                notify.success("Impersonation started", `Session #${res.session_id} as ${res.acting_as.email} (expires ${formatDate(res.expires_at)}).`);
+                notify.success("Impersonation started", `Session #${res.session_id} as ${res.acting_as.email} (expires ${formatDateTime(res.expires_at)}).`);
                 onRefresh();
               })
             }
@@ -401,7 +419,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
           <ul className="space-y-2 text-theme-xs text-ink-muted">
             {detail.tier_changes.map((c) => (
               <li key={c.id}>
-                {formatDate(c.created_at)} — {c.from_tier ?? "none"} → {c.to_tier ?? "none"}
+                {formatDateTime(c.created_at)}: {c.from_tier ?? "none"} → {c.to_tier ?? "none"}
                 {c.admin ? ` by ${c.admin}` : ""}
                 {c.note ? ` (${c.note})` : ""}
               </li>
@@ -417,33 +435,30 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
       </div>
 
       {/* ADR-131 decision 21: approving takes CHIP's written approval first; revoking stops new payments. */}
-      <Modal open={approval !== null} onClose={() => setApproval(null)} title={approval?.approved ? "Approve payments?" : "Revoke payments?"}>
-        <p className="mb-4 text-theme-sm text-ink-muted">
+      <ConfirmModal
+        open={approval !== null}
+        onClose={() => setApproval(null)}
+        title={approval?.approved ? "Approve payments?" : "Stop payments?"}
+        confirmLabel={approval?.approved ? "Approve payments" : "Stop payments"}
+        danger={approval?.approved === false}
+        disabled={busy !== null}
+        onConfirm={() => {
+          if (!approval) return;
+          const { domain, approved } = approval;
+          void run(`domain-approval-${domain.id}`, async () => {
+            onChanged(await approveAffiliateDomainPayments(r.id, domain.id, approved));
+            setApproval(null);
+          }, { success: approved ? `Payments approved for ${domain.hostname}` : `Payments stopped for ${domain.hostname}`, sticky: true });
+        }}
+      >
+        <p className="text-sm text-ink-muted">
           {approval?.approved
             ? `Only approve after CHIP has approved this domain in writing. Customers on ${approval.domain.hostname} can then pay.`
-            : `Customers on ${approval?.domain.hostname} will no longer be able to start a payment (a link already created stays payable until it expires).`}
+            : `Customers on ${approval?.domain.hostname} can no longer start a payment. A payment link already made still works until it expires.`}
         </p>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outlined" onClick={() => setApproval(null)}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant={approval?.approved ? undefined : "outlined"}
-            disabled={busy !== null}
-            onClick={() => {
-              if (!approval) return;
-              const { domain, approved } = approval;
-              void run(`domain-approval-${domain.id}`, async () => {
-                onChanged(await approveAffiliateDomainPayments(r.id, domain.id, approved));
-                setApproval(null);
-              }, { success: approved ? `Payments approved for ${domain.hostname}` : `Payments revoked for ${domain.hostname}`, sticky: true });
-            }}
-          >
-            {busy?.startsWith("domain-approval-") ? "…" : approval?.approved ? "Approve payments" : "Revoke payments"}
-          </Button>
-        </div>
-      </Modal>
+      </ConfirmModal>
+
+      {confirmDialog}
     </div>
   );
 }

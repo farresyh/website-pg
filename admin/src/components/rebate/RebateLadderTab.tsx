@@ -10,12 +10,12 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusText } from "@/components/orders/StatusText";
 import { ApiError } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/datetime";
 import { formatRebateDate, getRebateLadders, type RebateLadder, type RebateLadders } from "@/lib/rebate";
 import { RebateLadderGrid } from "@/components/rebate/RebateLadderGrid";
 import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import RebateLadderEditor from "@/components/rebate/RebateLadderEditor";
 
-const savedAt = (iso: string) => new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function VersionCard({ title, ladder, data }: { title: string; ladder: RebateLadder; data: RebateLadders }) {
   return (
@@ -28,7 +28,7 @@ function VersionCard({ title, ladder, data }: { title: string; ladder: RebateLad
             {title} <span className="font-normal text-ink-muted">from {formatRebateDate(ladder.effective_from)}</span>
           </h2>
           <p className="text-theme-xs text-ink-muted">
-            Monthly cap {ladder.max_share_bp / 100}% of actual profit · saved by {ladder.saved_by ?? "—"}, {savedAt(ladder.saved_at)}
+            Monthly cap {ladder.max_share_bp / 100}% of actual profit · saved by {ladder.saved_by ?? "—"}, {formatDateTime(ladder.saved_at)}
           </p>
         </div>
       }
@@ -95,11 +95,11 @@ export function RebateLadderTab({ reloadKey }: { reloadKey: number }) {
         empty="No version saved yet."
         cells={(l) => [
           [TD_STRONG, formatRebateDate(l.effective_from)],
-          [TD, <StatusText key="s" severity={l.status === "in_force" ? "success" : l.status === "upcoming" ? "info" : "secondary"}>{l.status === "in_force" ? "in force" : l.status}</StatusText>],
+          [TD, <StatusText key="s" severity={l.status === "in_force" ? "success" : l.status === "upcoming" ? "info" : "secondary"}>{l.status === "in_force" ? "In force" : l.status === "upcoming" ? "Starts next" : "Ended"}</StatusText>],
           [TD, l.steps.length === 0 ? "none (off)" : l.steps.length],
           [TD, `${l.max_share_bp / 100}%`],
           [TD, l.saved_by ?? "—"],
-          [TD, savedAt(l.saved_at)],
+          [TD, formatDateTime(l.saved_at)],
         ]}
       />
 

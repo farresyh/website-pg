@@ -7,7 +7,7 @@ import { loginAsAdmin } from "./helpers";
 // login: the login route allows five a minute.
 const PAGES: { path: string; heading: string; open?: string[] }[] = [
   { path: "/admin/orders", heading: "Orders" },
-  { path: "/admin/affiliates", heading: "Affiliates", open: ["Add Affiliate"] },
+  { path: "/admin/affiliates", heading: "Affiliates", open: ["Add affiliate"] },
   { path: "/admin/resellers", heading: "Resellers", open: ["Create internal account"] },
   { path: "/admin/games", heading: "Games & Packages", open: ["View", "Edit Game"] },
   { path: "/admin/vouchers", heading: "Vouchers", open: ["Create Voucher"] },

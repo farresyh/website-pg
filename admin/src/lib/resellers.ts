@@ -170,7 +170,7 @@ export function getResellerCloseCheck(id: number) {
  * ADR-131 decisions 12-16 — the only way to remove a reseller (there is no DELETE). The refund
  * was sent by bank transfer first. Behind MFA step-up; api-client shows the prompt and retries.
  */
-export function closeReseller(id: number, values: { transferred_on: string; bank_reference: string }) {
+export function closeReseller(id: number, values: { transferred_on: string; bank_reference: string | null }) {
   return apiFetch<{ message: string; refunded_sen: number }>(`/api/resellers/${id}/close`, { method: "POST", body: values });
 }
 

@@ -8,7 +8,7 @@ import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import ResellerTierFormModal from "@/components/resellers/ResellerTierFormModal";
 import { Button } from "@/components/ui/button";
-import { Tag } from "@/components/ui/tag";
+import { StatusText } from "@/components/orders/StatusText";
 import { notify } from "@/components/ui/toast";
 import { createResellerTier, deleteResellerTier, updateResellerTier, type ResellerTier } from "@/lib/resellers";
 
@@ -17,7 +17,7 @@ interface Props {
   busy: number | null;
   /** The page's own runner: one busy row at a time, and a toast for the result. */
   guard: (key: number, fn: () => Promise<void>, success?: string) => Promise<void>;
-  onChanged: () => Promise<void>;
+  onChanged: () => Promise<unknown>;
 }
 
 export default function ResellerTiersSection({ tiers, busy, guard, onChanged }: Props) {
@@ -30,30 +30,30 @@ export default function ResellerTiersSection({ tiers, busy, guard, onChanged }: 
       <div className="mt-10">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-ink">Wallet tiers</h2>
-            <p className="text-theme-xs text-ink-muted">
-              Fee-less prepaid-wallet tiers (ADR-073). Markup % is applied over supplier cost price on every wallet
-              order. A tier&apos;s markup is fixed once it exists, and moving a reseller to another tier takes effect
-              on the 1st (ADR-139).
+            <h2 className="text-section-title font-semibold text-ink">Wallet tiers</h2>
+            <p className="mt-1 max-w-3xl text-theme-xs text-ink-muted">
+              The price level of each reseller. Markup % is added to our cost on every order, and there is no monthly
+              fee. A tier&apos;s markup cannot change after you create it. Moving a reseller to another tier starts on
+              the 1st of the next month.
             </p>
           </div>
           <Button size="small" onClick={() => { setEditingTier(null); setTierFormOpen(true); }}>
             <PlusIcon />
-            Add Tier
+            Add tier
           </Button>
         </div>
 
         <CardTable
-          className="shadow-xs"
-          headers={["Name", "Markup %", "Resellers", "Active", "Price List", "Actions"]}
+          className=""
+          headers={["Name", "Markup %", "Resellers", "Active", "Price list", "Actions"]}
           rows={tiers}
           empty="No tiers yet."
           cells={(t) => [
             [TD_STRONG, t.name],
             [TD, <>{t.markup_percent}%</>],
             [TD, t.resellers_count],
-            ["px-5 py-4", <Tag key="active" severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "yes" : "no"}</Tag>],
-            ["px-5 py-4", <Tag key="price-list" severity={t.show_on_price_list ? "success" : "secondary"}>{t.show_on_price_list ? "shown" : "hidden"}</Tag>],
+            ["px-5 py-4", <StatusText key="active" severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "Yes" : "No"}</StatusText>],
+            ["px-5 py-4", <StatusText key="price-list" severity={t.show_on_price_list ? "success" : "secondary"}>{t.show_on_price_list ? "Shown" : "Hidden"}</StatusText>],
             [
               "px-5 py-4",
               <div key="actions" className="flex gap-1.5">
@@ -105,7 +105,7 @@ export default function ResellerTiersSection({ tiers, busy, guard, onChanged }: 
         }
       >
         <p className="text-sm text-ink-muted">
-          Soft-delete. Blocked if any reseller is currently assigned to this tier.
+          The tier is no longer offered. A tier that still has resellers cannot be deleted; move them first.
         </p>
       </ConfirmModal>
     </>

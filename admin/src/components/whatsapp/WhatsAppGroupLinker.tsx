@@ -12,8 +12,11 @@
 
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Tag } from "@/components/ui/tag";
+import { CardTable, TD } from "@/components/tables/CardTable";
+import { StatusText } from "@/components/orders/StatusText";
+import { useConfirm } from "@/components/common/useConfirm";
 import { ApiError } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/datetime";
 import { listPendingWhatsAppGroups, type WhatsAppGroup, type WhatsAppPendingLink } from "@/lib/whatsapp-groups";
 
 interface Props {
@@ -23,10 +26,6 @@ interface Props {
   /** "reseller" or "supplier", used in the copy. */
   ownerNoun: string;
   onChanged?: () => void;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export default function WhatsAppGroupLinker({ loadGroups, link, setActive, ownerNoun, onChanged }: Props) {
@@ -78,6 +77,7 @@ export default function WhatsAppGroupLinker({ loadGroups, link, setActive, owner
     }
   }
 
+  const { ask, confirmDialog } = useConfirm();
   const linkedGroupIds = new Set((groups ?? []).map((g) => g.whatsapp_group_id));
   const linkablePending = (pending ?? []).filter((p) => !linkedGroupIds.has(p.whatsapp_group_id));
 
@@ -87,81 +87,83 @@ export default function WhatsAppGroupLinker({ loadGroups, link, setActive, owner
         <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
-      <div>
-        <p className="mb-2 text-theme-xs font-medium text-ink-muted">
-          This {ownerNoun}&apos;s linked groups
-        </p>
-        <div className="overflow-hidden rounded-lg border border-border">
-          <table className="w-full text-left text-theme-sm">
-            <tbody className="divide-y divide-border">
-              {(groups ?? []).map((g) => (
-                <tr key={g.id}>
-                  <td className="px-4 py-2 text-ink">{g.whatsapp_group_id}</td>
-                  <td className="px-4 py-2">
-                    <Tag severity={g.is_active ? "success" : "secondary"}>{g.is_active ? "active" : "unlinked"}</Tag>
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <Button
-                      type="button"
-                      size="small"
-                      variant="outlined"
-                      severity={g.is_active ? "danger" : undefined}
-                      disabled={togglingId === g.id}
-                      onClick={() => handleToggle(g)}
-                    >
-                      {togglingId === g.id ? "…" : g.is_active ? "Unlink" : "Relink"}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-              {groups !== null && groups.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-ink-subtle">No groups linked yet.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <CardTable
+        className=""
+        title={<h3 className="text-sm font-semibold text-ink">Linked groups</h3>}
+        headers={["Group ID", "Status", ""]}
+        rows={groups ?? []}
+        empty={groups === null ? "Loading…" : "No groups linked yet."}
+        cells={(g) => [
+          [
+            "min-w-44 px-5 py-4 text-theme-xs text-ink",
+            <>
+              <span className="break-all font-mono">{g.whatsapp_group_id}</span>
+              <span className="block text-ink-subtle">Linked {formatDateTime(g.created_at)}</span>
+            </>,
+          ],
+          [TD, <StatusText key="status" severity={g.is_active ? "success" : "secondary"}>{g.is_active ? "Active" : "Unlinked"}</StatusText>],
+          [
+            "px-5 py-4 text-right",
+            <Button
+              key="toggle"
+              type="button"
+              size="small"
+              variant="outlined"
+              severity={g.is_active ? "danger" : undefined}
+              disabled={togglingId === g.id}
+              onClick={() =>
+                g.is_active
+                  ? ask({
+                      title: "Unlink this WhatsApp group?",
+                      body: `The bot stops answering this ${ownerNoun} in the group at once. You can link it again later.`,
+                      confirmLabel: "Unlink",
+                      danger: true,
+                      onConfirm: () => handleToggle(g),
+                    })
+                  : handleToggle(g)
+              }
+            >
+              {togglingId === g.id ? "…" : g.is_active ? "Unlink" : "Link again"}
+            </Button>,
+          ],
+        ]}
+      />
 
-      <div>
-        <p className="mb-2 text-theme-xs font-medium text-ink-muted">
-          Pending — add the bot + this {ownerNoun} into a shared WhatsApp group, then send any message. It shows up
-          here within a few seconds.
-        </p>
-        <div className="overflow-hidden rounded-lg border border-border">
-          <table className="w-full text-left text-theme-sm">
-            <tbody className="divide-y divide-border">
-              {linkablePending.map((p) => (
-                <tr key={p.whatsapp_group_id}>
-                  <td className="px-4 py-2 text-ink">{p.whatsapp_group_id}</td>
-                  <td className="px-4 py-2 text-ink-muted">
-                    {p.last_message_at ? formatDate(p.last_message_at) : "—"}
-                    {p.last_message_preview && (
-                      <span className="ml-2 italic text-ink-subtle">&ldquo;{p.last_message_preview}&rdquo;</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <Button
-                      type="button"
-                      size="small"
-                      disabled={linking === p.whatsapp_group_id}
-                      onClick={() => handleLink(p.whatsapp_group_id)}
-                    >
-                      {linking === p.whatsapp_group_id ? "…" : `Link to this ${ownerNoun}`}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-              {pending !== null && linkablePending.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-ink-subtle">No pending groups right now.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <CardTable
+        className=""
+        title={
+          <>
+            <h3 className="text-sm font-semibold text-ink">Groups waiting to be linked</h3>
+            <p className="mt-1 text-theme-xs text-ink-muted">
+              Add the bot and this {ownerNoun} to one WhatsApp group, then send any message there. The group shows up here
+              within a few seconds. Check the last message to be sure it is the right group.
+            </p>
+          </>
+        }
+        headers={["Group and last message", ""]}
+        rows={linkablePending.map((p) => ({ ...p, id: p.whatsapp_group_id }))}
+        empty={pending === null ? "Loading…" : "No groups waiting."}
+        cells={(p) => [
+          [
+            "min-w-44 px-5 py-4 text-theme-xs text-ink",
+            <>
+              <span className="break-all font-mono">{p.whatsapp_group_id}</span>
+              <span className="block break-words text-ink-subtle">
+                {formatDateTime(p.last_message_at)}
+                {p.last_message_preview && <> · &ldquo;{p.last_message_preview}&rdquo;</>}
+              </span>
+            </>,
+          ],
+          [
+            "px-5 py-4 text-right",
+            <Button key="link" type="button" size="small" className="whitespace-nowrap" disabled={linking === p.whatsapp_group_id} onClick={() => handleLink(p.whatsapp_group_id)}>
+              {linking === p.whatsapp_group_id ? "…" : `Link to this ${ownerNoun}`}
+            </Button>,
+          ],
+        ]}
+      />
+
+      {confirmDialog}
     </div>
   );
 }

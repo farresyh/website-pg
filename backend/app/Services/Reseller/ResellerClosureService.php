@@ -92,7 +92,7 @@ final class ResellerClosureService
     }
 
     /** The refunded amount (0 for an empty balance). */
-    public function close(Reseller $reseller, int $adminUserId, string $transferredOn, string $bankReference): int
+    public function close(Reseller $reseller, int $adminUserId, string $transferredOn, ?string $bankReference): int
     {
         AccountingPeriod::assertTransferDate($transferredOn, 'transferred_on', 'The transfer date must be a day this month, not in the future. Close the account on the day you send the refund.');
 
@@ -110,6 +110,9 @@ final class ResellerClosureService
             }
 
             ['unspent_rebate_sen' => $unspent, 'refund_sen' => $refund] = $this->refundable($locked);
+            if ($refund > 0 && blank($bankReference)) {
+                throw ValidationException::withMessages(['bank_reference' => ['Enter the bank reference of the refund you sent.']]);
+            }
             if ($unspent > 0) {
                 $this->ledger->debit(
                     LedgerOwnerType::ResellerWallet,

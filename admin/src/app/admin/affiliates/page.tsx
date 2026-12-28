@@ -11,11 +11,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import ConfirmModal from "@/components/common/ConfirmModal";
-import { Tag } from "@/components/ui/tag";
+import PageHeader from "@/components/common/PageHeader";
+import { useConfirm } from "@/components/common/useConfirm";
+import { StatusText } from "@/components/orders/StatusText";
 import { Button } from "@/components/ui/button";
 import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
@@ -35,28 +38,25 @@ import {
   type AffiliateDetail,
   type AffiliateTier,
   type AffiliateSubscriptionStatus,
-  type ImpersonationSessionRow,
 } from "@/lib/affiliates";
 import ReadinessCell from "@/components/partners/ReadinessCell";
 import AffiliateFormModal, { type AffiliateFormSubmitValues } from "@/components/affiliates/AffiliateFormModal";
 import AffiliateDetailModal from "@/components/affiliates/AffiliateDetailModal";
 import AffiliateTierFormModal from "@/components/affiliates/AffiliateTierFormModal";
+import { formatDateTime } from "@/lib/datetime";
 import { formatRm } from "@/lib/money";
 
-const subSeverity: Record<AffiliateSubscriptionStatus, "success" | "warn" | "danger"> = {
-  active: "success",
-  grace: "warn",
-  lapsed: "danger",
+const SUBSCRIPTION: Record<AffiliateSubscriptionStatus, { severity: string; label: string }> = {
+  active: { severity: "success", label: "Active" },
+  grace: { severity: "warn", label: "Fee overdue" },
+  lapsed: { severity: "danger", label: "Lapsed" },
 };
 
 export default function AffiliatesPage() {
   const router = useRouter();
   const session = useClientSession();
-  const [affiliates, setAffiliates] = useState<AffiliateRow[] | null>(null);
-  const [tiers, setTiers] = useState<AffiliateTier[]>([]);
-  const [sessions, setSessions] = useState<ImpersonationSessionRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const { ask, confirmDialog } = useConfirm();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<AffiliateRow | null>(null);
@@ -67,25 +67,16 @@ export default function AffiliatesPage() {
   const [deleteTarget, setDeleteTarget] = useState<AffiliateRow | null>(null);
   const [deleteTierTarget, setDeleteTierTarget] = useState<AffiliateTier | null>(null);
 
-  function refresh() {
-    return Promise.all([listAffiliates(), listAffiliateTiers(), listImpersonationSessions()])
-      .then(([r, ti, s]) => {
-        setAffiliates(r.affiliates);
-        setTiers(ti.tiers);
-        setSessions(s.sessions);
-      })
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load affiliates."));
-  }
+  const list = useListQuery(session ? "affiliates" : null, () =>
+    Promise.all([listAffiliates(), listAffiliateTiers(), listImpersonationSessions()]),
+  );
+  const error = listErrorMessage(list.error, "Could not load affiliates.");
+  // After an action: the new rows, without dimming the table.
+  const refresh = () => list.refresh({ quiet: false });
 
   useEffect(() => {
-    const s = getClientSession();
-    if (!s) {
-      router.replace("/login");
-      return;
-    }
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!getClientSession()) router.replace("/login");
+  }, [router]);
 
   async function guard(key: number, fn: () => Promise<void>, success?: string) {
     if (!session) return;
@@ -137,37 +128,40 @@ export default function AffiliatesPage() {
     });
   }
 
-  if (error && !affiliates) {
+  if (error && !list.data) {
     return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
   }
 
-  if (!session || !affiliates) {
+  if (!session) {
     return <p className="text-sm text-ink-muted">Loading…</p>;
   }
 
+  const affiliates = list.data?.[0].affiliates ?? [];
+  const tiers = list.data?.[1].tiers ?? [];
+  const sessions = list.data?.[2].sessions ?? [];
   const activeSessions = sessions.filter((s) => s.active);
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-ink">Affiliates</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Branded-storefront owners. The primary storefront is the first row and can&apos;t be deleted.
-          </p>
-        </div>
-        <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
+      <PageHeader
+        title="Affiliates"
+        description="Owners of a branded storefront, and our own brands. The main storefront is always the first row and cannot be deleted."
+        updatedAt={list.updatedAt}
+        onRefresh={list.reload}
+      >
+        <Button size="small" onClick={() => { setEditing(null); setFormOpen(true); }}>
           <PlusIcon />
-          Add Affiliate
+          Add affiliate
         </Button>
-      </div>
+      </PageHeader>
 
       {error && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
       <CardTable
-        className="shadow-xs"
+        loading={list.loading}
+        empty="No affiliates yet."
         headers={["Business", "Tier", "Earnings", "Orders", "Setup", "Status", "Actions"]}
         rows={affiliates}
         cells={(r) => [
@@ -175,29 +169,31 @@ export default function AffiliatesPage() {
             TD_STRONG,
             <>
               {r.business_name}
-              {r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(primary)</span>}
-              {r.is_owned && !r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(our brand)</span>}
-              {r.membership_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">membership</span>}
-              {r.joki_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">joki</span>}
-              {r.night_market_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">night market</span>}
+              {r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(main)</span>}
+              {r.is_owned && !r.is_primary && <span className="ml-2 whitespace-nowrap text-theme-xs text-ink-subtle">(our brand)</span>}
+              {r.membership_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">Membership</span>}
+              {r.joki_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">Joki</span>}
+              {r.night_market_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">Night Market</span>}
               {r.contact_name && <p className="text-theme-xs font-normal text-ink-muted">{r.contact_name}</p>}
             </>,
           ],
           [
-            TD,
+            `${TD} whitespace-nowrap`,
             r.subscription ? (
-              <span className="flex items-center gap-2">
+              <>
                 {r.subscription.tier_name ?? "—"}
-                <Tag severity={subSeverity[r.subscription.status]}>{r.subscription.status}</Tag>
-              </span>
+                <span className="block">
+                  <StatusText severity={SUBSCRIPTION[r.subscription.status].severity}>{SUBSCRIPTION[r.subscription.status].label}</StatusText>
+                </span>
+              </>
             ) : (
-              <span className="text-ink-subtle">walk-in rate</span>
+              <span className="text-ink-subtle">Standard price</span>
             ),
           ],
-          [TD, formatRm(r.earnings_balance_sen)],
+          [`${TD} whitespace-nowrap`, formatRm(r.earnings_balance_sen)],
           [TD, r.orders_count],
           [TD, <ReadinessCell key="setup" readiness={r.readiness} />],
-          ["px-5 py-4", <Tag key="status" severity={r.status === "active" ? "success" : "secondary"}>{r.status}</Tag>],
+          ["px-5 py-4", <StatusText key="status" severity={r.status === "active" ? "success" : "secondary"}>{r.status === "active" ? "Active" : "Inactive"}</StatusText>],
           [
             "px-5 py-4",
             <div key="actions" className="flex flex-wrap gap-1.5">
@@ -216,10 +212,16 @@ export default function AffiliatesPage() {
                     onClick={() =>
                       r.status === "active"
                         ? setStatusTarget(r)
-                        : guard(r.id, async () => {
-                            await updateAffiliateStatus(r.id, "active");
-                            await refresh();
-                          }, "Affiliate activated")
+                        : ask({
+                            title: `Activate ${r.business_name}?`,
+                            body: "Their storefront opens and takes orders again at once, and their partner portal works in full.",
+                            confirmLabel: "Activate",
+                            onConfirm: () =>
+                              guard(r.id, async () => {
+                                await updateAffiliateStatus(r.id, "active");
+                                await refresh();
+                              }, "Affiliate activated"),
+                          })
                     }
                   >
                     {r.status === "active" ? "Deactivate" : "Activate"}
@@ -238,29 +240,30 @@ export default function AffiliatesPage() {
       <div className="mt-10">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-ink">Affiliate Tiers</h2>
-            <p className="text-theme-xs text-ink-muted">
-              Paid monthly subscription tiers (ADR-056). Markup % is applied over supplier cost price. Fee is
-              collected from the affiliate&apos;s earnings balance.
+            <h2 className="text-section-title font-semibold text-ink">Affiliate tiers</h2>
+            <p className="mt-1 max-w-3xl text-theme-xs text-ink-muted">
+              The price level of each affiliate, for a monthly fee. Markup % is added to our cost. The fee is taken from
+              the affiliate&apos;s earnings.
             </p>
           </div>
           <Button size="small" onClick={() => { setEditingTier(null); setTierFormOpen(true); }}>
             <PlusIcon />
-            Add Tier
+            Add tier
           </Button>
         </div>
 
         <CardTable
-          className="shadow-xs"
+          className=""
+          loading={list.loading}
           headers={["Name", "Monthly fee", "Markup %", "Subscribers", "Active", "Actions"]}
           rows={tiers}
           empty="No tiers yet."
           cells={(t) => [
             [TD_STRONG, t.name],
-            [TD, formatRm(t.monthly_fee_sen)],
+            [`${TD} whitespace-nowrap`, formatRm(t.monthly_fee_sen)],
             [TD, <>{t.markup_percent}%</>],
             [TD, t.subscriptions_count],
-            ["px-5 py-4", <Tag key="active" severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "yes" : "no"}</Tag>],
+            ["px-5 py-4", <StatusText key="active" severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "Yes" : "No"}</StatusText>],
             [
               "px-5 py-4",
               <div key="actions" className="flex gap-1.5">
@@ -278,12 +281,14 @@ export default function AffiliatesPage() {
 
       {/* Impersonation log */}
       <div className="mt-10">
-        <h2 className="mb-1 text-base font-semibold text-ink">Impersonation sessions</h2>
+        <h2 className="mb-1 text-section-title font-semibold text-ink">Impersonation sessions</h2>
         <p className="mb-4 text-theme-xs text-ink-muted">
-          {activeSessions.length} active. Every session is audited with the acting admin&apos;s identity (RES-4).
+          An admin using the partner portal as one of an affiliate&apos;s users. {activeSessions.length} open now. Every session is recorded
+          with the admin&apos;s name.
         </p>
         <CardTable
-          className="shadow-xs"
+          className=""
+          loading={list.loading}
           headers={["Affiliate", "Admin", "Acting as", "Started", "Ended", "Actions"]}
           rows={sessions}
           empty="No impersonation sessions yet."
@@ -291,8 +296,8 @@ export default function AffiliatesPage() {
             ["px-5 py-4 text-theme-sm text-ink", s.affiliate ?? "—"],
             [TD, s.admin ?? "—"],
             [TD, s.acting_as ?? "—"],
-            [TD, new Date(s.started_at).toLocaleString("en-MY")],
-            [TD, s.ended_at ? `${new Date(s.ended_at).toLocaleString("en-MY")} (${s.ended_reason})` : <Tag severity="warn">active</Tag>],
+            [`${TD} whitespace-nowrap`, formatDateTime(s.started_at)],
+            [TD, s.ended_at ? `${formatDateTime(s.ended_at)} (${s.ended_reason})` : s.active ? <StatusText key="open" severity="warn">Open</StatusText> : "Expired"],
             [
               "px-5 py-4",
               s.active && (
@@ -301,10 +306,17 @@ export default function AffiliatesPage() {
                   variant="outlined"
                   disabled={busy === s.id}
                   onClick={() =>
-                    guard(s.id, async () => {
-                      await endImpersonationSession(s.id);
-                      await refresh();
-                    }, "Impersonation ended")
+                    ask({
+                      title: "End this impersonation session?",
+                      body: `${s.admin ?? "The admin"} is signed out of ${s.affiliate ?? "this affiliate"}'s portal at once. Unsaved work there is lost.`,
+                      confirmLabel: "End session",
+                      danger: true,
+                      onConfirm: () =>
+                        guard(s.id, async () => {
+                          await endImpersonationSession(s.id);
+                          await refresh();
+                        }, "Impersonation ended"),
+                    })
                   }
                 >
                   End
@@ -396,8 +408,8 @@ export default function AffiliatesPage() {
         }
       >
         <p className="text-sm text-ink-muted">
-          Soft-delete — order history is kept. Only allowed when the earnings balance is exactly zero and no
-          withdrawal is pending or approved.
+          The storefront and portal close; past orders are kept. Only possible when the earnings balance is exactly
+          zero and no withdrawal is waiting.
         </p>
       </ConfirmModal>
 
@@ -419,9 +431,11 @@ export default function AffiliatesPage() {
         }
       >
         <p className="text-sm text-ink-muted">
-          Soft-delete. Blocked if any affiliate has an active or grace subscription on this tier.
+          The tier is no longer offered. A tier that an affiliate is still on cannot be deleted; move them first.
         </p>
       </ConfirmModal>
+
+      {confirmDialog}
     </div>
   );
 }

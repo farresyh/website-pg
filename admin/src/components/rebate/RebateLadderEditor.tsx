@@ -10,7 +10,6 @@
  */
 
 import { useState } from "react";
-import { DialogFooter } from "@/components/ui/dialog";
 import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +47,7 @@ interface Props {
   onSaved: () => void;
 }
 
-function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
+function Content({ data, onSaved, onClose }: Omit<Props, "isOpen">) {
   const tiers = data.tiers.filter((t) => t.is_active);
   const base = data.ladders[0];
   const [rows, setRows] = useState<Row[]>(() => startingRows(base, tiers));
@@ -124,7 +123,7 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
             <tbody className="divide-y divide-border">
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td className="px-3 py-2">
+                  <td className="min-w-32 px-3 py-2">
                     <Input aria-label={`Step ${i + 1} threshold`} type="number" step="0.01" min="0.01" value={r.threshold} onChange={(e) => setCell(i, null, e.target.value)} />
                   </td>
                   {tiers.map((t) => {
@@ -132,7 +131,7 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
                     const ceiling = rebateCeilingSen(toSen(r.threshold), Number(t.markup_percent), data.hard_ceiling_bp);
                     const over = value.trim() !== "" && toSen(value) > ceiling;
                     return (
-                      <td key={t.id} className="px-3 py-2">
+                      <td key={t.id} className="min-w-32 px-3 py-2">
                         <Input
                           aria-label={`Step ${i + 1} ${t.name} reward`}
                           type="number"
@@ -174,9 +173,12 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
         {error && <p className="rounded-lg bg-danger-surface px-3 py-2 text-theme-sm text-danger-ink">{error}</p>}
       </div>
 
-      <DialogFooter>
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-4">
+        <Button type="button" variant="outlined" onClick={onClose} disabled={saving}>
+          Cancel
+        </Button>
         <Button type="submit" disabled={saving}>{saving ? "Saving…" : `Save, effective ${formatRebateDate(data.next_effective_from)}`}</Button>
-      </DialogFooter>
+      </div>
     </form>
   );
 }
@@ -184,7 +186,7 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
 export default function RebateLadderEditor({ isOpen, onClose, data, onSaved }: Props) {
   return (
     <Modal open={isOpen} onClose={onClose} title="New rebate ladder version" size="5xl">
-      {isOpen && <Content data={data} onSaved={onSaved} />}
+      {isOpen && <Content data={data} onSaved={onSaved} onClose={onClose} />}
     </Modal>
   );
 }
