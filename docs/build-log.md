@@ -5746,3 +5746,25 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Fixed.** The list and its three writes cover the PekanGame set only. Each row shows its picture at the storefront's 2:1 crop, where it leads, and Live, Scheduled, Ended or Hidden instead of the switch alone; the form previews the picture. The page uses `PageHeader` and `CardTable`. "Next order" no longer counts other brands' rows.
 
 **Checked.** Backend tests (another brand's slide is not listed and answers 404 to edit, hide and delete). In a browser on made-up banners at 1440 and 390 px: show, edit, delete with its question, a scheduled, a broken and a missing picture. **Not checked:** the page with production data, and a screen reader.
+
+## 2026-12-28: The sandbox engine (PRD §16 item 152, ADR-160)
+
+**Trigger.** The founder approved the reseller order of work; the sandbox comes before the partner's test key. The admin sandbox could not play a pending, held or refunded order, nor a wallet or combo one.
+
+**Built.** `SandboxOrderService`, `SandboxSupplierAdapter`, `SandboxScenario` and `SandboxWallet`; table `sandbox_orders`; the ledger account `reseller_test_wallet`; `app:advance-sandbox-orders` (each minute) and `app:prune-sandbox-orders` (daily); the `sandbox` queue. No screen yet: nothing places a scenario order until the next step.
+
+**Found on the way.** Test orders were not left out by three queries of the delivery sweep, the supplier balance reading, the supplier checks, the seller optimizer's units, and five partner reads. All now ask for real orders, and `RealOrderReadersTest` holds the rule.
+
+**Checked.** Each scenario on a wallet and a storefront order, single and combo: the real balance, the profit ledger, the supplier ledger and the partner's webhook stay untouched, with any HTTP call failing the test. Undoing the test-balance debit, its refund or the webhook guard makes those tests fail. **Not checked:** a run on a real queue worker, which comes with the screen.
+
+## 2026-12-28: The new sandbox screen (PRD §16 item 152, ADR-160 addendum)
+
+**Built.** `/middleware/sandbox` on the current page design. A test order is placed as a storefront customer or from a reseller's test balance, for a package or a combo, with one of eight scenarios. The order page says what it waits for, refreshes itself, and offers Continue now, Send again, Refund to test balance, Mark as delivered, Confirm failed and Delete. Test balances are set in one dialog. The old simulator and its branch in the real Resend dialog are removed.
+
+**Checked.** Endpoint tests, each action also against a real order (404, unchanged) and a normal admin (403). In a browser on made-up data, at 1440 and 390 px, with a real queue worker: delivered, waiting then failed, sent again to needs review, confirmed failed, refunded, a combo partly delivered, a cutoff held and then sent by the worker, and an order refused for a low balance. **Not checked:** Horizon with Redis, a screen reader, and production data.
+
+## 2026-12-28: The new API tester (PRD §16 item 241, ADR-054 addendum)
+
+**Built.** `/middleware/developer-tools` on the current page design: pick a supplier, check its balance, search its live price list, or send Digiflazz's own test order. Nothing typed there can buy a real product.
+
+**Checked.** Tests on the real adapter with the supplier in production mode: the request carries `testing: true`, `xld10` and a test number, whatever is typed; a real reference is refused; nothing is sent while the catalog has `xld10`. In a browser at 1440 and 390 px against a made-up supplier. **Not checked:** any call to the real Digiflazz or Gamevion.

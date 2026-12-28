@@ -1,340 +1,143 @@
 "use client";
 
-/**
- * ADR-018: a middleware-only tool for exercising the real Order
- * lifecycle (status transitions, OrderResendService's validation
- * logic, order_resend_attempts audit trail, this exact UI) without
- * touching real data or real money. Every order here is created
- * directly at delivery_status=failed (decision #4) so it's instantly
- * usable with the same Resend Delivery flow /admin/orders uses —
- * decision #8's shared components (OrderDetailCards, DeliveryLogsTable,
- * ResendDeliveryModal in sandbox mode) render identically to that
- * screen, against this page's own is_test-scoped endpoints.
- */
+/** Middleware › Sandbox: place a test order and watch it play (ADR-018, ADR-160). */
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  DataTable,
-  DataTableTableContainer,
-  DataTableTable,
-  DataTableTHead,
-  DataTableTHeadRow,
-  DataTableTHeadCell,
-  DataTableTBody,
-  DataTableRow,
-  DataTableCell,
-} from "@/components/ui/datatable";
-import { Tag } from "@/components/ui/tag";
+import { Plus as PlusIcon } from "@primeicons/react/plus";
+import PageHeader from "@/components/common/PageHeader";
+import { useConfirm } from "@/components/common/useConfirm";
+import { StatusText, deliveryStatusSeverity } from "@/components/orders/StatusText";
+import CreateSandboxOrderModal from "@/components/sandbox/CreateSandboxOrderModal";
+import SandboxBalancesModal from "@/components/sandbox/SandboxBalancesModal";
+import SandboxOrderView from "@/components/sandbox/SandboxOrderView";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import { Button } from "@/components/ui/button";
-import { getClientSession } from "@/lib/session";
+import { Input } from "@/components/ui/input";
+import { notify } from "@/components/ui/toast";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
-import { notify } from "@/components/ui/toast";
-import { type OrderListItem, type OrderDetail } from "@/lib/orders";
-import {
-  type SandboxOrderDetail,
-  type CreateSandboxOrderValues,
-  listSandboxOrders,
-  getSandboxOrder,
-  createSandboxOrder,
-  deleteSandboxOrder,
-  deleteAllSandboxOrders,
-} from "@/lib/sandboxOrders";
-import ResendDeliveryModal from "@/components/orders/ResendDeliveryModal";
-import MarkDeliveredModal from "@/components/orders/MarkDeliveredModal";
-import NeedsReviewBanner from "@/components/orders/NeedsReviewBanner";
-import OrderDetailCards from "@/components/orders/OrderDetailCards";
-import DeliveryLogsTable from "@/components/orders/DeliveryLogsTable";
-import CreateSandboxOrderModal from "@/components/middleware/CreateSandboxOrderModal";
+import { formatDateTime } from "@/lib/datetime";
 import { formatRm } from "@/lib/money";
+import { deleteAllSandboxOrders, listSandboxOrders, scenarioLabel } from "@/lib/sandboxOrders";
+import { getClientSession } from "@/lib/session";
 
-const paymentStatusSeverity: Record<OrderListItem["payment_status"], "warn" | "success" | "danger"> = {
-  pending: "warn",
-  paid: "success",
-  failed: "danger",
-};
-
-const deliveryStatusSeverity: Record<OrderListItem["delivery_status"], "secondary" | "warn" | "success" | "danger" | "info"> = {
-  not_started: "secondary",
-  processing: "warn",
-  delivered: "success",
-  failed: "danger",
-  // ADR-026 — reachable here too: resend()'s error_code field is
-  // free-text, so typing "duplicate_reference" reaches needs_review
-  // through the same OrderFulfillmentService::fulfill() logic a real
-  // ambiguous Gamevion response would.
-  needs_review: "warn",
-  // ADR-032 — sandbox orders can't structurally reach this (FakeSupplierAdapter
-  // only ever simulates success/failure, never an async Pending), TS
-  // just needs the key to satisfy the shared OrderListItem type.
-  pending: "info",
-  partially_delivered: "warn",
-};
-
-export default function SandboxOrdersPage() {
+export default function SandboxPage() {
   const router = useRouter();
   const session = useClientSession();
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
   const [pageNumber, setPageNumber] = useState(1);
-  // Adjusted during render, not in an effect — see orders/page.tsx for
-  // why (resets pagination to 1 whenever the search term changes).
-  const [paginationSearchKey, setPaginationSearchKey] = useState(debouncedSearch);
-  if (paginationSearchKey !== debouncedSearch) {
-    setPaginationSearchKey(debouncedSearch);
+  // Adjusted during render, not in an effect: a new search starts at page 1.
+  const [pagedSearch, setPagedSearch] = useState(debouncedSearch);
+  if (pagedSearch !== debouncedSearch) {
+    setPagedSearch(debouncedSearch);
     setPageNumber(1);
   }
-  const [error, setError] = useState<string | null>(null);
+
   const list = useListQuery(session ? JSON.stringify({ debouncedSearch, pageNumber }) : null, () =>
     listSandboxOrders({ search: debouncedSearch || undefined, page: pageNumber }),
   );
   const page = list.data;
-  const listError = listErrorMessage(list.error, "Could not load test orders.");
+  const listError = listErrorMessage(list.error, "Could not load the test orders.");
 
-  const [selected, setSelected] = useState<SandboxOrderDetail | null>(null);
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [resendModalOpen, setResendModalOpen] = useState(false);
-  const [resendMessage, setResendMessage] = useState<string | null>(null);
-  const [markDeliveredModalOpen, setMarkDeliveredModalOpen] = useState(false);
-  const [markDeliveredMessage, setMarkDeliveredMessage] = useState<string | null>(null);
-
-  const refreshList = list.reload;
-
-  async function openOrder(id: number) {
-    setSelected(null);
-    setResendMessage(null);
-    setMarkDeliveredMessage(null);
-    try {
-      setSelected(await getSandboxOrder(id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load this test order.");
-    }
-  }
-
-  async function refreshSelected() {
-    if (!session || !selected) return;
-    setSelected(await getSandboxOrder(selected.id));
-  }
-
-  function handleResent() {
-    setResendMessage("Resend complete — see the outcome below and the new Delivery Logs entry.");
-    refreshSelected();
-  }
-
-  function handleMarkedDelivered(updated: OrderDetail) {
-    setMarkDeliveredMessage("Delivery confirmed manually.");
-    // Always a sandbox row here — this handler is only ever passed to
-    // the sandbox-mode MarkDeliveredModal below, which always resolves
-    // via markSandboxOrderDelivered() (a SandboxOrderDetail response).
-    setSelected(updated as SandboxOrderDetail);
-  }
-
-  async function handleCreate(values: CreateSandboxOrderValues) {
-    if (!session) return;
-    await createSandboxOrder(values);
-    notify.success("Test order created");
-    setCreateModalOpen(false);
-    refreshList();
-  }
-
-  async function handleDelete(id: number) {
-    if (!session) return;
-    await deleteSandboxOrder(id);
-    notify.success("Test order deleted");
-    setSelected(null);
-    refreshList();
-  }
-
-  async function handleDeleteAll() {
-    if (!session) return;
-    if (!confirm("Delete every test order? This cannot be undone.")) return;
-    await deleteAllSandboxOrders();
-    notify.success("Test orders cleared");
-    setSelected(null);
-    refreshList();
-  }
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [settingBalances, setSettingBalances] = useState(false);
+  const { ask, confirmDialog } = useConfirm();
 
   useEffect(() => {
-    const s = getClientSession();
-    if (!s) {
-      router.replace("/login");
-      return;
-    }
+    if (!getClientSession()) router.replace("/login");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-
-  if (selected) {
-    return (
-      <>
-        <div>
-          <button
-            onClick={() => {
-              setSelected(null);
-              // Sandbox resends are synchronous (unlike the real,
-              // queued flow /admin/orders shows) — the list's delivery
-              // badge would otherwise stay stale until the next
-              // search/page change, which is avoidable here since the
-              // outcome is already known by the time this is clicked.
-              refreshList();
-            }}
-            className="mb-4 text-sm text-ink-muted hover:text-ink"
-          >
-            ← Back to test orders
-          </button>
-
-          <div className="mb-6">
-            <h1 className="text-page-title font-semibold text-ink">{selected.order_number}</h1>
-            <p className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
-              <Tag severity="warn">sandbox</Tag>
-              <Tag severity={paymentStatusSeverity[selected.payment_status]}>
-                payment: {selected.payment_status}
-              </Tag>
-              <Tag severity={deliveryStatusSeverity[selected.delivery_status]}>
-                delivery: {selected.delivery_status}
-              </Tag>
-            </p>
-            {selected.delivery_status === "needs_review" && <NeedsReviewBanner order={selected} sandbox />}
-
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              {/* ADR-026 decision 4b's sandbox counterpart — the same retry mechanism resolves a needs_review test order, not just a failed one. */}
-              {(selected.delivery_status === "failed" || selected.delivery_status === "needs_review") && (
-                <Button size="small" onClick={() => setResendModalOpen(true)}>
-                  Resend Delivery…
-                </Button>
-              )}
-              {/* ADR-026 decision 4a's sandbox counterpart. */}
-              {selected.delivery_status === "needs_review" && (
-                <Button size="small" variant="outlined" onClick={() => setMarkDeliveredModalOpen(true)}>
-                  Mark as Delivered…
-                </Button>
-              )}
-              <Button size="small" variant="outlined" onClick={() => handleDelete(selected.id)}>
-                Delete Test Order
-              </Button>
-              {resendMessage && <span className="text-sm text-ink-muted">{resendMessage}</span>}
-              {markDeliveredMessage && <span className="text-sm text-ink-muted">{markDeliveredMessage}</span>}
-            </div>
-          </div>
-
-          <OrderDetailCards order={selected} />
-          <DeliveryLogsTable order={selected} attempts={selected.resend_attempts} />
-        </div>
-
-        {session && (
-          <>
-            <ResendDeliveryModal
-              isOpen={resendModalOpen}
-              onClose={() => setResendModalOpen(false)}
-              onResent={handleResent}
-              order={selected}
-              sandbox
-            />
-            <MarkDeliveredModal
-              isOpen={markDeliveredModalOpen}
-              onClose={() => setMarkDeliveredModalOpen(false)}
-              onConfirmed={handleMarkedDelivered}
-              order={selected}
-              sandbox
-            />
-          </>
-        )}
-      </>
-    );
+  function closeOrder() {
+    setOpenId(null);
+    list.reload();
   }
+
+  function askDeleteAll() {
+    ask({
+      title: "Delete every test order?",
+      body: "All test orders go, with their delivery logs. Real orders and the test balances are not touched.",
+      confirmLabel: "Delete all",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await deleteAllSandboxOrders();
+          notify.success("Test orders deleted");
+          setPageNumber(1);
+          list.reload();
+        } catch (err) {
+          notify.error("Could not delete them", err instanceof ApiError ? err.message : "Action failed.");
+        }
+      },
+    });
+  }
+
+  if (openId !== null) return <SandboxOrderView key={openId} orderId={openId} onClose={closeOrder} />;
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-page-title font-semibold text-ink">Sandbox Test Orders</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            ADR-018 — real Order rows, fully isolated from real data and real money. Never visible on /admin/orders,
-            never touches the real ledger, delivery is always simulated (FakeSupplierAdapter), never the real
-            Gamevion.
-          </p>
+      <PageHeader
+        title="Sandbox"
+        description="Test orders that go through the real order steps, with a pretend supplier and play money. They never reach a supplier, the real wallets, the reports or a customer, and are deleted after 30 days."
+        updatedAt={list.updatedAt}
+        onRefresh={list.reload}
+      >
+        <Button size="small" variant="outlined" onClick={() => setSettingBalances(true)}>
+          Test balances
+        </Button>
+        <Button size="small" onClick={() => setCreating(true)}>
+          <PlusIcon />
+          Create test order
+        </Button>
+      </PageHeader>
+
+      {listError && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{listError}</p>}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full sm:w-80">
+          <Input className="w-full" aria-label="Search by order number" placeholder="Search by order number" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="flex gap-2">
-          <Button size="small" variant="outlined" onClick={handleDeleteAll}>
-            Delete All Test Orders
+        {(page?.total ?? 0) > 0 && (
+          <Button size="small" variant="outlined" severity="danger" onClick={askDeleteAll}>
+            Delete all
           </Button>
-          <Button size="small" onClick={() => setCreateModalOpen(true)}>
-            Create Test Order…
-          </Button>
-        </div>
+        )}
       </div>
 
-      {(error ?? listError) && (
-        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-          {error ?? listError}
-        </p>
-      )}
-
-      <div className="mb-4">
-        <input
-          type="text"
-          placeholder="Search order #…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-11 w-full max-w-sm rounded-lg border border-border-control bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-cyan-ink focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10"
-        />
-      </div>
-
-      <div className="overflow-hidden rounded-lg border border-border bg-surface">
-        <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id" loading={list.loading}>
-            <DataTableTableContainer>
-              <DataTableTable>
-                <DataTableTHead className="border-b border-border">
-                  <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Order #</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Game / Package</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Final Amount</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Delivery</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Date</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
-                  </DataTableTHeadRow>
-                </DataTableTHead>
-                <DataTableTBody className="divide-y divide-border">
-                  {({ item }) => {
-                    const order = item as unknown as OrderListItem;
-
-                    return (
-                      <DataTableRow key={order.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{order.order_number}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
-                          {order.game?.name ?? "—"}
-                          {order.package?.name && <span className="text-theme-xs text-ink-subtle"> · {order.package.name}</span>}
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{formatRm(order.final_amount)}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Tag severity={deliveryStatusSeverity[order.delivery_status]}>{order.delivery_status}</Tag>
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
-                          {new Date(order.created_at).toLocaleString()}
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Button size="small" variant="outlined" onClick={() => session && openOrder(order.id)}>
-                            View
-                          </Button>
-                        </DataTableCell>
-                      </DataTableRow>
-                    );
-                  }}
-                </DataTableTBody>
-              </DataTableTable>
-            </DataTableTableContainer>
-          </DataTable>
-
-          {page?.data.length === 0 && (
-            <p className="p-6 text-center text-sm text-ink-muted">No test orders yet.</p>
-          )}
-        </div>
-      </div>
+      <CardTable
+        className=""
+        loading={list.loading}
+        empty={listError ? undefined : debouncedSearch ? "No test order matches this search." : "No test orders yet. Create one to see how an order plays out."}
+        headers={["Order", "Game", "Paid by", "Amount", "Playing", "Delivery", "Actions"]}
+        rows={page?.data ?? []}
+        cells={(order) => [
+          [
+            `${TD_STRONG} whitespace-nowrap`,
+            <div key="order">
+              {order.order_number}
+              <p className="text-theme-xs font-normal text-ink-muted">{formatDateTime(order.created_at)}</p>
+            </div>,
+          ],
+          [
+            TD,
+            <div key="game" className="min-w-32">
+              {order.game?.name ?? "—"}
+              {order.package && <p className="text-theme-xs">{order.package.name}</p>}
+            </div>,
+          ],
+          [TD, <div key="payer" className="min-w-28">{order.wallet_reseller?.business_name ?? "Storefront"}</div>],
+          [`${TD} whitespace-nowrap`, formatRm(order.final_amount)],
+          [TD, <div key="scenario" className="min-w-32">{scenarioLabel(order.sandbox?.scenario)}</div>],
+          ["px-5 py-4 whitespace-nowrap", <StatusText key="status" severity={deliveryStatusSeverity[order.delivery_status]}>{order.delivery_status.replaceAll("_", " ")}</StatusText>],
+          ["px-5 py-4", <Button key="view" size="small" variant="outlined" aria-label={`View ${order.order_number}`} onClick={() => setOpenId(order.id)}>View</Button>],
+        ]}
+      />
 
       {page && page.last_page > 1 && (
         <div className="mt-4 flex items-center justify-between text-sm text-ink-muted">
@@ -350,13 +153,16 @@ export default function SandboxOrdersPage() {
         </div>
       )}
 
-      {session && (
-        <CreateSandboxOrderModal
-          isOpen={createModalOpen}
-          onClose={() => setCreateModalOpen(false)}
-          onSubmit={handleCreate}
-        />
-      )}
+      <CreateSandboxOrderModal
+        isOpen={creating}
+        onClose={() => setCreating(false)}
+        onCreated={(order) => {
+          setCreating(false);
+          setOpenId(order.id);
+        }}
+      />
+      <SandboxBalancesModal isOpen={settingBalances} onClose={() => setSettingBalances(false)} />
+      {confirmDialog}
     </div>
   );
 }

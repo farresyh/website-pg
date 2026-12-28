@@ -66,7 +66,8 @@ final class FulfillOrderJob implements ShouldQueue
         // routes to its own queue/timeout tier (config/horizon.php's
         // supervisor-orders-combo, 300s) instead of supervisor-orders'
         // 60s — sized for one HTTP call.
-        $this->onQueue($order->isCombo() ? 'orders-combo' : $order->orderLane());
+        // A test order makes no HTTP call, so a combo one needs no long lane.
+        $this->onQueue($order->isCombo() && ! $order->is_test ? 'orders-combo' : $order->orderLane());
     }
 
     public function backoff(): array

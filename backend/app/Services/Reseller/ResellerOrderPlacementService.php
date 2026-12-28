@@ -63,7 +63,9 @@ final class ResellerOrderPlacementService
         // ADR-142 decision 18: a fast refusal here; the real check is under the wallet lock below.
         $this->accountStatus->assertActive($reseller);
 
-        if (($replay = $this->replayOf($reseller, $request->idempotencyKey, $request->payloadHash)) !== null) {
+        $isTest = $request->scenario !== null;
+
+        if (($replay = $this->replayOf($reseller, $request->idempotencyKey, $request->payloadHash, $isTest)) !== null) {
             return $replay;
         }
 
@@ -88,10 +90,13 @@ final class ResellerOrderPlacementService
         $primaryAffiliateId = Affiliate::primary()->id;
 
         try {
-            $order = DB::transaction(function () use ($reseller, $request, $pricing, $primaryAffiliateId) {
+            $order = DB::transaction(function () use ($reseller, $request, $pricing, $primaryAffiliateId, $isTest) {
                 // The wallet lock first, then the flag re-read under it, so an order and a
                 // deactivation that cross never let the order through after the switch-off.
-                $this->accountStatus->lockActive($reseller);
+                // A test order takes no lock a real order could wait for (ADR-160 decision 6).
+                if (! $isTest) {
+                    $this->accountStatus->lockActive($reseller);
+                }
 
                 $order = $this->orderFactory->create(new OrderDraft(
                     pricing: $pricing,
@@ -113,6 +118,7 @@ final class ResellerOrderPlacementService
                     supplierProductRef: $request->supplierProductRef,
                     walletResellerId: $reseller->id,
                     idempotencyPayloadHash: $request->payloadHash,
+                    scenario: $request->scenario,
                 ));
 
                 // ADR-073 decision 4: debit AFTER the Order exists (not
@@ -126,7 +132,7 @@ final class ResellerOrderPlacementService
                 // row committed anywhere — the decision's actual load-
                 // bearing requirement.
                 $this->ledger->debit(
-                    LedgerOwnerType::ResellerWallet,
+                    LedgerOwnerType::resellerWallet($isTest),
                     $reseller->id,
                     $pricing->sellingPriceSen,
                     WalletEntryType::Debit->value,
@@ -143,7 +149,7 @@ final class ResellerOrderPlacementService
             // this). Same no-op-replay outcome as finding it up front,
             // never a second debit — the transaction rolled back before
             // `debit()` ran.
-            return $this->replayOf($reseller, $request->idempotencyKey, $request->payloadHash)
+            return $this->replayOf($reseller, $request->idempotencyKey, $request->payloadHash, $isTest)
                 ?? throw new RuntimeException('Lost a duplicate-order race but the winning row is gone.');
         }
 
@@ -164,9 +170,9 @@ final class ResellerOrderPlacementService
      *
      * @throws IdempotencyKeyPayloadMismatchException
      */
-    public function replayOf(Reseller $reseller, string $idempotencyKey, ?string $payloadHash): ?ResellerOrderPlacementResult
+    public function replayOf(Reseller $reseller, string $idempotencyKey, ?string $payloadHash, bool $isTest = false): ?ResellerOrderPlacementResult
     {
-        $existing = $this->findByIdempotencyKey($reseller, $idempotencyKey);
+        $existing = $this->findByIdempotencyKey($reseller, $idempotencyKey, $isTest);
         if ($existing === null) {
             return null;
         }
@@ -182,10 +188,12 @@ final class ResellerOrderPlacementService
      * a single named lookup so the two call sites can't drift out of sync
      * with the DB's own composite `idempotency_scope` constraint.
      */
-    public function findByIdempotencyKey(Reseller $reseller, string $idempotencyKey): ?Order
+    public function findByIdempotencyKey(Reseller $reseller, string $idempotencyKey, bool $isTest = false): ?Order
     {
         return Order::query()
             ->where('wallet_reseller_id', $reseller->id)
+            // ADR-160: a test order never answers for a real one, or the other way round.
+            ->where('is_test', $isTest)
             ->where('checkout_idempotency_key', $idempotencyKey)
             ->first();
     }

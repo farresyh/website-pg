@@ -1,17 +1,72 @@
 import { apiFetch } from "@/lib/api-client";
-import type { MarkOrderDeliveredValues, OrderDetail, OrderPage, ResendOption } from "@/lib/orders";
+import type { MarkOrderDeliveredValues, OrderDetail, OrderListItem, OrderPage, ResendOption } from "@/lib/orders";
 
 /**
- * ADR-018 — a middleware-only sandbox for exercising the real Order
- * lifecycle without touching real data or real money. Every response
- * shape here mirrors lib/orders.ts exactly (same backend model, same
- * JSON resource) — the only new field is `is_test`, always true for
- * anything this file talks to. See
- * backend/app/Http/Controllers/Middleware/SandboxOrderController.php.
+ * Middleware › Sandbox (ADR-018, ADR-160): test orders on the services a real
+ * order uses, with a simulated supplier and play money. Every endpoint
+ * refuses a real order.
  */
-export interface SandboxOrderDetail extends OrderDetail {
-  is_test: boolean;
+export type SandboxScenario =
+  | "delivered"
+  | "failed"
+  | "pending_delivered"
+  | "pending_failed"
+  | "needs_review"
+  | "failed_refunded"
+  | "combo_partial"
+  | "cutoff";
+
+interface ScenarioInfo {
+  value: SandboxScenario;
+  label: string;
+  /** What the person will see happen. */
+  hint: string;
+  /** Left out of the choice when the order is not that kind; the API refuses it too. */
+  needs?: "combo" | "single" | "reseller";
 }
+
+export const SANDBOX_SCENARIOS: ScenarioInfo[] = [
+  { value: "delivered", label: "Delivered", hint: "The supplier delivers at once." },
+  { value: "failed", label: "Failed", hint: "The supplier refuses the order. Nothing is refunded by itself, so you can send it again." },
+  { value: "pending_delivered", label: "Waits, then delivered", hint: "The supplier accepts, answers after a minute or two, and delivers." },
+  { value: "pending_failed", label: "Waits, then failed", hint: "The supplier accepts, then says after a minute or two that it failed." },
+  { value: "needs_review", label: "Needs review", hint: "The supplier's answer is unclear, so a person has to decide." },
+  { value: "failed_refunded", label: "Failed, then refunded", hint: "The order fails, and the test balance gets its money back after a minute or two.", needs: "reseller" },
+  { value: "combo_partial", label: "Partly delivered", hint: "The first part of the combo arrives and the rest fails.", needs: "combo" },
+  { value: "cutoff", label: "Held by a supplier cutoff", hint: "The supplier is closed for its daily cutoff. The order waits two minutes, then delivers.", needs: "single" },
+];
+
+export function scenariosFor({ isCombo, isReseller }: { isCombo: boolean; isReseller: boolean }): ScenarioInfo[] {
+  return SANDBOX_SCENARIOS.filter(
+    ({ needs }) => needs === undefined || (needs === "reseller" ? isReseller : needs === "combo" ? isCombo : !isCombo),
+  );
+}
+
+export function scenarioLabel(value: SandboxScenario | null | undefined): string {
+  return SANDBOX_SCENARIOS.find((s) => s.value === value)?.label ?? "Not set";
+}
+
+export type SandboxListItem = OrderListItem & { sandbox: { scenario: SandboxScenario } | null };
+
+export interface SandboxOrderDetail extends OrderDetail {
+  sandbox: {
+    /** null: an order of the old sandbox screen, until it is sent again. */
+    scenario: SandboxScenario | null;
+    /** What happens next by itself, or at once with Continue now; null when nothing is left. */
+    next_step: "send" | "answer" | "refund" | null;
+  };
+}
+
+export interface SandboxBalance {
+  id: number;
+  business_name: string;
+  tier_name: string | null;
+  is_active: boolean;
+  test_balance_sen: number;
+}
+
+const URL = "/api/middleware/sandbox";
+const post = (path: string, body: object = {}) => apiFetch<SandboxOrderDetail>(`${URL}${path}`, { method: "POST", body });
 
 export function listSandboxOrders(params: { search?: string; page?: number } = {}) {
   const query = new URLSearchParams();
@@ -19,77 +74,43 @@ export function listSandboxOrders(params: { search?: string; page?: number } = {
   if (params.page) query.set("page", String(params.page));
   const qs = query.toString();
 
-  return apiFetch<OrderPage>(`/api/middleware/sandbox${qs ? `?${qs}` : ""}`);
+  return apiFetch<Omit<OrderPage, "data"> & { data: SandboxListItem[] }>(`${URL}${qs ? `?${qs}` : ""}`);
 }
 
-export function getSandboxOrder(id: number) {
-  return apiFetch<SandboxOrderDetail>(`/api/middleware/sandbox/${id}`);
-}
+export const getSandboxOrder = (id: number) => apiFetch<SandboxOrderDetail>(`${URL}/${id}`);
 
-/**
- * ADR-018 decision #3: customer/player fields are all optional —
- * SandboxOrderController defaults any omitted one to a fixed sandbox
- * placeholder. game_id/package_id are the only real requirement (the
- * package must be active and belong to the selected game).
- */
 export interface CreateSandboxOrderValues {
-  game_id: number;
   package_id: number;
-  customer_email?: string;
-  customer_name?: string;
-  customer_phone?: string;
+  scenario: SandboxScenario;
+  /** Left out = a storefront order. */
+  reseller_id?: number;
   player_id?: string;
   server_id?: string;
 }
 
-export function createSandboxOrder(values: CreateSandboxOrderValues) {
-  return apiFetch<SandboxOrderDetail>("/api/middleware/sandbox", { method: "POST", body: values });
-}
+export const createSandboxOrder = (values: CreateSandboxOrderValues) => post("", values);
 
-/**
- * ADR-018 decision #5: `simulate_success` drives which outcome
- * FakeSupplierAdapter returns — error_code/error_message are only
- * meaningful when it's false, and default server-side when omitted.
- * Runs synchronously (no queue) — the response already reflects the
- * outcome, no polling needed.
- */
-export interface ResendSandboxOrderDeliveryValues {
-  package_id: number;
-  note?: string;
-  override_reason?: string;
-  simulate_success: boolean;
-  error_code?: string;
-  error_message?: string;
-}
+/** Plays the next step now, not at the sweep that runs each minute. */
+export const advanceSandboxOrder = (id: number) => post(`/${id}/advance`);
 
-/** ADR-105 2026-10-06 decision 15 — sandbox twin of getResendOptions() in lib/orders.ts. */
+export const replaySandboxOrder = (id: number, values: { scenario: SandboxScenario; package_id?: number; override_reason?: string }) =>
+  post(`/${id}/replay`, values);
+
+export const refundSandboxOrder = (id: number) => post(`/${id}/refund`);
+
+export const markSandboxOrderDelivered = (id: number, values: MarkOrderDeliveredValues) => post(`/${id}/mark-delivered`, values);
+
+export const confirmSandboxOrderDeliveryFailed = (id: number, values: { note: string }) => post(`/${id}/confirm-failed`, values);
+
 export function getSandboxResendOptions(id: number) {
-  return apiFetch<{ data: ResendOption[] }>(`/api/middleware/sandbox/${id}/resend-options`).then((r) => r.data);
+  return apiFetch<{ data: ResendOption[] }>(`${URL}/${id}/resend-options`).then((r) => r.data);
 }
 
-export function resendSandboxOrderDelivery(id: number, values: ResendSandboxOrderDeliveryValues) {
-  return apiFetch<SandboxOrderDetail>(`/api/middleware/sandbox/${id}/resend`, { method: "POST", body: values });
-}
+export const deleteSandboxOrder = (id: number) => apiFetch<{ message: string }>(`${URL}/${id}`, { method: "DELETE" });
 
-/**
- * ADR-026 decision 4a's sandbox counterpart — same
- * OrderFulfillmentService::markDeliveredManually() a real needs_review
- * order uses, so no LedgerEntry is written even though the response
- * shape is identical to a real one.
- */
-export function markSandboxOrderDelivered(id: number, values: MarkOrderDeliveredValues) {
-  return apiFetch<SandboxOrderDetail>(`/api/middleware/sandbox/${id}/mark-delivered`, { method: "POST", body: values });
-}
+export const deleteAllSandboxOrders = () => apiFetch<{ message: string }>(URL, { method: "DELETE" });
 
-/** ADR-026 addendum (2026-09-16) sandbox counterpart — mirrors confirmOrderDeliveryFailed() in lib/orders.ts. */
-export function confirmSandboxOrderDeliveryFailed(id: number, values: { note: string }) {
-  return apiFetch<SandboxOrderDetail>(`/api/middleware/sandbox/${id}/confirm-failed`, { method: "POST", body: values });
-}
+export const listSandboxBalances = () => apiFetch<{ data: SandboxBalance[] }>(`${URL}/balances`).then((r) => r.data);
 
-export function deleteSandboxOrder(id: number) {
-  return apiFetch<{ message: string }>(`/api/middleware/sandbox/${id}`, { method: "DELETE" });
-}
-
-export function deleteAllSandboxOrders() {
-  return apiFetch<{ message: string }>("/api/middleware/sandbox", { method: "DELETE" });
-}
+export const setSandboxBalance = (resellerId: number, balanceSen: number) =>
+  apiFetch<{ test_balance_sen: number }>(`${URL}/balances/${resellerId}`, { method: "PUT", body: { balance_sen: balanceSen } });

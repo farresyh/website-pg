@@ -16,6 +16,7 @@ use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\InvalidOrderTransitionException;
 use App\Services\Order\PaymentStatus;
+use App\Services\Sandbox\SandboxScenario;
 use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOrderRequest;
@@ -399,8 +400,8 @@ class OrderFulfillmentServiceTest extends TestCase
     {
         $order = $this->paidOrder(['is_test' => true, 'platform_profit' => 150, 'affiliate_profit' => 50]);
 
-        // The sandbox's own binding: a test order never gets a driver's adapter.
-        $this->app->bind(SupplierAdapterFactory::SANDBOX_BINDING, fn () => $this->fakeSupplierAdapter(true, ['supplier_ref' => 'SANDBOX-1']));
+        // ADR-160: a test order gets the supplier of its scenario, never a driver's adapter.
+        $order->sandbox()->create(['scenario' => SandboxScenario::Delivered]);
 
         $result = $this->service($this->fakeSupplierAdapter(false))->fulfill($order);
 

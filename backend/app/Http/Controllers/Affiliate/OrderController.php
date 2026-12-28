@@ -37,7 +37,7 @@ class OrderController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $orders = Order::query()
+        $orders = Order::query()->real()
             ->with(['game:id,name,slug', 'package:id,name'])
             ->withExists([
                 'voucher as has_compensation_voucher',
@@ -60,7 +60,7 @@ class OrderController extends Controller
 
     public function show(Request $request, string $orderNumber): JsonResponse
     {
-        $order = Order::query()
+        $order = Order::query()->real()
             ->with(['game:id,name,slug', 'package:id,name'])
             ->withExists([
                 'voucher as has_compensation_voucher',

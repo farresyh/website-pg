@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Order\DeliveryStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -59,6 +60,12 @@ class OrderDeliveryLeg extends Model
         'selling_price_sen' => 'integer',
         'real_cost_price_sen' => 'integer',
     ];
+
+    /** ADR-160 decision 5: Order::scopeReal(), asked of a combo's legs. */
+    public function scopeOfRealOrder(Builder $query): Builder
+    {
+        return $query->whereHas('order', fn (Builder $q) => $q->where('is_test', false));
+    }
 
     public function order(): BelongsTo
     {

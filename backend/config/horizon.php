@@ -119,6 +119,8 @@ return [
         // ADR-116 2026-11-14 addendum, decision 6: replies go at once, so a
         // minute of waiting means the reply lane is stuck.
         'redis:whatsapp-reply' => 60,
+        // ADR-160: test orders are served last, so a wait there is normal.
+        'redis:sandbox' => 900,
     ],
 
     /*
@@ -453,10 +455,11 @@ return [
         // mirror supervisor-orders — the safe general default.
         // `whatsapp-lookup` (ADR-116 2026-11-03 addendum) is served only when
         // `default` is empty, so a burst of @lid checks never delays a
-        // WhatsApp reply.
+        // WhatsApp reply. `sandbox` (ADR-160 decision 6) comes last: a test
+        // order waits for everything real, and needs no worker of its own.
         'supervisor-default' => [
             'connection' => 'redis',
-            'queue' => ['default', 'whatsapp-lookup'],
+            'queue' => ['default', 'whatsapp-lookup', 'sandbox'],
             'balance' => 'off',
             'maxProcesses' => 1,
             'maxTime' => 0,

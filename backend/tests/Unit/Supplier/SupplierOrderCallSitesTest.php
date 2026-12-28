@@ -21,8 +21,8 @@ class SupplierOrderCallSitesTest extends TestCase
         'Services/Fulfillment/ComboFulfillment.php' => 1,
         // Wraps the adapter the two calls above resolve.
         'Services/Supplier/CircuitBreakingSupplierAdapter.php' => 1,
-        // DEVTEST- references with no order: never registered, answered 404.
-        'Http/Controllers/Middleware/DeveloperToolController.php' => 1,
+        // Digiflazz's own test product: DEVTEST- references with no order, never registered.
+        'Services/Supplier/Digiflazz/DigiflazzTestOrders.php' => 1,
         'Console/Commands/Smoke/DigiflazzSmokeTest.php' => 1,
         'Console/Commands/Smoke/GamevionSmokeTest.php' => 1,
     ];

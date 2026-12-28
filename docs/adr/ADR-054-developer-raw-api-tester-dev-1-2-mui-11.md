@@ -1,6 +1,6 @@
 # ADR-054: Developer raw API tester (DEV-1/2, MUI-11) — typed-DTO editor over the real adapter seam, backend-driven dry-run, production-mode block on `createOrder`
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-28):** In force; the 2026-12-28 addendum replaces decisions 1, 3, 4, 6 and 9. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-08-28 (grilled via `/mattpocock-skills:grilling`, two rounds, before any code touched)
 
@@ -39,3 +39,12 @@ Digiflazz has no status endpoint: a check re-submits the order, and a reference 
 - `createOrder` and `checkStatus` are both blocked live unless the supplier is confirmed in sandbox or testing mode. `checkBalance`, `listProducts` and `validatePlayer` still run live.
 - A real order's status is read with the button on its own page, which only re-sends a reference we already sent.
 - The error no longer advises switching the supplier to testing mode: that setting is shared with customers' orders, which would stop being delivered.
+
+**2026-12-28 addendum: the tester cannot place a real order (PRD §16 item 241).** Replaces decisions 1, 3, 4, 6 and 9 and the 2026-12-27 addendum.
+
+- **Three calls**: balance, price list (searched, 20 rows at most), and a test order. Create Order and Check Status with typed fields are gone, and dry run with them: it guarded calls that no longer exist. A real order's status is read on its own page. Validate Player is gone because neither supplier's adapter supports it.
+- **The test order is fixed in code** (`DigiflazzTestOrders`): Digiflazz's product `xld10`, its four test numbers, and `testing: true` on this request whatever mode the supplier is in. The supplier's own setting is not touched, so customers' orders are not affected. It runs outside the order circuit breaker.
+- **It is refused while our catalog has a product with the code `xld10`.** A buyer names their own codes, so without one there is nothing to buy even if Digiflazz ignored the test flag.
+- **Ask again** repeats a waiting test order under its own `DEVTEST-` reference, at most once a minute.
+- **Not confirmed:** whether Digiflazz answers a test order signed with a production key. Its documentation refused automated reading on 2026-12-28. The first real test order needs the founder's yes.
+- Gamevion has no test product (ADR-137), so it has no test order.

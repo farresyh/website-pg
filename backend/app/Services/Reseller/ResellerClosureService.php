@@ -73,7 +73,7 @@ final class ResellerClosureService
 
         // Not closed = not delivered and not already compensated: still with the supplier,
         // or Failed / PartiallyDelivered with no refund yet (the reseller is still owed it).
-        $open = Order::query()->where('wallet_reseller_id', $reseller->id)->whereNot(fn ($q) => $q->closed())->count();
+        $open = Order::query()->real()->where('wallet_reseller_id', $reseller->id)->whereNot(fn ($q) => $q->closed())->count();
         if ($open > 0) {
             $blockers[] = "{$open} order(s) are not finished. Wait for delivery, or refund a failed order to the balance first.";
         }

@@ -227,8 +227,8 @@ class SupplierController extends Controller
     {
         $unsettled = [DeliveryStatus::Processing->value, DeliveryStatus::Pending->value, DeliveryStatus::NeedsReview->value];
 
-        return Order::query()->where('supplier_id', $supplier->id)->whereIn('delivery_status', $unsettled)->exists()
-            || OrderDeliveryLeg::query()->where('supplier_id', $supplier->id)->whereIn('status', $unsettled)->exists();
+        return Order::query()->real()->where('supplier_id', $supplier->id)->whereIn('delivery_status', $unsettled)->exists()
+            || OrderDeliveryLeg::query()->ofRealOrder()->where('supplier_id', $supplier->id)->whereIn('status', $unsettled)->exists();
     }
 
     /**
