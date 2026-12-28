@@ -4,11 +4,8 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Models\Affiliate;
 use App\Models\AffiliateDomain;
-use App\Models\Game;
-use App\Models\Package;
 use App\Models\PlatformSettings;
 use App\Models\ResellerTier;
-use App\Models\Supplier;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -32,13 +29,6 @@ class PartnershipControllerTest extends TestCase
         // On the price list, but not offered at sign-up; and an offered one switched off.
         $this->tier(['name' => 'Tier A', 'markup_percent' => 5, 'show_on_price_list' => true]);
         $this->tier(['name' => 'Tier Old', 'markup_percent' => 6, 'is_active' => false, 'self_serve_first_topup_sen' => 5000]);
-
-        $game = Game::query()->create(['name' => 'Mobile Legends', 'slug' => 'mobile-legends', 'reseller_code' => 'MLMY', 'is_active' => true]);
-        Package::query()->create([
-            'game_id' => $game->id, 'name' => '86 Diamonds', 'denomination' => 86, 'cost_price' => 1000, 'standard_selling_price' => 1200,
-            'supplier_id' => Supplier::query()->create(['name' => 'S', 'slug' => 's', 'api_config' => [], 'currency' => 'MYR'])->id,
-            'supplier_package_ref' => 'A', 'is_active' => true,
-        ]);
     }
 
     /** @param  array<string, mixed>  $overrides */
@@ -47,17 +37,16 @@ class PartnershipControllerTest extends TestCase
         return ResellerTier::query()->create(['is_active' => true, 'show_on_price_list' => false, 'sort_order' => 0, ...$overrides]);
     }
 
-    public function test_it_lists_only_the_tiers_sign_up_offers_and_never_a_markup_or_cost(): void
+    public function test_it_lists_only_the_tiers_sign_up_offers_and_never_a_markup_or_price(): void
     {
         $body = $this->getJson(self::PATH)->assertOk()->json();
 
-        $this->assertSame(['tiers', 'samples', 'documents', 'apply_url', 'login_url'], array_keys($body));
+        $this->assertSame(['tiers', 'documents', 'apply_url', 'login_url'], array_keys($body));
         $this->assertSame([['Tier S', 10000], ['Tier SS', 30000]], array_map(fn (array $t) => [$t['name'], $t['first_topup_sen']], $body['tiers']));
         $this->assertSame(['id', 'name', 'first_topup_sen'], array_keys($body['tiers'][0]));
-        $this->assertSame([1040, 1030], array_column($body['samples']['packages'][0]['prices'], 'price_sen'));
         $this->assertSame(['individual' => ['ic_front', 'ic_back', 'bank_statement'], 'company' => ['ssm', 'bank_statement']], $body['documents']);
         $this->assertStringNotContainsString('markup', json_encode($body));
-        $this->assertStringNotContainsString('cost', json_encode($body));
+        $this->assertStringNotContainsString('price', json_encode($body));
     }
 
     public function test_the_links_follow_the_sign_up_switch(): void

@@ -31,7 +31,7 @@ export function PriceListSkeleton() {
   );
 }
 
-/** `/partnership` — the lede beside the sample prices, then the tier cards. */
+/** `/partnership` — the tiers' first payments, then the ways to order. */
 export function PartnershipSkeleton() {
   return (
     <SkeletonShell>

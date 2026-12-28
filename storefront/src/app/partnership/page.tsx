@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import RegionLink from "@/components/RegionLink";
 import SiteFooter from "@/components/layout/SiteFooter";
 import { documentCopy, FAQ, ORDER_WAYS, STEPS } from "@/components/partnership/copy";
-import PriceRows from "@/components/price-list/PriceRows";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import FaqList from "@/components/ui/FaqList";
@@ -61,7 +60,7 @@ export default async function PartnershipPage() {
   const [branding, partnership] = await Promise.all([getBranding(), getPartnership()]);
   if (!branding.capabilities.partnership || partnership === null) notFound();
 
-  const { tiers, samples, sampleGame, documents, applyUrl, loginUrl } = partnership;
+  const { tiers, documents, applyUrl, loginUrl } = partnership;
   const chat = supportChatHref(branding);
   const chatHref = chat && withPrefill(chat, `Hi ${branding.storeName}, I have a question about becoming a reseller.`);
   const lowest = Math.min(...tiers.map((tier) => tier.firstTopupSen));
@@ -83,7 +82,7 @@ export default async function PartnershipPage() {
     <>
       <main className="pb-nav lg:pb-0">
         <div className="mx-auto max-w-[1100px] px-4 py-10 lg:py-16">
-          <div className="grid items-start gap-8 lg:grid-cols-[1fr_1.15fr] lg:gap-10">
+          <div className="grid items-start gap-8 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
             <div>
               <h1 className="font-display text-3xl font-bold tracking-tight text-on-surface lg:text-5xl">Sell game top ups at your own price</h1>
               <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-on-surface-variant">
@@ -99,37 +98,23 @@ export default async function PartnershipPage() {
               </p>
             </div>
 
-            {samples.length > 0 && (
-              <Card className="overflow-hidden">
-                <p className="border-b-2 border-ink bg-surface-container-highest px-4 py-3 font-display text-sm font-bold text-on-surface">
-                  {sampleGame}: what you pay
-                </p>
-                <PriceRows tiers={tiers} packages={samples} sticky={false} />
-                {branding.capabilities.priceList && (
-                  <p className="border-t-2 border-ink px-4 py-3 text-sm">
-                    <RegionLink href="/price-list" className={LINK}>
-                      See every game and price
-                    </RegionLink>
-                  </p>
-                )}
-              </Card>
-            )}
+            <Card className="overflow-hidden">
+              <h2 className="border-b-2 border-ink bg-surface-container-highest px-5 py-3 font-display text-base font-bold text-on-surface">
+                Your first payment
+              </h2>
+              <ul>
+                {tiers.map((tier) => (
+                  <li key={tier.id} className="flex items-baseline justify-between gap-4 border-t border-ink/10 px-5 py-4 first:border-t-0">
+                    <span className="font-display text-base font-bold text-on-surface">{tier.name}</span>
+                    <span className="font-mono text-price font-bold text-on-surface">{formatMoney(tier.firstTopupSen, "MYR")}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="border-t-2 border-ink px-5 py-4 text-sm leading-relaxed text-on-surface-variant">
+                Added to your balance in full. A bigger first payment gives you lower prices on every order. No joining fee and no monthly fee.
+              </p>
+            </Card>
           </div>
-
-          <Section title="Choose your tier">
-            <div className="grid gap-4 sm:grid-cols-3">
-              {tiers.map((tier) => (
-                <Card key={tier.id} tier="flat" className="p-5">
-                  <h3 className="font-display text-base font-bold text-on-surface">{tier.name}</h3>
-                  <p className="mt-2 font-mono text-price font-bold text-on-surface">{formatMoney(tier.firstTopupSen, "MYR")}</p>
-                  <p className="mt-1 text-sm text-on-surface-variant">First payment, added to your balance in full.</p>
-                </Card>
-              ))}
-            </div>
-            <p className="mt-3 max-w-[70ch] text-sm leading-relaxed text-on-surface-variant">
-              A bigger first payment gives you lower prices on every order. No joining fee and no monthly fee.
-            </p>
-          </Section>
 
           <Section title="Three ways to order">
             <div className="grid gap-x-8 gap-y-5 sm:grid-cols-3">
@@ -140,7 +125,13 @@ export default async function PartnershipPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-4 max-w-[70ch] text-sm leading-relaxed text-on-surface-variant">All three use the same balance and the same prices.</p>
+            <p className="mt-4 max-w-[70ch] text-sm leading-relaxed text-on-surface-variant">All three use the same balance and the same prices.{" "}
+              {branding.capabilities.priceList && (
+                <RegionLink href="/price-list" className={LINK}>
+                  See the reseller price list
+                </RegionLink>
+              )}
+            </p>
           </Section>
 
           <Section title="Have these ready">

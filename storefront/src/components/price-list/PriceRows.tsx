@@ -13,12 +13,9 @@ const COLS = "sm:grid-cols-[minmax(0,1fr)_repeat(var(--tiers),minmax(5.5rem,8rem
 export default function PriceRows({
   tiers,
   packages,
-  sticky = true,
 }: {
   tiers: ResellerPriceListTier[];
   packages: ResellerPriceListPackage[];
-  /** False for a short sample, whose header never scrolls away. */
-  sticky?: boolean;
 }) {
   const vars = { "--tiers": tiers.length } as CSSProperties;
 
@@ -27,7 +24,7 @@ export default function PriceRows({
       {/* top-[70px] = the site header's height (measured 2026-11-01), so this row sticks just below it. */}
       <div
         role="row"
-        className={`${sticky ? "sticky top-[70px] z-10" : ""} hidden border-b-2 border-ink bg-surface-container-lowest px-4 py-3 sm:grid sm:gap-2 ${COLS}`}
+        className={`sticky top-[70px] z-10 hidden border-b-2 border-ink bg-surface-container-lowest px-4 py-3 sm:grid sm:gap-2 ${COLS}`}
       >
         <div role="columnheader" className="font-display text-[12.5px] font-bold uppercase tracking-wide text-on-surface-variant">
           Package

@@ -2,7 +2,6 @@ import { z } from "zod";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
-import type { ResellerPriceListPackage, ResellerPriceListTier } from "@/lib/reseller-price-list";
 
 /**
  * ADR-133 2026-12-28 addendum: the facts on `/partnership`, each read by the
@@ -12,10 +11,6 @@ import type { ResellerPriceListPackage, ResellerPriceListTier } from "@/lib/rese
  */
 const PartnershipWireSchema = z.object({
   tiers: z.array(z.object({ id: z.number(), name: z.string(), first_topup_sen: z.number() })),
-  samples: z.object({
-    game: z.string().nullable(),
-    packages: z.array(z.object({ name: z.string(), prices: z.array(z.object({ tier_id: z.number(), price_sen: z.number() })) })),
-  }),
   documents: z.object({ individual: z.array(z.string()), company: z.array(z.string()) }),
   // Null while sign-ups are closed.
   apply_url: z.string().nullable(),
@@ -24,14 +19,14 @@ const PartnershipWireSchema = z.object({
 
 const OffWireSchema = z.object({ tiers: z.array(z.unknown()).length(0) });
 
-export interface PartnershipTier extends ResellerPriceListTier {
+export interface PartnershipTier {
+  id: number;
+  name: string;
   firstTopupSen: number;
 }
 
 export interface Partnership {
   tiers: PartnershipTier[];
-  sampleGame: string | null;
-  samples: ResellerPriceListPackage[];
   documents: { individual: string[]; company: string[] };
   applyUrl: string | null;
   loginUrl: string;
@@ -50,11 +45,6 @@ export async function getPartnership(): Promise<Partnership | null> {
 
       return {
         tiers: wire.tiers.map((tier) => ({ id: tier.id, name: tier.name, firstTopupSen: tier.first_topup_sen })),
-        sampleGame: wire.samples.game,
-        samples: wire.samples.packages.map((pkg) => ({
-          name: pkg.name,
-          pricesRmByTierId: Object.fromEntries(pkg.prices.map((p) => [p.tier_id, p.price_sen / 100])),
-        })),
         documents: wire.documents,
         applyUrl: wire.apply_url,
         loginUrl: wire.login_url,
