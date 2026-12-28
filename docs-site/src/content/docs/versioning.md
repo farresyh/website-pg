@@ -41,7 +41,7 @@ Test mode, and one new response field; nothing removed or renamed.
   ([Testing](/testing/)). Create one in the portal under **API Keys → Test**.
 - The `Order` object (responses and the webhook body) has `is_test`. It is
   `false` for every order made with a live key.
-- Every response to a test key has the header `X-Test-Mode: true`.
+- Every response to an accepted test key has the header `X-Test-Mode: true`.
 
 ### 2026-12 — v1.7.1
 

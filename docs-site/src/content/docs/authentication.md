@@ -46,7 +46,7 @@ spot it.
 
 - An **empty list means "any IP"** — this is the default, so a serverless or
   shared-infra integration keeps working with no configuration.
-- Matching is **exact** (no CIDR ranges yet).
+- Matching is **exact** (no CIDR ranges yet), with up to 20 addresses per key.
 - Set it per key in the portal. The portal also shows each key's
   **last-used IP**, so you can confirm traffic is coming from where you expect.
 

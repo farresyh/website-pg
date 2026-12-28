@@ -21,7 +21,7 @@ export default function FirstOrderCard() {
           <strong className="text-ink">Start small.</strong> Pick a low-priced package for your first live order.
         </li>
         <li>
-          <strong className="text-ink">Check the player ID first.</strong> The documentation shows how to check an ID before you order.
+          <strong className="text-ink">Check the player ID first.</strong> New order checks it for many games and shows the player name. The API does not check an ID before you order.
         </li>
         <li>
           <strong className="text-ink">If an order fails,</strong> its amount returns to your Purchase Balance.

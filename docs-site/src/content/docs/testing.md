@@ -58,7 +58,8 @@ live key is a normal, paid order.
 
 ## Tell a test from a live answer
 
-- Every response to a test key has the header `X-Test-Mode: true`, errors too.
+- Every response to an accepted test key has the header `X-Test-Mode: true`,
+  errors too.
 - Every order, and every webhook body, has `is_test`: `true` for a test order.
 
 ## Balance and prices
