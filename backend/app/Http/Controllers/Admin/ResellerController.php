@@ -26,6 +26,7 @@ use App\Services\Reseller\ResellerClosureService;
 use App\Services\Reseller\ResellerDeactivationReason;
 use App\Services\Reseller\ResellerProvisioningService;
 use App\Services\Reseller\ResellerTierChangeService;
+use App\Services\Reseller\ResellerTopupInsights;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -52,6 +53,7 @@ class ResellerController extends Controller
         private readonly PartnerReadinessService $readiness,
         private readonly ResellerTierChangeService $tierChanges,
         private readonly ResellerAccountStatus $accountStatus,
+        private readonly ResellerTopupInsights $topups,
     ) {}
 
     /** ADR-131 decision 4: the platform default cap, read once per request, not once per row. */
@@ -69,12 +71,15 @@ class ResellerController extends Controller
         $balances = $this->ledger->balances(LedgerOwnerType::ResellerWallet, $resellers->pluck('id')->all());
 
         $readiness = $this->readiness->forResellers($resellers);
+        $topups = $this->topups->forResellers($balances);
 
         $settings = PlatformSettings::current();
 
         return response()->json([
             'resellers' => $resellers->map(fn (Reseller $r) => $this->rowShape($r, $balances[$r->id] ?? 0)
-                + ['readiness' => $readiness[$r->id]->toSummary()])->all(),
+                + ['readiness' => $readiness[$r->id]->toSummary(), 'topups' => $topups[$r->id]])->all(),
+            // ADR-073 2026-12-28 addendum: top-ups over the last 30 days.
+            'topup_summary' => $this->topups->summary(),
             // ADR-142 decision 25: the page shows whether auto-deactivation is on.
             'portal_ordering_open' => (bool) $settings->portal_ordering_open,
             'dormancy' => ['enabled' => $settings->reseller_dormancy_enabled, 'days' => $settings->reseller_dormancy_days],

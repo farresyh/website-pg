@@ -102,3 +102,14 @@ Decided with [ADR-139](./ADR-139-reseller-milestone-rebate.md) (founder, 2026-11
 ### 2026-12-14 addendum — the top-up's `expires_at` comes from its method and is the gateway's expiry
 
 By [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-14 second addendum, decisions 2 and 9: a top-up attempt's `expires_at` is set from its payment method's `payable_minutes` and sent to the gateway as the request's own expiry (`payableUntil`), so the attempt cannot expire on our clock before the gateway's. A QR method is not offered for the reseller top-up.
+
+### 2026-12-28 addendum — top-up figures on the Resellers page (PRD §16 item 104)
+
+The founder chose the small version: figures on `/admin/resellers`, no new page and no alert.
+
+1. **Read from the ledger on every call, never stored** (`ResellerTopupInsights`), so the figures cannot disagree with the balance. A manual credit counts as a top-up, since it has the same ledger type; a refund and a rebate do not.
+2. **The cards cover the last 30 days**: total, number of top-ups, the largest reseller's share, and who is running low. Internal accounts are left out; a closed account's past top-ups stay in.
+3. **"About N days left"** is the balance divided by the last 14 days' order spend, refunds taken off. Under 5 orders or 48 hours of history it says so instead of guessing. Running low is an active reseller with 3 days or less.
+4. **Not completed** counts failed and expired attempts, because a reseller who tried and did not pay is worth a message.
+
+**Rejected:** an average gap between top-ups (most resellers have topped up once or twice) and an automatic message (the founder contacts resellers in person). Reopen either when most resellers top up every month.

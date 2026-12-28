@@ -39,6 +39,7 @@ import {
   nextFirstInKL,
   listResellerTiers,
   type ResellerRow,
+  type TopupSummary,
   type ResellerTier,
 } from "@/lib/resellers";
 import ResellerFormModal, { type ResellerFormSubmitValues } from "@/components/resellers/ResellerFormModal";
@@ -54,7 +55,7 @@ import ResellerPortalUsersModal from "@/components/resellers/ResellerPortalUsers
 import ResellerStatusCell from "@/components/resellers/ResellerStatusCell";
 import Link from "next/link";
 import InviteApplicantModal from "@/components/partner-applications/InviteApplicantModal";
-import { formatRm } from "@/lib/money";
+import { BalanceCell, ResellerTopupCards, TopupsCell } from "@/components/resellers/ResellerTopups";
 
 type StatusFilter = "all" | "active" | "dormant" | "manual" | "onboarding";
 
@@ -96,6 +97,7 @@ export default function ResellersPage() {
   const [portalUsersTarget, setPortalUsersTarget] = useState<ResellerRow | null>(null);
   // ADR-142 decisions 25–26: is auto-deactivation on, and the status filter.
   const [dormancy, setDormancy] = useState<{ enabled: boolean; days: number } | null>(null);
+  const [topupSummary, setTopupSummary] = useState<TopupSummary | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   function refresh() {
@@ -103,6 +105,7 @@ export default function ResellersPage() {
       .then(([r, ti]) => {
         setResellers(r.resellers);
         setDormancy(r.dormancy);
+        setTopupSummary(r.topup_summary ?? null);
         setTiers(ti.tiers);
       })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load resellers."));
@@ -199,6 +202,8 @@ export default function ResellersPage() {
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
+      {topupSummary && <ResellerTopupCards summary={topupSummary} resellers={resellers} />}
+
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <SimpleSelect
           value={statusFilter}
@@ -217,7 +222,7 @@ export default function ResellersPage() {
 
       <CardTable
         className="shadow-xs"
-        headers={["Business", "Tier", "Wallet balance", "Setup", "Status", "Actions"]}
+        headers={["Business", "Tier", "Wallet balance", "Top-ups", "Setup", "Status", "Actions"]}
         rows={shown}
         empty={resellers.length === 0 ? "No resellers yet." : undefined}
         cells={(r) => [
@@ -254,7 +259,8 @@ export default function ResellersPage() {
               )}
             </>,
           ],
-          [TD, formatRm(r.wallet_balance_sen)],
+          [`${TD} whitespace-nowrap`, <BalanceCell key="balance" reseller={r} />],
+          [`${TD} whitespace-nowrap`, <TopupsCell key="topups" topups={r.topups} />],
           [TD, <ReadinessCell key="setup" readiness={r.readiness} />],
           [
             "px-5 py-4",
