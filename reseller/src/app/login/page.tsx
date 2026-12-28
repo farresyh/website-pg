@@ -65,7 +65,7 @@ export default function LoginPage() {
       await fetch("/api/login", { method: "POST" });
 
       setClientSession({
-        // ADR-159: null for a reseller, whose sign-in is now in a cookie.
+        // ADR-159: null, since the sign-in is in a cookie.
         token: payload.token ?? "",
         affiliate_user_id: payload.affiliate_user.id,
         owner_type: payload.affiliate_user.owner_type,

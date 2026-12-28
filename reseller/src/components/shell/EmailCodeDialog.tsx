@@ -5,15 +5,21 @@ import { apiFetch, ApiError, onEmailCodeRequired } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBackdrop, DialogContent, DialogFooter, DialogHeader, DialogPopup, DialogPortal, DialogPositioner, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import type { OwnerType } from "@/lib/onboarding";
+import { getClientSession } from "@/lib/session";
 
 const messageOf = (err: unknown) => (err instanceof ApiError ? (err.errors?.code?.[0] ?? err.message) : "Could not reach the server. Please try again.");
+
+/** Empty for the cookie sign-in; the code belongs to the sign-in that asks for it. */
+const signInToken = () => getClientSession()?.token ?? "";
 
 /**
  * ADR-159 decision 3: asks for the emailed code whenever the API refuses a call
  * for want of one, then lets that call go again. One dialog for every screen,
- * the way the admin's step-up works. Resellers only: their token is a cookie.
+ * the way the admin's step-up works.
  */
-export default function EmailCodeDialog() {
+export default function EmailCodeDialog({ ownerType }: { ownerType: OwnerType }) {
+  const path = ownerType === "reseller" ? "/api/reseller-portal/email-code" : "/api/affiliate/email-code";
   const [open, setOpen] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -26,13 +32,13 @@ export default function EmailCodeDialog() {
     setBusy(true);
     setError(null);
     try {
-      setSentTo((await apiFetch<{ sent_to: string }>("/api/reseller-portal/email-code", { method: "POST", token: "" })).sent_to);
+      setSentTo((await apiFetch<{ sent_to: string }>(path, { method: "POST", token: signInToken() })).sent_to);
     } catch (err) {
       setError(messageOf(err));
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [path]);
 
   const finish = useCallback((ok: boolean) => {
     setOpen(false);
@@ -61,7 +67,7 @@ export default function EmailCodeDialog() {
     setBusy(true);
     setError(null);
     try {
-      await apiFetch("/api/reseller-portal/email-code/verify", { method: "POST", token: "", body: { code } });
+      await apiFetch(`${path}/verify`, { method: "POST", token: signInToken(), body: { code } });
       finish(true);
     } catch (err) {
       setError(messageOf(err));

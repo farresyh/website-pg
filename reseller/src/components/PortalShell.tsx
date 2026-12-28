@@ -108,7 +108,7 @@ function PortalShellFrame({ children }: { children: React.ReactNode }) {
           <TrustFooter />
         </main>
       </div>
-      {ownerType === "reseller" && <EmailCodeDialog />}
+      <EmailCodeDialog ownerType={ownerType} />
       <MobilePortalNav primaryItems={phone.primary} moreItems={phone.more} pathname={pathname} />
     </div>
   );
