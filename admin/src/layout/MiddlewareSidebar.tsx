@@ -70,7 +70,7 @@ export default function MiddlewareSidebar() {
         { kind: "link", name: "Backups", href: "/middleware/backups", icon: <BoxLineIcon /> },
         { kind: "link", name: "Request Logs", href: "/middleware/request-logs", icon: <ListIcon /> },
         { kind: "link", name: "WhatsApp", href: "/middleware/whatsapp", icon: <WhatsappIcon /> },
-        { kind: "link", name: "Developer / API Tester", href: "/middleware/developer-tools", icon: <SettingsIcon /> },
+        { kind: "link", name: "API Tester", href: "/middleware/developer-tools", icon: <SettingsIcon /> },
       ],
     },
     {

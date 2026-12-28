@@ -3,182 +3,136 @@
 namespace App\Http\Controllers\Middleware;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Middleware\TestSupplierAdapterRequest;
+use App\Http\Requests\Middleware\RunSupplierTestRequest;
 use App\Models\Supplier;
+use App\Services\Supplier\Digiflazz\DigiflazzTestCase;
+use App\Services\Supplier\Digiflazz\DigiflazzTestOrderRefused;
+use App\Services\Supplier\Digiflazz\DigiflazzTestOrderResult;
+use App\Services\Supplier\Digiflazz\DigiflazzTestOrders;
 use App\Services\Supplier\RequestLog\DeveloperTestContext;
 use App\Services\Supplier\RequestLog\SupplierRequestPayloadRedactor;
-use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierAdapterFactory;
+use App\Services\Supplier\SupplierCatalogItem;
 use App\Services\Supplier\SupplierConfigSchema;
-use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierResponse;
-use App\Services\Supplier\SupplierStatusCheckRequest;
 use App\Services\Supplier\UnsupportedSupplierException;
-use App\Services\Supplier\ValidationNotSupportedException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * ADR-054 (DEV-1/2, MUI-11) — Developer raw API tester. One screen
- * satisfies both DEV-1/2 (§6.18) and MUI-11 (§6.20), which describe
- * the same feature. Every call goes through the real
- * `SupplierAdapter` — never a raw HTTP body forwarded to the supplier
- * (decision 2) — so an admin edits a typed request's fields, not an
- * arbitrary wire payload. Super Admin only, same boundary as every
- * other supplier-facing screen in this area.
+ * The API tester (ADR-054, 2026-12-28 addendum): is a supplier's connection
+ * working, and what does it answer. Super Admin only. It can read, and send
+ * Digiflazz's own test order; no call here can place a real one. Every call
+ * goes through the real adapter and is in Request Logs as `dev_test_…`.
  */
 class DeveloperToolController extends Controller
 {
-    /**
-     * The adapter methods that can place an order. checkStatus is one of them:
-     * Digiflazz's status check IS a re-submit, and Gamevion's posts the order
-     * when it never saw the reference, so a typed reference neither has seen
-     * is a real purchase (ADR-054 2026-12-27 addendum).
-     */
-    private const CAN_PLACE_ORDER = ['createOrder', 'checkStatus'];
+    private const MAX_PRODUCTS = 20;
 
-    /**
-     * Decision 3: dry-run (default) builds the exact request object a
-     * real call would use and returns it without ever opening a
-     * network connection. Decision 4: a live call that can place an order
-     * (CAN_PLACE_ORDER) is hard-blocked against a supplier not confirmed to
-     * be in sandbox/testing mode — unlike the read-only methods, it can
-     * create a real, un-tracked obligation on the supplier's side.
-     */
-    public function test(TestSupplierAdapterRequest $request, SupplierAdapterFactory $adapters): JsonResponse
+    /** The suppliers with an API, and what can be tried on each. */
+    public function index(): JsonResponse
+    {
+        return response()->json(['data' => Supplier::query()->apiBacked()->orderBy('name')->get()->map(fn (Supplier $supplier) => [
+            'id' => $supplier->id,
+            'name' => $supplier->name,
+            'is_active' => $supplier->is_active,
+            'is_configured' => $this->missingKeys($supplier) === [],
+            'has_test_order' => $supplier->driver === 'digiflazz',
+        ])]);
+    }
+
+    public function run(RunSupplierTestRequest $request, SupplierAdapterFactory $adapters): JsonResponse
     {
         $supplier = Supplier::query()->findOrFail($request->validated('supplier_id'));
-        $method = $request->validated('method');
-        $dryRun = (bool) $request->validated('dry_run');
-        $payload = $request->validated('payload') ?? [];
+        $this->assertTestable($supplier);
 
-        // ADR-125 decision 2: a manual supplier has no API to test.
-        if (! $supplier->isApiBacked()) {
-            throw ValidationException::withMessages(['supplier' => ['A manual supplier has no API to test.']]);
-        }
-
-        $missingKeys = SupplierConfigSchema::missingKeys($supplier->driver, $supplier->api_config ?? []);
-        if ($missingKeys !== []) {
-            throw ValidationException::withMessages([
-                'supplier' => ['This supplier is not fully configured — missing: '.implode(', ', $missingKeys).'.'],
-            ]);
-        }
-
-        $builtRequest = $this->buildRequest($method, $payload);
-
-        if ($dryRun) {
-            return response()->json([
-                'dry_run' => true,
-                'method' => $method,
-                'request' => $this->redact($supplier->driver, $this->requestPreview($builtRequest)),
-            ]);
-        }
-
-        if (in_array($method, self::CAN_PLACE_ORDER, true) && SupplierConfigSchema::isSandbox($supplier->driver, $supplier->api_config ?? []) !== true) {
-            throw ValidationException::withMessages([
-                'method' => ["{$method} can place a real order, so it cannot run against a supplier in production mode. Use dry-run, or Check Supplier on the order's own page. Never switch a live supplier to testing mode for this: customers' orders would stop being delivered."],
-            ]);
-        }
+        $startedAt = hrtime(true);
+        $reference = null;
 
         try {
-            $adapter = $adapters->for($supplier);
+            if ($request->validated('call') === 'test_order') {
+                $result = $this->testOrder($request, $supplier);
+                $reference = $result->reference;
+                $response = $result->response;
+            } else {
+                $adapter = $adapters->for($supplier);
+                $response = DeveloperTestContext::runIn(fn () => $request->validated('call') === 'balance' ? $adapter->checkBalance() : $adapter->listProducts());
+            }
         } catch (UnsupportedSupplierException $e) {
             throw ValidationException::withMessages(['supplier' => [$e->getMessage()]]);
-        }
-
-        try {
-            $response = DeveloperTestContext::runIn(fn () => $this->dispatch($adapter, $method, $builtRequest));
-        } catch (ValidationNotSupportedException $e) {
-            throw ValidationException::withMessages([
-                'method' => [$e->getMessage() !== '' ? $e->getMessage() : 'This supplier has no dedicated validatePlayer endpoint.'],
-            ]);
+        } catch (ConnectionException) {
+            $response = SupplierResponse::failure('no_answer', 'The supplier did not answer in time.');
         }
 
         return response()->json([
-            'dry_run' => false,
-            'method' => $method,
-            'success' => $response->success,
             'outcome' => $response->outcome->value,
-            'data' => $this->redact($supplier->driver, $this->responseData($method, $response)),
+            'duration_ms' => intdiv(hrtime(true) - $startedAt, 1_000_000),
+            'reference' => $reference,
+            'data' => $this->redact($supplier, $request->validated('call') === 'products' && $response->success
+                ? $this->products($response->data ?? [], trim((string) $request->validated('search')))
+                : $response->data),
             'error_code' => $response->errorCode,
             'error_message' => $response->errorMessage,
         ]);
     }
 
-    private function buildRequest(string $method, array $payload): SupplierOrderRequest|SupplierStatusCheckRequest|array|null
+    private function testOrder(RunSupplierTestRequest $request, Supplier $supplier): DigiflazzTestOrderResult
     {
-        return match ($method) {
-            'checkBalance', 'listProducts' => null,
-            'checkStatus' => new SupplierStatusCheckRequest(
-                supplierRef: $payload['supplier_ref'],
-                productRef: $payload['product_ref'] ?? null,
-                playerId: $payload['player_id'] ?? null,
-                serverId: $payload['server_id'] ?? null,
-            ),
-            'validatePlayer' => [
-                'player_id' => $payload['player_id'],
-                'server_id' => $payload['server_id'] ?? null,
-            ],
-            // Decision 5 — a server-generated, unambiguously-test
-            // reference; never admin-typed, never able to collide with
-            // a real order's `REF-` reference_number sequence.
-            'createOrder' => new SupplierOrderRequest(
-                productRef: $payload['product_ref'],
-                referenceNumber: 'DEVTEST-'.(string) Str::ulid(),
-                playerId: $payload['player_id'],
-                serverId: $payload['server_id'] ?? null,
-                customerPhone: $payload['customer_phone'] ?? null,
-                callbackUrl: $payload['callback_url'] ?? null,
-            ),
-        };
+        if ($supplier->driver !== 'digiflazz') {
+            throw ValidationException::withMessages(['call' => ["{$supplier->name} has no test order."]]);
+        }
+
+        try {
+            return app(DigiflazzTestOrders::class)->send(DigiflazzTestCase::from($request->validated('case')), $request->validated('reference'));
+        } catch (DigiflazzTestOrderRefused $e) {
+            throw ValidationException::withMessages(['call' => [$e->getMessage()]]);
+        }
     }
 
-    private function dispatch(SupplierAdapter $adapter, string $method, mixed $builtRequest): SupplierResponse
+    private function assertTestable(Supplier $supplier): void
     {
-        return match ($method) {
-            'checkBalance' => $adapter->checkBalance(),
-            'listProducts' => $adapter->listProducts(),
-            'checkStatus' => $adapter->checkStatus($builtRequest),
-            'validatePlayer' => $adapter->validatePlayer($builtRequest['player_id'], $builtRequest['server_id']),
-            'createOrder' => $adapter->createOrder($builtRequest),
+        $refusal = match (true) {
+            // ADR-125 decision 2.
+            ! $supplier->isApiBacked() => 'A manual supplier has no API to test.',
+            ($missing = $this->missingKeys($supplier)) !== [] => 'This supplier is not fully set up. Missing: '.implode(', ', $missing).'.',
+            default => null,
         };
+
+        if ($refusal !== null) {
+            throw ValidationException::withMessages(['supplier' => [$refusal]]);
+        }
     }
 
-    private function requestPreview(SupplierOrderRequest|SupplierStatusCheckRequest|array|null $request): ?array
+    /** @return list<string> */
+    private function missingKeys(Supplier $supplier): array
     {
-        return is_object($request) ? (array) $request : $request;
+        return SupplierConfigSchema::missingKeys($supplier->driver, $supplier->api_config ?? []);
     }
 
     /**
-     * listProducts' real response is a full supplier catalog dump —
-     * same sampling shape SupplierRequestLogger's own log storage
-     * already applies (ADR-051 decision 5), so this screen doesn't
-     * dump thousands of rows into the browser either.
+     * A catalog has thousands of rows; the screen gets the matches.
+     *
+     * @param  list<SupplierCatalogItem>  $items
+     * @return array{total: int, matches: int, shown: list<array<string, mixed>>}
      */
-    private function responseData(string $method, SupplierResponse $response): mixed
+    private function products(array $items, string $search): array
     {
-        $data = $response->data;
-
-        if ($method !== 'listProducts' || ! is_array($data) || ! array_is_list($data)) {
-            return $data;
-        }
+        $matches = $search === '' ? $items : array_values(array_filter(
+            $items,
+            fn (SupplierCatalogItem $item) => mb_stripos("{$item->productRef} {$item->name} {$item->groupLabel}", $search) !== false,
+        ));
 
         return [
-            'item_count' => count($data),
-            'sample' => array_slice($data, 0, 5),
-            'truncated' => count($data) > 5,
+            'total' => count($items),
+            'matches' => count($matches),
+            'shown' => array_map(fn (SupplierCatalogItem $item) => get_object_vars($item), array_slice($matches, 0, self::MAX_PRODUCTS)),
         ];
     }
 
-    /**
-     * Decision 8 — the response/preview viewer applies the same
-     * redaction the request-log pipeline already uses, even though
-     * neither the typed DTOs nor an adapter's normalized SupplierResponse
-     * carry credentials today; defensive against a future field that does.
-     */
-    private function redact(string $slug, mixed $value): mixed
+    /** ADR-054 decision 8: the same masking as the request log. */
+    private function redact(Supplier $supplier, mixed $value): mixed
     {
-        return is_array($value) ? SupplierRequestPayloadRedactor::redactBody($slug, $value) : $value;
+        return is_array($value) ? SupplierRequestPayloadRedactor::redactBody($supplier->driver, $value) : $value;
     }
 }

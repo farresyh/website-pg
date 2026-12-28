@@ -6,6 +6,7 @@ use App\Models\Supplier;
 use App\Services\CircuitBreaker\CircuitBreaker;
 use App\Services\Supplier\CircuitBreakingSupplierAdapter;
 use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
+use App\Services\Supplier\Digiflazz\DigiflazzTestOrders;
 use App\Services\Supplier\FakeSupplierAdapter;
 use App\Services\Supplier\Gamevion\GamevionAdapter;
 use App\Services\Supplier\Manual\ManualSupplierAdapter;
@@ -107,27 +108,10 @@ class SupplierServiceProvider extends ServiceProvider
             // (name 'digiflazz', per ADR-031's consequence note this
             // comment predicted).
             $this->app->bind('supplier-adapter.digiflazz', function () {
-                // ADR-046 decision 2 — same cutover as 'gamevion' above.
-                $apiConfig = $this->supplierApiConfig('digiflazz');
-                $config = config('services.digiflazz');
-                $proxy = config('services.proxy');
-
-                $digiflazz = new DigiflazzAdapter(
-                    baseUrl: $apiConfig['base_url'],
-                    username: (string) $apiConfig['username'],
-                    apiKey: (string) $apiConfig['api_key'],
-                    testing: (bool) $apiConfig['testing'],
-                    customerNoSeparator: (string) $apiConfig['customer_no_separator'],
-                    proxyUrl: $proxy['enabled'] ? $proxy['url'] : null,
-                    timeoutSeconds: $config['timeout'],
-                    connectTimeoutSeconds: $config['connect_timeout'],
-                    priceListTimeoutSeconds: $config['price_list_timeout'],
-                );
-
                 $breakerConfig = config('services.circuit_breaker');
 
                 return new CircuitBreakingSupplierAdapter(
-                    inner: $digiflazz,
+                    inner: $this->digiflazzAdapter(),
                     breaker: new CircuitBreaker(
                         name: 'digiflazz',
                         failureThreshold: $breakerConfig['failure_threshold'],
@@ -137,7 +121,31 @@ class SupplierServiceProvider extends ServiceProvider
             });
         }
 
+        // ADR-054 2026-12-28 addendum: always in testing mode, and unwrapped, so
+        // a test order never counts against the order breaker.
+        $this->app->bind(DigiflazzTestOrders::class, fn () => new DigiflazzTestOrders($this->digiflazzAdapter(testing: true)));
+
         $this->app->singleton(SupplierAdapterFactory::class);
+    }
+
+    /** ADR-046 decision 2: from the Supplier row; `$testing` overrides its mode. */
+    private function digiflazzAdapter(?bool $testing = null): DigiflazzAdapter
+    {
+        $apiConfig = $this->supplierApiConfig('digiflazz');
+        $config = config('services.digiflazz');
+        $proxy = config('services.proxy');
+
+        return new DigiflazzAdapter(
+            baseUrl: $apiConfig['base_url'],
+            username: (string) $apiConfig['username'],
+            apiKey: (string) $apiConfig['api_key'],
+            testing: $testing ?? (bool) $apiConfig['testing'],
+            customerNoSeparator: (string) $apiConfig['customer_no_separator'],
+            proxyUrl: $proxy['enabled'] ? $proxy['url'] : null,
+            timeoutSeconds: $config['timeout'],
+            connectTimeoutSeconds: $config['connect_timeout'],
+            priceListTimeoutSeconds: $config['price_list_timeout'],
+        );
     }
 
     /**

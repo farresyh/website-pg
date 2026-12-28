@@ -145,7 +145,7 @@ class Adr125ManualSupplierReadersTest extends TestCase
         $supplier = $this->manualSupplier();
 
         $this->postJson("/api/middleware/suppliers/{$supplier->id}/refresh-balance")->assertUnprocessable();
-        $this->postJson('/api/middleware/developer-tools/test', ['supplier_id' => $supplier->id, 'method' => 'checkBalance', 'dry_run' => true])
+        $this->postJson('/api/middleware/developer-tools/run', ['supplier_id' => $supplier->id, 'call' => 'balance'])
             ->assertUnprocessable()->assertJsonValidationErrors('supplier');
 
         $order = $this->order(['supplier_id' => $supplier->id, 'payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Pending->value]);

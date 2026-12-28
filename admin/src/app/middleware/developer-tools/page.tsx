@@ -1,347 +1,57 @@
 "use client";
 
-/**
- * ADR-054 (DEV-1/2, MUI-11) — Developer raw API tester. One screen
- * satisfies both DEV-1/2 (§6.18) and MUI-11 (§6.20). Every call goes
- * through the real `SupplierAdapter` server-side — this page edits a
- * typed request's fields, never a raw HTTP body (decision 2).
- * Dry-run (default on) never reaches the network (decision 3);
- * a call that can place an order is blocked server-side when live-fired
- * against a supplier not confirmed sandbox/testing (decision 4). PrimeReact-
- * Tailwind only (ADR-038), same testbed pattern as the Backups screen.
- *
- * Layout: pick a supplier first, then a sidebar lists its available
- * endpoints (the same 5 `SupplierAdapter` methods every supplier
- * exposes — this doesn't add any new backend capability, just
- * presents the existing 5 as a per-supplier endpoint list rather than
- * a single method dropdown).
- */
+/** Middleware › API Tester (ADR-054, 2026-12-28 addendum). */
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Tag } from "@/components/ui/tag";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectIndicator,
-  SelectPortal,
-  SelectPositioner,
-  SelectPopup,
-  SelectList,
-  SelectOption,
-} from "@/components/ui/select";
-import { getClientSession } from "@/lib/session";
+import PageHeader from "@/components/common/PageHeader";
+import SupplierTestPanel from "@/components/developer-tools/SupplierTestPanel";
+import { Label } from "@/components/ui/label";
+import { SimpleSelect } from "@/components/ui/select";
 import { useClientSession } from "@/hooks/useClientSession";
-import { ApiError } from "@/lib/api-client";
-import { type Supplier, listSuppliers } from "@/lib/suppliers";
-import {
-  type DeveloperToolMethod,
-  type DeveloperToolResult,
-  testSupplierAdapter,
-} from "@/lib/developer-tools";
-
-// Mirrors DeveloperToolController::CAN_PLACE_ORDER: a supplier's status check
-// re-submits the order, so an unknown reference becomes a real purchase.
-const CAN_PLACE_ORDER: DeveloperToolMethod[] = ["createOrder", "checkStatus"];
-
-const ENDPOINTS: { method: DeveloperToolMethod; label: string; description: string }[] = [
-  { method: "checkBalance", label: "Check Balance", description: "Check this supplier's current account balance." },
-  { method: "listProducts", label: "List Products", description: "List this supplier's full product/package catalog." },
-  {
-    method: "checkStatus",
-    label: "Check Status",
-    description: "Re-submit an order by its reference to read its status. A reference the supplier has never seen becomes a new order, so this is blocked in production mode.",
-  },
-  {
-    method: "validatePlayer",
-    label: "Validate Player",
-    description: "Validate a player ID (and server ID) directly against this supplier.",
-  },
-  {
-    method: "createOrder",
-    label: "Create Order",
-    description: "Create a real order with this supplier. Blocked when live-fired against a production-mode supplier.",
-  },
-];
-
-// Decision 9 — a static per-adapter caveat rather than a dynamic
-// per-call-type oracle. See feedback memory on Gamevion's sandbox flag
-// being a blanket header (every call) vs. Digiflazz's `testing` flag
-// only applying to its transaction-submission endpoint.
-const SANDBOX_CAVEATS: Record<string, string> = {
-  gamevion:
-    "Applies to every call, including Check Balance — a sandboxed Gamevion account reports a different balance than production, not a scaled view of the real one.",
-  digiflazz:
-    "Only applies to Create Order — Check Balance and other read calls always hit Digiflazz's production endpoint regardless of this flag.",
-};
-
-const FIELD_LABELS: Record<string, string> = {
-  supplier_ref: "Supplier reference (their order/invoice id)",
-  product_ref: "Product ref (supplier's package code)",
-  player_id: "Player ID",
-  server_id: "Server ID",
-  customer_phone: "Customer phone",
-  callback_url: "Callback URL",
-};
-
-function fieldsFor(method: DeveloperToolMethod): string[] {
-  switch (method) {
-    case "checkStatus":
-      return ["supplier_ref", "product_ref", "player_id", "server_id"];
-    case "validatePlayer":
-      return ["player_id", "server_id"];
-    case "createOrder":
-      return ["product_ref", "player_id", "server_id", "customer_phone", "callback_url"];
-    default:
-      return [];
-  }
-}
-
-const inputClass =
-  "w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-theme-sm text-ink";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
+import { listTestableSuppliers } from "@/lib/developer-tools";
+import { getClientSession } from "@/lib/session";
 
 export default function DeveloperToolsPage() {
   const router = useRouter();
   const session = useClientSession();
+  const [pickedId, setPickedId] = useState<string | null>(null);
 
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [supplierId, setSupplierId] = useState("");
-  const [method, setMethod] = useState<DeveloperToolMethod>("checkBalance");
-  const [dryRun, setDryRun] = useState(true);
-  const [payload, setPayload] = useState<Record<string, string>>({});
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<DeveloperToolResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const list = useListQuery(session ? "testable-suppliers" : null, listTestableSuppliers);
+  const suppliers = list.data ?? [];
+  const error = listErrorMessage(list.error, "Could not load the suppliers.");
+  const supplier = suppliers.find((s) => String(s.id) === pickedId) ?? suppliers.find((s) => s.is_configured) ?? suppliers[0];
 
   useEffect(() => {
-    const s = getClientSession();
-    if (!s) {
-      router.replace("/login");
-      return;
-    }
+    if (!getClientSession()) router.replace("/login");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    listSuppliers().then(setSuppliers).catch(() => undefined);
-  }, [session]);
-
-  const supplier = suppliers.find((s) => String(s.id) === supplierId) ?? null;
-  const notConfigured = supplier !== null && !supplier.is_fully_configured;
-  const blocksLiveOrder = !dryRun && CAN_PLACE_ORDER.includes(method) && supplier?.is_sandbox !== true;
-  const endpoint = ENDPOINTS.find((e) => e.method === method)!;
-
-  function selectEndpoint(next: DeveloperToolMethod) {
-    setMethod(next);
-    setPayload({});
-    setResult(null);
-    setError(null);
-  }
-
-  async function handleRun() {
-    if (!session || !supplier) return;
-    setRunning(true);
-    setError(null);
-    setResult(null);
-    try {
-      const trimmedPayload = Object.fromEntries(
-        Object.entries(payload).filter(([, value]) => value.trim() !== ""),
-      );
-      const response = await testSupplierAdapter({
-        supplier_id: supplier.id,
-        method,
-        dry_run: dryRun,
-        payload: Object.keys(trimmedPayload).length > 0 ? trimmedPayload : undefined,
-      });
-      setResult(response);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not run this test.");
-    } finally {
-      setRunning(false);
-    }
-  }
-
-  const supplierOptions = suppliers.map((s) => ({ label: s.name, value: String(s.id) }));
-
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-page-title font-semibold text-ink">Developer / API Tester</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Test the real supplier connection directly — separate from Sandbox, which tests this platform&apos;s own
-          order lifecycle against a fake supplier. Dry-run builds and previews the exact request, with no network
-          call. Real calls are logged in Request Logs with a <code>dev_test_</code> prefix.
-        </p>
-      </div>
+      <PageHeader
+        title="API Tester"
+        description="Asks a supplier directly and shows its answer, to find out whether a problem is on their side or ours. It cannot place a real order. To test how our own system handles an order, use the Sandbox."
+        updatedAt={list.updatedAt}
+        onRefresh={list.reload}
+      />
 
-      {error && (
-        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-          {error}
-        </p>
-      )}
-
-      <div className="mb-6 max-w-md">
-        <label className="mb-1 block text-theme-xs text-ink-muted">Supplier</label>
-        <Select
-          value={supplierId}
-          options={supplierOptions}
-          optionLabel="label"
-          optionValue="value"
-          onValueChange={(e) => {
-            setSupplierId(e.value as string);
-            selectEndpoint("checkBalance");
-          }}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Select a supplier to see its endpoints" />
-            <SelectIndicator />
-          </SelectTrigger>
-          <SelectPortal>
-            <SelectPositioner>
-              <SelectPopup>
-                <SelectList>
-                  {supplierOptions.map((option, index) => (
-                    <SelectOption key={option.value} index={index}>
-                      {option.label}
-                    </SelectOption>
-                  ))}
-                </SelectList>
-              </SelectPopup>
-            </SelectPositioner>
-          </SelectPortal>
-        </Select>
-      </div>
+      {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
+      {list.data?.length === 0 && <p className="text-sm text-ink-muted">No supplier with an API yet.</p>}
 
       {supplier && (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-theme-xs">
-            <Tag severity={supplier.is_fully_configured ? "success" : "danger"}>
-              {supplier.is_fully_configured ? "Configured" : "Not configured"}
-            </Tag>
-            {supplier.is_sandbox !== null && (
-              <Tag severity={supplier.is_sandbox ? "warn" : "info"}>
-                {supplier.is_sandbox ? "Sandbox / Testing mode" : "Production mode"}
-              </Tag>
-            )}
-            {SANDBOX_CAVEATS[supplier.slug] && (
-              <span className="text-ink-muted">{SANDBOX_CAVEATS[supplier.slug]}</span>
-            )}
+          <div className="mb-6 max-w-sm">
+            <Label htmlFor="tester_supplier">Supplier</Label>
+            <SimpleSelect
+              id="tester_supplier"
+              value={String(supplier.id)}
+              onChange={setPickedId}
+              options={suppliers.map((s) => ({ value: String(s.id), label: `${s.name}${s.is_active ? "" : " (switched off)"}` }))}
+            />
           </div>
-
-          <div className="grid grid-cols-[260px_1fr] gap-6">
-            <div className="h-fit rounded-lg border border-border bg-surface p-3">
-              <p className="mb-2 px-2 text-theme-xs font-semibold text-ink-muted">
-                {supplier.name} Endpoints
-              </p>
-              <ul className="space-y-1">
-                {ENDPOINTS.map((e) => (
-                  <li key={e.method}>
-                    <button
-                      type="button"
-                      onClick={() => selectEndpoint(e.method)}
-                      className={`w-full rounded-lg px-2 py-2 text-left text-theme-sm ${
-                        method === e.method
-                          ? "bg-cyan-50 text-cyan-ink"
-                          : "text-ink hover:bg-subtle"
-                      }`}
-                    >
-                      <div>{e.label}</div>
-                      <div className="font-mono text-theme-xs text-ink-subtle">
-                        SupplierAdapter::{e.method}()
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="space-y-6">
-              <div className="space-y-4 rounded-lg border border-border bg-surface p-5">
-                <div>
-                  <h2 className="text-theme-md font-semibold text-ink">{endpoint.label}</h2>
-                  <p className="mt-1 text-theme-sm text-ink-muted">{endpoint.description}</p>
-                </div>
-
-                {fieldsFor(method).length > 0 && (
-                  <div className="space-y-3">
-                    <p className="text-theme-xs font-medium text-ink-muted">Parameters</p>
-                    {fieldsFor(method).map((field) => (
-                      <div key={field}>
-                        <label className="mb-1 block text-theme-xs text-ink-muted">
-                          {FIELD_LABELS[field]}
-                        </label>
-                        <input
-                          className={inputClass}
-                          value={payload[field] ?? ""}
-                          onChange={(e) => setPayload((p) => ({ ...p, [field]: e.target.value }))}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {method === "createOrder" && (
-                  <p className="text-theme-xs text-ink-muted">
-                    The reference number is generated automatically (<code>DEVTEST-…</code>) — it can&apos;t be typed
-                    in and never collides with a real order&apos;s reference.
-                  </p>
-                )}
-
-                <label className="flex items-center gap-2 text-theme-sm text-ink">
-                  <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} />
-                  Dry run (preview only, no network call)
-                </label>
-
-                {blocksLiveOrder && (
-                  <p className="rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">
-                    {endpoint.label} can place a real order, so it can&apos;t run against a supplier in production mode.
-                    Keep dry-run on, or use Check from Supplier on the order&apos;s own page. Never switch a live supplier to
-                    testing mode for this: customers&apos; orders would stop being delivered.
-                  </p>
-                )}
-
-                <Button onClick={handleRun} disabled={notConfigured || running || blocksLiveOrder}>
-                  {running ? "Running…" : dryRun ? "Preview Request" : "Execute Request"}
-                </Button>
-              </div>
-
-              {result && (
-                <div className="space-y-3 rounded-lg border border-border bg-surface p-5">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-theme-sm font-semibold text-ink">Raw Response</h3>
-                    <Tag severity={result.dry_run ? "info" : result.success ? "success" : "danger"}>
-                      {result.dry_run ? "Dry run" : result.outcome ?? "unknown"}
-                    </Tag>
-                  </div>
-
-                  {result.error_message && (
-                    <p className="text-theme-sm text-danger-ink">
-                      [{result.error_code}] {result.error_message}
-                    </p>
-                  )}
-
-                  {result.dry_run ? (
-                    <div>
-                      <p className="mb-1 text-theme-xs text-ink-muted">Request that would be sent</p>
-                      <pre className="max-h-64 overflow-auto rounded-lg bg-subtle p-3 text-theme-xs">
-                        {result.request ? JSON.stringify(result.request, null, 2) : "(no request body for this call)"}
-                      </pre>
-                    </div>
-                  ) : (
-                    <div>
-                      <p className="mb-1 text-theme-xs text-ink-muted">Response Body</p>
-                      <pre className="max-h-64 overflow-auto rounded-lg bg-subtle p-3 text-theme-xs">
-                        {JSON.stringify(result.data, null, 2)}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+          <SupplierTestPanel key={supplier.id} supplier={supplier} />
         </>
       )}
     </div>

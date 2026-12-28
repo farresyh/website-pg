@@ -5762,3 +5762,9 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Built.** `/middleware/sandbox` on the current page design. A test order is placed as a storefront customer or from a reseller's test balance, for a package or a combo, with one of eight scenarios. The order page says what it waits for, refreshes itself, and offers Continue now, Send again, Refund to test balance, Mark as delivered, Confirm failed and Delete. Test balances are set in one dialog. The old simulator and its branch in the real Resend dialog are removed.
 
 **Checked.** Endpoint tests, each action also against a real order (404, unchanged) and a normal admin (403). In a browser on made-up data, at 1440 and 390 px, with a real queue worker: delivered, waiting then failed, sent again to needs review, confirmed failed, refunded, a combo partly delivered, a cutoff held and then sent by the worker, and an order refused for a low balance. **Not checked:** Horizon with Redis, a screen reader, and production data.
+
+## 2026-12-28: The new API tester (PRD §16 item 241, ADR-054 addendum)
+
+**Built.** `/middleware/developer-tools` on the current page design: pick a supplier, check its balance, search its live price list, or send Digiflazz's own test order. Nothing typed there can buy a real product.
+
+**Checked.** Tests on the real adapter with the supplier in production mode: the request carries `testing: true`, `xld10` and a test number, whatever is typed; a real reference is refused; nothing is sent while the catalog has `xld10`. In a browser at 1440 and 390 px against a made-up supplier. **Not checked:** any call to the real Digiflazz or Gamevion.
