@@ -70,6 +70,10 @@ final class MonthCloseService
                 Log::warning('Month close preview: expired voucher sweep failed', ['period' => sprintf('%04d-%02d', $year, $month), 'error' => $e->getMessage()]);
             }
         }
+        // A reader that can't try the return still says what would stop it.
+        if ($close === null && ! $returnExpired && ($uncharged = $this->vouchers->marketing->unchargedBefore(MonthlyAccountingSummaryService::monthBounds($year, $month)[1])) !== null) {
+            $warnings[] = $uncharged;
+        }
         if ($close === null) {
             array_push($warnings, ...$this->coverage->lateWarnings($year, $month));
         }

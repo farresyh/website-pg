@@ -743,7 +743,7 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
 *Phase 4: growth and reading*
 9. **No query lists every record we ever had.** Unsettled payments ask, per payment, whether a settlement exists (`NOT EXISTS`, on the index settlements already have); the old list of every settled reference grew for ever, and MySQL refuses a query past 65,535 values, which would have stopped every close. Lists of order ids in the accounting and report readers are written as integers, not as placeholders.
 10. **A list pages each row once.** Settlements and settled transactions sort by day, then id. The Transaction Register opens on the current month, because each page is built from every row in its range.
-11. **The Overview and the agents' accounting tool only read.** They no longer return an expired marketing voucher's balance on the way; the daily task, the Monthly Summary and the close still do ([ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) decision 6 names those). The Overview's "still matching" line could never show, as a settlement is matched while it is recorded; it now counts gateway payouts nobody has recorded.
+11. **The Overview and the agents' accounting tool only read.** They no longer return an expired marketing voucher's balance on the way; the daily task, the Monthly Summary and the close still do ([ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) decision 6 names those). They still warn of a voucher never charged to an envelope. The Overview's "still matching" line could never show, as a settlement is matched while it is recorded; it now counts gateway payouts nobody has recorded.
 
 **Stress test.**
 
