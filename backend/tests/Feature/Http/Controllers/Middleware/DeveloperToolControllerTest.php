@@ -29,7 +29,7 @@ class DeveloperToolControllerTest extends TestCase
         // Production mode, as the live supplier is.
         $this->supplier = Supplier::query()->updateOrCreate(['slug' => 'digiflazz'], [
             'name' => 'Digiflazz', 'driver' => 'digiflazz', 'currency' => 'IDR', 'is_active' => true,
-            'api_config' => ['base_url' => 'https://digiflazz.test', 'username' => 'user', 'api_key' => 'secret-key', 'testing' => false, 'customer_no_separator' => '|'],
+            'api_config' => ['base_url' => 'https://digiflazz.test', 'username' => 'user', 'api_key' => 'secret-key', 'test_api_key' => 'dev-key', 'testing' => false, 'customer_no_separator' => '|'],
         ]);
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
     }
@@ -53,9 +53,19 @@ class DeveloperToolControllerTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^DEVTEST-[0-9A-Z]{26}$/', $reference);
         Http::assertSentCount(1);
-        Http::assertSent(fn (Request $r) => $r['testing'] === true && $r['buyer_sku_code'] === 'xld10' && $r['customer_no'] === '087800001230' && $r['ref_id'] === $reference);
+        Http::assertSent(fn (Request $r) => $r['testing'] === true && $r['buyer_sku_code'] === 'xld10' && $r['customer_no'] === '087800001230' && $r['ref_id'] === $reference
+            && $r['sign'] === md5('user'.'dev-key'.$reference));
         $this->assertSame(0, Order::query()->count());
         $this->assertSame('dev_test_createOrder', SupplierRequestLog::query()->sole()->call_type);
+    }
+
+    public function test_no_test_order_is_sent_without_the_development_key(): void
+    {
+        foreach (['', null] as $key) {
+            $this->supplier->update(['api_config' => [...$this->supplier->api_config, 'test_api_key' => $key]]);
+            $this->assertStringContainsString('Development Key', $this->callApi(['call' => 'test_order', 'case' => 'success'])->assertUnprocessable()->json('errors.call.0'));
+        }
+        Http::assertNothingSent();
     }
 
     /** The one guard that holds even if Digiflazz ignored `testing`. */
@@ -104,6 +114,7 @@ class DeveloperToolControllerTest extends TestCase
         Http::fake(['digiflazz.test/v1/cek-saldo' => Http::response(['data' => ['deposit' => 5000]]), 'digiflazz.test/v1/price-list' => fn () => throw new ConnectionException('timed out')]);
 
         $this->callApi(['call' => 'balance'])->assertOk()->assertJsonPath('data.balance', 5000);
+        Http::assertSent(fn (Request $r) => $r['sign'] === md5('user'.'secret-key'.'depo'));
         $this->callApi(['call' => 'products'])->assertOk()->assertJsonPath('outcome', 'failure')->assertJsonPath('error_code', 'no_answer');
     }
 

@@ -121,15 +121,20 @@ class SupplierServiceProvider extends ServiceProvider
             });
         }
 
-        // ADR-054 2026-12-28 addendum: always in testing mode, and unwrapped, so
-        // a test order never counts against the order breaker.
-        $this->app->bind(DigiflazzTestOrders::class, fn () => new DigiflazzTestOrders($this->digiflazzAdapter(testing: true)));
+        // ADR-054 2026-12-28 addenda: always in testing mode, signed with the
+        // development key, and unwrapped, so a test order never counts against
+        // the order breaker.
+        $this->app->bind(DigiflazzTestOrders::class, function () {
+            $testKey = (string) ($this->supplierApiConfig('digiflazz')['test_api_key'] ?? '');
+
+            return new DigiflazzTestOrders($testKey === '' ? null : $this->digiflazzAdapter($testKey));
+        });
 
         $this->app->singleton(SupplierAdapterFactory::class);
     }
 
-    /** ADR-046 decision 2: from the Supplier row; `$testing` overrides its mode. */
-    private function digiflazzAdapter(?bool $testing = null): DigiflazzAdapter
+    /** ADR-046 decision 2: from the Supplier row. A `$testKey` replaces the real key and forces testing mode. */
+    private function digiflazzAdapter(?string $testKey = null): DigiflazzAdapter
     {
         $apiConfig = $this->supplierApiConfig('digiflazz');
         $config = config('services.digiflazz');
@@ -138,8 +143,8 @@ class SupplierServiceProvider extends ServiceProvider
         return new DigiflazzAdapter(
             baseUrl: $apiConfig['base_url'],
             username: (string) $apiConfig['username'],
-            apiKey: (string) $apiConfig['api_key'],
-            testing: $testing ?? (bool) $apiConfig['testing'],
+            apiKey: $testKey ?? (string) $apiConfig['api_key'],
+            testing: $testKey !== null || (bool) $apiConfig['testing'],
             customerNoSeparator: (string) $apiConfig['customer_no_separator'],
             proxyUrl: $proxy['enabled'] ? $proxy['url'] : null,
             timeoutSeconds: $config['timeout'],

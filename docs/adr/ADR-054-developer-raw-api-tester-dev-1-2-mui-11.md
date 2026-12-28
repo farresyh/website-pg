@@ -1,6 +1,6 @@
 # ADR-054: Developer raw API tester (DEV-1/2, MUI-11) — typed-DTO editor over the real adapter seam, backend-driven dry-run, production-mode block on `createOrder`
 
-> **Standing (2026-12-28):** In force; the 2026-12-28 addendum replaces decisions 1, 3, 4, 6 and 9. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-28):** In force; the 2026-12-28 addendum replaces decisions 1, 3, 4, 6 and 9; the second one adds the development key. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-08-28 (grilled via `/mattpocock-skills:grilling`, two rounds, before any code touched)
 
@@ -48,3 +48,9 @@ Digiflazz has no status endpoint: a check re-submits the order, and a reference 
 - **Ask again** repeats a waiting test order under its own `DEVTEST-` reference, at most once a minute.
 - **Not confirmed:** whether Digiflazz answers a test order signed with a production key. Its documentation refused automated reading on 2026-12-28. The first real test order needs the founder's yes.
 - Gamevion has no test product (ADR-137), so it has no test order.
+
+**2026-12-28 second addendum: the test order has its own key.** Answers "Not confirmed" above. The founder approved one real test order, sent on the live site: Digiflazz refused it with code 41 (wrong signature) while the balance call, on the same production key, worked before and after. The balance did not change.
+
+- `api_config.test_api_key` holds Digiflazz's development key: optional, secret, entered on the supplier's edit form. Only the test order is signed with it.
+- Without it the tester refuses before sending. It never falls back to the production key.
+- The catalog check stays: that Digiflazz's development key can never buy is not something we have proven.

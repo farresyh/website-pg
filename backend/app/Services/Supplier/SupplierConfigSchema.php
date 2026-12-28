@@ -87,9 +87,13 @@ final class SupplierConfigSchema
         // `failover_reseller_floor_pct` (absent = 0.5). Read only through
         // SupplierSyncPolicy.
         //
+        // ADR-054 2026-12-28 second addendum: `test_api_key`, Digiflazz's
+        // development key. Only the API tester's test order uses it.
+        //
         // A `number` field is blank (the default) or numeric; anything
         // else is refused on save (invalidNumberKeys()).
         'digiflazz' => [
+            'test_api_key' => 'secret',
             'category_whitelist' => 'list',
             'webhook_secret' => 'secret',
             'low_balance_threshold' => 'number',
