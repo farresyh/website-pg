@@ -5738,3 +5738,11 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Same look.** `PageHeader`, `ActionMenu`, `useConfirm` and `formatDateTime` are new; `CardTable` replaces seven hand-written tables. The ten buttons on a reseller row became one Manage menu.
 
 **Checked.** In a browser on made-up partners, at 1440 and 390 px and partly in dark mode: every page and dialog opens with nothing cut off, and Escape and Cancel on each new question send no request. **Not checked:** the remove-domain question (the sample domains cannot be removed), a screen reader, and production data.
+
+## 2026-12-28: Hero Banner shows its pictures, and only PekanGame's (ADR-060, 2026-12-28 addendum)
+
+**Trigger.** The founder saw several live banners, some from other storefronts, and no picture of any.
+
+**Fixed.** The list and its three writes cover the PekanGame set only. Each row shows its picture at the storefront's 2:1 crop, where it leads, and Live, Scheduled, Ended or Hidden instead of the switch alone; the form previews the picture. The page uses `PageHeader` and `CardTable`. "Next order" no longer counts other brands' rows.
+
+**Checked.** Backend tests (another brand's slide is not listed and answers 404 to edit, hide and delete). In a browser on made-up banners at 1440 and 390 px: show, edit, delete with its question, a scheduled, a broken and a missing picture. **Not checked:** the page with production data, and a screen reader.

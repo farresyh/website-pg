@@ -59,6 +59,12 @@ class HeroSlide extends Model
         return $this->image_url;
     }
 
+    /** The set `/admin/hero-slides` edits: PekanGame's own, and what a brand with no live slide of its own falls back to. */
+    public function scopeGlobal($query)
+    {
+        return $query->whereNull('affiliate_id');
+    }
+
     /**
      * Live per the schedule window (nullable bounds = no restriction
      * on that side) AND is_active — the public catalog endpoint's

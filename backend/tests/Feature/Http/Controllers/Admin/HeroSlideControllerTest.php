@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
+use App\Models\Affiliate;
 use App\Models\HeroSlide;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -54,6 +55,40 @@ class HeroSlideControllerTest extends TestCase
 
         $response->assertOk();
         $this->assertSame(['First', 'Second'], collect($response->json())->pluck('title')->all());
+    }
+
+    /** All brands share the table; the PekanGame page showed and could change every brand's slides (found 2026-12-28). */
+    public function test_index_leaves_out_another_storefronts_slides(): void
+    {
+        HeroSlide::query()->create($this->payload(['title' => 'PekanGame banner']));
+        $this->brandSlide();
+        $this->actingAsAdmin();
+
+        $response = $this->getJson('/api/hero-slides');
+
+        $this->assertSame(['PekanGame banner'], collect($response->json())->pluck('title')->all());
+    }
+
+    public function test_another_storefronts_slide_cannot_be_changed_from_here(): void
+    {
+        $slide = $this->brandSlide();
+        $this->actingAsAdmin();
+
+        $this->putJson("/api/hero-slides/{$slide->id}", $this->payload(['title' => 'Changed']))->assertNotFound();
+        $this->patchJson("/api/hero-slides/{$slide->id}/status", ['is_active' => false])->assertNotFound();
+        $this->deleteJson("/api/hero-slides/{$slide->id}")->assertNotFound();
+
+        $slide->refresh();
+        $this->assertSame('Brand banner', $slide->title);
+        $this->assertTrue($slide->is_active);
+    }
+
+    private function brandSlide(): HeroSlide
+    {
+        return HeroSlide::query()->create($this->payload([
+            'title' => 'Brand banner',
+            'affiliate_id' => Affiliate::query()->create(['business_name' => 'Acme', 'email' => 'a@acme.test', 'markup_pct' => 10, 'max_markup_pct' => 30, 'status' => 'active'])->id,
+        ]));
     }
 
     public function test_store_creates_a_slide(): void

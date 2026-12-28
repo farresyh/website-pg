@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ImageUrlInput } from "@/components/gallery/ImageUrlInput";
+import SlidePicture from "@/components/hero-slides/SlidePicture";
 import type { HeroSlide, SaveHeroSlideValues } from "@/lib/hero-slides";
 import { isoToKlInput, klInputToIso } from "@/lib/date-range";
 import { Textarea } from "@/components/ui/textarea";
@@ -106,28 +107,28 @@ function HeroSlideFields({
       {confirmingDelete ? (
         <div className="space-y-4">
           <p className="text-sm text-ink">
-            Delete <span className="font-medium">{slide?.title || "this asset-only slide"}</span>? This cannot be undone.
+            Delete <span className="font-medium">{slide?.title || "this picture-only banner"}</span>? This cannot be undone.
           </p>
           <div className="flex items-center justify-end gap-3">
             <Button type="button" variant="outlined" onClick={() => setConfirmingDelete(false)} disabled={submitting}>
               Cancel
             </Button>
             <Button type="button" severity="danger" onClick={handleDelete} disabled={submitting}>
-              {submitting ? "Deleting…" : "Delete Slide"}
+              {submitting ? "Deleting…" : "Delete banner"}
             </Button>
           </div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <Label htmlFor="slide_eyebrow">Eyebrow (optional)</Label>
+            <Label htmlFor="slide_eyebrow">Small text above the title (optional)</Label>
             <Input id="slide_eyebrow" value={eyebrow} onChange={(e) => setEyebrow(e.target.value)} placeholder="e.g. Limited Offer" />
           </div>
           <div>
             <Label htmlFor="slide_title">Title (optional)</Label>
             <Input id="slide_title" value={title} onChange={(e) => setTitle(e.target.value)} />
             <p className="mt-1.5 text-xs text-ink-muted">
-              Leave blank for an asset-only banner (all copy baked into the image) — an image or a title is required, not both.
+              Leave blank when the picture already has all its text. A banner needs a picture or a title.
             </p>
           </div>
           <div>
@@ -140,15 +141,15 @@ function HeroSlideFields({
             />
           </div>
           <div>
-            <Label htmlFor="slide_image_url">Image URL (optional)</Label>
-            <ImageUrlInput id="slide_image_url" value={imageUrl} onChange={setImageUrl} placeholder="Paste a hosted image URL" />
+            <Label htmlFor="slide_image_url">Picture (optional)</Label>
+            <ImageUrlInput id="slide_image_url" value={imageUrl} onChange={setImageUrl} placeholder="Paste an image link" />
+            {imageUrl && <SlidePicture key={imageUrl} src={imageUrl} className="mt-3 w-full" />}
             <p className="mt-1.5 text-xs text-ink-muted">
-              Recommended 1600×800px (2:1) — the hero slider displays at exactly this ratio on every screen size,
-              so an off-ratio image gets cropped to fit. No banner falls back to the storefront&apos;s default gradient treatment.
+              Best at 1600 × 800 px (2:1). Any other shape is cropped to fit, as the preview shows. With no picture the storefront shows its plain colour background.
             </p>
           </div>
           <div>
-            <Label htmlFor="slide_price_from">&quot;Starting at RM&quot; (optional display copy)</Label>
+            <Label htmlFor="slide_price_from">&quot;Starting at RM&quot; (optional)</Label>
             <Input
               id="slide_price_from"
               type="number"
@@ -159,13 +160,13 @@ function HeroSlideFields({
               placeholder="e.g. 4.00"
             />
             <p className="mt-1.5 text-xs text-ink-muted">
-              Marketing copy only — not linked to any real package price.
+              Text only. It does not follow a real package price.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-4 border-t border-border pt-4">
             <p className="col-span-2 -mt-1 text-xs text-ink-muted">
-              Both optional, but fill both or neither — a label with no link (or a link with no label) is rejected.
+              A button needs both its label and its link. Leave both blank for no button.
             </p>
             <div>
               <Label htmlFor="slide_primary_cta_label">Primary button label (optional)</Label>
@@ -198,7 +199,7 @@ function HeroSlideFields({
             </div>
             <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-ink">
               <input type="checkbox" className="accent-cyan-600" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-              Active
+              Show on the storefront
             </label>
             <div>
               <Label htmlFor="slide_starts_at">Starts at, Malaysia time (optional)</Label>
@@ -223,7 +224,7 @@ function HeroSlideFields({
           <div className="flex items-center justify-between pt-2">
             {slide && onDelete ? (
               <Button type="button" severity="danger" onClick={() => setConfirmingDelete(true)} disabled={submitting}>
-                Delete Slide
+                Delete banner
               </Button>
             ) : (
               <span />
@@ -245,7 +246,7 @@ function HeroSlideFields({
 
 export default function HeroSlideModal({ isOpen, onClose, onSubmit, onDelete, slide, nextSortOrder }: HeroSlideModalProps) {
   return (
-    <Modal open={isOpen} onClose={onClose} title={slide ? "Edit Hero Slide" : "Add Hero Slide"} size="lg">
+    <Modal open={isOpen} onClose={onClose} title={slide ? "Edit banner" : "Add banner"} size="lg">
       {isOpen && (
         <HeroSlideFields onClose={onClose} onSubmit={onSubmit} onDelete={onDelete} slide={slide} nextSortOrder={nextSortOrder} />
       )}
