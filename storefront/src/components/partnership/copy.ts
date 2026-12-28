@@ -28,6 +28,17 @@ export const STEPS = [
   { title: "Choose a tier and pay", body: "Your account opens when the payment is confirmed. Sign in and order." },
 ];
 
+/** The page's Malay part: people search for this in Malay. It repeats what the English part says, and adds no fact. */
+export const MALAY = {
+  title: "Cara jadi reseller top up game di Malaysia",
+  body: [
+    "Buat akaun, sahkan email, isi maklumat dan muat naik dokumen. Kemudian pilih tier dan buat bayaran pertama. Akaun anda dibuka selepas bayaran disahkan.",
+    "Bayaran pertama bukan yuran. Semuanya masuk ke Purchase Balance untuk anda buat order. Tiada yuran pendaftaran dan tiada yuran bulanan.",
+  ],
+  question: "Boleh jadi reseller top up game tanpa modal?",
+  answer: "Tidak. Anda perlu buat bayaran pertama ikut tier yang dipilih. Duit itu menjadi baki untuk order anda.",
+};
+
 export const FAQ: FaqEntry[] = [
   {
     question: "Is the first payment a fee?",
@@ -37,6 +48,15 @@ export const FAQ: FaqEntry[] = [
   {
     question: "Do I need a registered company?",
     answer: "No. You can sign up as an individual with your MyKad, or as a company registered with SSM. Sign-up is for Malaysia only.",
+  },
+  {
+    question: "Which games can I resell?",
+    answer: "Every game and package on the reseller price list. It shows the price for each tier.",
+  },
+  {
+    question: "Do you have a game top up API for resellers?",
+    answer:
+      "Yes. You can connect your own website or bot. API keys open once we have reviewed your documents. You can also order from the partner portal without any code.",
   },
   {
     question: "What happens if an order fails?",

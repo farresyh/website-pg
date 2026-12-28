@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import RegionLink from "@/components/RegionLink";
 import SiteFooter from "@/components/layout/SiteFooter";
-import { documentCopy, FAQ, ORDER_WAYS, STEPS } from "@/components/partnership/copy";
+import { documentCopy, FAQ, MALAY, ORDER_WAYS, STEPS } from "@/components/partnership/copy";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import FaqList from "@/components/ui/FaqList";
@@ -84,10 +84,10 @@ export default async function PartnershipPage() {
         <div className="mx-auto max-w-[1100px] px-4 py-10 lg:py-16">
           <div className="grid items-start gap-8 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
             <div>
-              <h1 className="font-display text-3xl font-bold tracking-tight text-on-surface lg:text-5xl">Sell game top ups at your own price</h1>
+              <h1 className="font-display text-3xl font-bold tracking-tight text-on-surface lg:text-5xl">Game top up reseller program in Malaysia</h1>
               <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-on-surface-variant">
-                Buy from {branding.storeName} at reseller prices and keep your margin. Start with {formatMoney(lowest, "MYR")}, and all of it becomes your
-                balance for orders.
+                Sell game top ups at your own price. Buy from {branding.storeName} at reseller prices and keep your margin. Start with{" "}
+                {formatMoney(lowest, "MYR")}, and all of it becomes your balance for orders.
               </p>
               <div className="mt-6">{join}</div>
               <p className="mt-4 text-sm text-on-surface-variant">
@@ -158,6 +158,18 @@ export default async function PartnershipPage() {
             </ol>
             <div className="mt-6">{join}</div>
           </Section>
+
+          <div lang="ms">
+            <Section title={MALAY.title}>
+              <div className="max-w-[70ch] space-y-3 text-sm leading-relaxed text-on-surface-variant">
+                {MALAY.body.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+                <h3 className="pt-2 font-display text-base font-bold text-on-surface">{MALAY.question}</h3>
+                <p>{MALAY.answer}</p>
+              </div>
+            </Section>
+          </div>
 
           <FaqList items={FAQ} />
 

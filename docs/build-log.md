@@ -5712,6 +5712,6 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 
 **Release.** One step is enough. Until the API follows the storefront, the capability is absent, so the price list's button stays hidden and the page is a 404.
 
-**Found by search only.** The founder took both reseller pages off the storefront's own links: the footer link was removed before release and Price List left the phone menu. Both stay in the sitemap.
+**Found by search only.** The founder took both reseller pages off the storefront's own links: the footer link was removed before release and Price List left the phone menu. Both stay in the sitemap. The title, description and a short section are in Malay, after a look at what people type into Google.
 
 **Checked.** Backend tests for the facts, the switch, another owned brand and no tier. On a throwaway system in a browser: 200 on the primary brand, 404 on another owned brand and under `/sg`, the sitemap row only on the primary, sign-ups open and closed, at 1280 and 390 px with no sideways scroll. **Not checked:** the page with production data, and a screen reader.
