@@ -1,6 +1,6 @@
 # ADR-151: Storefront tracking redesign — one tracking module, a checkout funnel, server-side purchase for owned brands, Clarity on owned brands
 
-> **Standing (2026-12-14):** In force. Revises [ADR-101](./ADR-101-security-hardening.md) decision 9 (the CSP vendor list gains Microsoft Clarity; the dead `seo_scripts` table is dropped) and the pixel-ID handling of [ADR-029](./ADR-029-seo-management.md) and [ADR-060](./ADR-060-multi-tenant-branded-storefront-custom-domain.md) (one shared ID rule for admin and portal). Purchase currency and value come from the order's charge (2026-12-14 addendum, ADR-154).
+> **Standing (2026-12-29):** In force. Revises [ADR-101](./ADR-101-security-hardening.md) decision 9 (the CSP vendor list gains Microsoft Clarity; the dead `seo_scripts` table is dropped) and the pixel-ID handling of [ADR-029](./ADR-029-seo-management.md) and [ADR-060](./ADR-060-multi-tenant-branded-storefront-custom-domain.md) (one shared ID rule for admin and portal). Purchase currency and value come from the order's charge (2026-12-14 addendum, ADR-154).
 
 **Status:** Accepted, 2026-11-29. Asked for by the founder in Malay on 2026-11-29 ("review all the pixel code and redevelop it so it is maintainable, reliable, scalable, clean and not patched"). Grilled with the founder in three rounds (Q1–Q25), then stress-tested by three read-only forks (browser layer, server layer, vendor facts and privacy) whose top findings were verified against the code before the founder accepted the changes (S1–S9). The money trace for `value` and the Paid seam is in Context below.
 
@@ -192,3 +192,11 @@ Settled while building PR 2 (server-side purchase). None changes a decision abov
 ### 2026-12-14 addendum — purchase currency and value from the order's charge
 
 By [ADR-154](./ADR-154-multi-region-storefront.md)'s 2026-12-14 4c addendum: `PurchaseEvent` carries the order's `Charge`, so Meta, TikTok and GA4 (server and browser) report the currency and value the customer paid, not a hard-coded MYR from `final_amount`.
+
+### 2026-12-29 addendum: Meta's pixel posts a form, so the CSP allows it
+
+**Context.** In Chrome 159 (pixel script 2.9.451, a clean profile, no ad blocker) none of the pixel's events left the page: not PageView, ViewContent nor Purchase. The script submits each one as a hidden form into a hidden iframe on `www.facebook.com`, and the policy named that host only for images and `fetch`. WebKit sends the same events by beacon, and the script sends images when the browser is Instagram's, so those got through. The 2026-11-29 check saw the calls being made in Chrome, not whether they were blocked.
+
+**Decision.** The vendor registry gains `form`, used by Meta only, and `lib/csp.ts` puts it in both `form-action` and `frame-src`. Allowing the frame alone also works, by the script's fallback to `fetch`, but only after a blocked attempt for every event. Allowing the form alone does not work.
+
+**Consequence.** A page can now frame `www.facebook.com` or post a form to it. Script sources are unchanged, and `csp.test.ts` pins both lists.

@@ -5897,3 +5897,11 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **After release.** One migration. The backend and the admin panel go out together: an admin tab opened before the release is asked to reload before it can close a month.
 
 **Not done.** Horizon itself was not run, only `queue:work` with the same options. Production's speed was not measured. No production data changed.
+
+## 2026-12-29: Meta's pixel was blocked in Chrome by our own CSP
+
+**Found by** the Growth review before the first Meta ads, and confirmed in Chrome 159 on the live site with the calls to Meta answered locally, so no test event reached the dataset: every event blocked by `form-action` and `frame-src`. With both allowed, PageView, ViewContent and Purchase were sent with `_fbp` and `_fbc`.
+
+**Fixed.** [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) 2026-12-29 addendum. The checkout E2E now proves a click ID cookie reaches the checkout request, and `ServerPurchaseTest` that it reaches Meta's server event.
+
+**Read on production (counts only).** Of PekanGame's 520 checkouts since 1 December, 479 carried `_fbp` and none `_fbc`. No visitor with a Meta click ID has been seen yet, so the first ad clicks are the first real proof of that path.

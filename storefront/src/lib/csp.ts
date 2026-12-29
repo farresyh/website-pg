@@ -39,7 +39,7 @@ export function buildCsp({
 }): string {
   const api = apiOrigin ? ` ${apiOrigin}` : "";
   const socket = socketOrigin ? ` ${socketOrigin}` : "";
-  const hosts = (kind: "script" | "connect" | "img") => {
+  const hosts = (kind: "script" | "connect" | "img" | "form") => {
     const list = vendorHosts(kind);
     return list.length ? ` ${list.join(" ")}` : "";
   };
@@ -48,14 +48,14 @@ export function buildCsp({
     // React needs eval() in development for stack traces (Next's CSP guide); never in production.
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${hosts("script")} https://challenges.cloudflare.com`,
     // ADR-123: Cloudflare Turnstile on the Game ID Checker runs in an iframe.
-    "frame-src https://challenges.cloudflare.com",
+    `frame-src https://challenges.cloudflare.com${hosts("form")}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https://cdn.pekangame.space${api}${hosts("img")}`,
     "font-src 'self'",
     `connect-src 'self'${api}${socket}${hosts("connect")}`,
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    `form-action 'self'${hosts("form")}`,
     "frame-ancestors 'self'",
     "upgrade-insecure-requests",
   ].join("; ");

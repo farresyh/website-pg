@@ -16,6 +16,8 @@ export interface VendorHosts {
   script: readonly string[];
   connect: readonly string[];
   img: readonly string[];
+  /** Where the vendor's script posts a hidden form, into a hidden iframe: both directives, or the browser drops the event. */
+  form?: readonly string[];
 }
 
 export const VENDORS: Record<VendorKey, VendorHosts> = {
@@ -34,6 +36,8 @@ export const VENDORS: Record<VendorKey, VendorHosts> = {
     script: ["https://connect.facebook.net"],
     connect: ["https://www.facebook.com", "https://connect.facebook.net"],
     img: ["https://www.facebook.com"],
+    // Chrome sends every event this way (ADR-151 2026-12-29 addendum).
+    form: ["https://www.facebook.com"],
   },
   tiktok: {
     script: ["https://analytics.tiktok.com"],
@@ -64,5 +68,5 @@ export const TRACKING_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Every host of every vendor for one CSP directive, de-duplicated. */
 export function vendorHosts(kind: keyof VendorHosts): string[] {
-  return [...new Set(Object.values(VENDORS).flatMap((v) => v[kind]))];
+  return [...new Set(Object.values(VENDORS).flatMap((v) => v[kind] ?? []))];
 }

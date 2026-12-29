@@ -173,6 +173,7 @@ class ServerPurchaseTest extends TestCase
             && ! str_contains($r->url(), 'access_token') && $r['access_token'] === 'meta-token'
             && $r['data'][0]['event_name'] === 'Purchase' && $r['data'][0]['event_id'] === $order->order_number
             && $r['data'][0]['user_data']['client_ip_address'] === '203.0.113.9' && $r['data'][0]['user_data']['fbp'] === 'fb.1.1.2'
+            && $r['data'][0]['user_data']['fbc'] === 'fb.1.1.abc'
             && $r['data'][0]['custom_data']['value'] === 6.3 && str_ends_with($r['data'][0]['event_source_url'], '/order/mlbb-my'));
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'business-api.tiktok.com') && $r->hasHeader('Access-Token', 'tt-token')
             && $r['event_source_id'] === 'CTTPIXEL1' && $r['data'][0]['event'] === 'CompletePayment'
