@@ -134,10 +134,22 @@ final class CloseJournal
      */
     public function freeze(AccountingPeriodClose $close): void
     {
+        $lines = $this->checked($close);
+        $close->update(['journal' => $lines]);
+        $this->built[$close->id] = ['lines' => $lines, 'retro' => false, 'warning' => null];
+    }
+
+    /**
+     * The lines `freeze()` stores, once both guards pass. Writes nothing.
+     *
+     * @return list<array{account: string, ref: ?string, memo: string, debit_sen: int, credit_sen: int}>
+     */
+    public function checked(AccountingPeriodClose $close): array
+    {
         $built = $this->build($close);
         if ($built['mismatch_sen'] !== 0) {
             throw ValidationException::withMessages(['journal' => [sprintf(
-                'The accountant\'s journal is out by RM%s against the cash equation. This is a system fault, not a figure to fix: tell the developer. Nothing was closed.',
+                'The accountant\'s journal is out by RM%s against the cash equation. This is a system fault, not a figure to fix: tell the developer. Nothing was saved.',
                 number_format(abs($built['mismatch_sen']) / 100, 2),
             )]]);
         }
@@ -146,12 +158,12 @@ final class CloseJournal
         $net = MonthlyAccountingSummaryService::netProfit($close->profit_lines);
         if ($journalNet !== $net) {
             throw ValidationException::withMessages(['journal' => [sprintf(
-                'The accountant\'s journal and the Monthly Summary disagree on the month\'s profit by RM%s. This is a system fault, not a figure to fix: tell the developer. Nothing was closed.',
+                'The accountant\'s journal and the Monthly Summary disagree on the month\'s profit by RM%s. This is a system fault, not a figure to fix: tell the developer. Nothing was saved.',
                 number_format(abs($journalNet - $net) / 100, 2),
             )]]);
         }
-        $close->update(['journal' => $built['lines']]);
-        $this->built[$close->id] = ['lines' => $built['lines'], 'retro' => false, 'warning' => null];
+
+        return $built['lines'];
     }
 
     /**

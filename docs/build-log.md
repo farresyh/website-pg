@@ -5937,3 +5937,11 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Verified.** `ClosedMonthCheckTest`: ordinary trade and a new close say nothing; a September wallet row changed by hand is named once, with no profit moving and no close rewritten; an expense put into a closed month is named; a movement reported before the release is not reported again. On a throwaway MySQL with 840,000 orders in three closed months: 93 s and 108 MB, against 89 s and 89 MB for operating profit alone.
 
 **Not done.** The time grows with every closed month, as before this change.
+
+## 2026-12-29: Accounting controls 5: a command that freezes the first three journals (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 second addendum, decision 5: `app:freeze-accountant-journals`. Without `--write` it reads only and prints each month's lines, totals, profit, suspense and a fingerprint. With it, every month without a journal is stored in one transaction under the period lock, or none is. The fingerprint is the same in both runs when nothing moved between them.
+
+**Verified.** `FreezeAccountantJournalsTest`: the dry run sends no write to the database, the stored lines equal those the closes had written, one month failing a guard stops all three, and a stored journal is never replaced. Read-only on production with the released code: the three months have no journal yet; each would pass both guards, its profit equal to the Summary's, and November's balances have not moved since its close.
+
+**After release, with the founder's approval.** Run the dry run on production, show it, then `--write`. Attach the September to November bank statements once: each month's pack is then built again in the new layout.
