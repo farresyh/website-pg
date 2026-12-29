@@ -228,8 +228,7 @@ final class MonthlyAccountingSummaryService
 
     /**
      * What the month earned after all of it: the accountant's profit before
-     * tax, less any change in the unexplained gap (`CloseJournal::freeze()`
-     * refuses a close where the two differ).
+     * tax (`CloseJournal::freeze()` refuses a close where the two differ).
      *
      * @param  array<string, int>  $lines  a month's lines, live or a close's stored `profit_lines` (an old close may lack a later line)
      */

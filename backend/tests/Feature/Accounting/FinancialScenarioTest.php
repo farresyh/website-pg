@@ -437,7 +437,7 @@ class FinancialScenarioTest extends TestCase
 
             $p = $close->profit_lines;
             $netResult = MonthlyAccountingSummaryService::netProfit($p);
-            $this->assertSame($netResult, $net(fn (string $a) => ! ChartOfAccounts::isBalanceSheet($a) && $a !== 'reconciliation_difference'));
+            $this->assertSame($netResult, $net(fn (string $a) => ! ChartOfAccounts::isBalanceSheet($a)));
 
             foreach ($journal as $r) {
                 $key = $r['account'].($r['ref'] === null ? '' : "|{$r['ref']}");

@@ -84,15 +84,15 @@ class ChartOfAccountsControllerTest extends TestCase
         AccountCodeOverride::query()->create(['account_key' => 'software', 'code' => 'ABC', 'name' => 'Software and tools']);
 
         // Against another account's default code.
-        $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => '6990', 'name' => 'Sales']], 'first_financial_year_end' => '2026-12-31'])
+        $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => '2990', 'name' => 'Sales']], 'first_financial_year_end' => '2026-12-31'])
             ->assertUnprocessable()->assertJsonValidationErrors('accounts.0.code');
         // Against another account's saved code, in another case.
         $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => 'abc', 'name' => 'Sales']], 'first_financial_year_end' => '2026-12-31'])
             ->assertUnprocessable()->assertJsonValidationErrors('accounts.0.code');
         // Two changes swapping codes are fine.
         $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [
-            ['key' => 'sales', 'code' => '6990', 'name' => 'Sales (gross)'],
-            ['key' => 'reconciliation_difference', 'code' => '4000', 'name' => 'Reconciliation difference'],
+            ['key' => 'sales', 'code' => '2990', 'name' => 'Sales (gross)'],
+            ['key' => 'reconciliation_difference', 'code' => '4000', 'name' => 'Unexplained difference (suspense)'],
         ], 'first_financial_year_end' => '2026-12-31'])->assertOk();
     }
 

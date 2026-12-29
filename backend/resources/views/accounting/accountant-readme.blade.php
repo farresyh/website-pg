@@ -60,7 +60,7 @@
 
 <h2>3. How the books are kept</h2>
 <p>The company's system records every sale, supplier deposit, payout and expense as it happens. At each month end a director closes the month: the system checks every figure, the bank balances are entered from the bank statements, and the month is frozen. Nothing in a closed month can change; a correction is made by reopening that month.</p>
-<p>At the close the system writes one summary journal for the month and freezes it with the close. A balance-sheet account posts its movement for the month; a profit-and-loss account posts the month's figure. Whatever the system cannot explain goes to <b>Reconciliation difference</b>, and the close is refused unless that amount equals the change in the cash difference the bank reconciliation shows. The codes and names below are set on the system's Chart of accounts page; renaming one never changes an amount.</p>
+<p>At the close the system writes one summary journal for the month and freezes it with the close. A balance-sheet account posts its movement for the month; a profit-and-loss account posts the month's figure. Whatever the system cannot explain goes to <b>Unexplained difference (suspense)</b> on the balance sheet, never to profit or loss, and stays there until its cause is recorded or the money is returned. The close is refused unless what it posts there equals the change in the cash difference the bank reconciliation shows. The codes and names below are set on the system's Chart of accounts page; renaming one never changes an amount.</p>
 <p>The directors also set the company's money aside in internal <b>envelopes</b> (for example capital, marketing, savings). Envelopes are a management allocation of the company's own funds, never a location of money and never an account: they do not appear in the journal (folder 03 lists them).</p>
 
 <h2 class="page">4. Accounting policies</h2>
@@ -75,7 +75,7 @@
     <li><b>Membership</b> (a 30-day paid plan) is revenue when paid, without deferral: the amounts are small. To be revisited if membership passes about 5% of revenue.</li>
     <li><b>Small overheads</b> (software, professional fees and the like) are expensed when paid. Prepayments and accruals, such as a six-month subscription or a bill in arrears, are left to your year-end adjustments.</li>
     <li><b>Directors paying for the company.</b> An expense a director paid personally is posted as the expense and a loan from that director. It moved no company cash, so the cash flow statement lists it apart.</li>
-    <li><b>Prior-period adjustments</b> go to retained earnings, never to the reconciliation difference.</li>
+    <li><b>Prior-period adjustments</b> go to retained earnings, never to suspense.</li>
     <li><b>Profit before tax.</b> Income tax is not computed monthly; it is left to the year end.</li>
 </ul>
 
@@ -112,7 +112,7 @@
 <ul>
     <li><b>Pre-incorporation period.</b> Between 15 and 22 September 2026, before the company was incorporated on 23 September, there were sales, a RM500 director loan received into a director's personal account, and test payment fees. They are in the company's books from 1 September, on the basis that the company adopts them. Under the Companies Act 2016, section 65, the company is bound by a transaction made before incorporation once it ratifies it; no board resolution ratifying them has been passed yet. Please advise whether one is needed.</li>
     <li><b>Share capital.</b> RM1,000 was paid on 19 October 2026: Lokman RM400, Wheng RM400, Farres RM200, all transferred by Lokman (the directors settle between themselves). If the share register shows the shares issued earlier, on 23 September, the September balance sheet has an amount due from shareholders of RM1,000 that this journal does not post.</li>
-    <li><b>The RM10.94 difference.</b> Two payment gateway payouts made before the company's account was opened (RM0.94 for order PG-PYAYMRYNUYV0 and RM10.00 for WT-AS8XRZN3LX) reached a director's personal account before the books began. It shows as Reconciliation difference from September. The director returned RM10.94 to the company's Maybank account on 5 December 2026, which clears it in December.</li>
+    <li><b>The RM10.94 difference.</b> Two payment gateway payouts made before the company's account was opened (RM0.94 for order PG-PYAYMRYNUYV0 and RM10.00 for WT-AS8XRZN3LX) reached a director's personal account before the books began. It sits in Unexplained difference (suspense) from September and never touched the profit. The director returned RM10.94 to the company's Maybank account on 5 December 2026, which clears it in December.</li>
 </ul>
 
 <h2>8. The founder's test purchases</h2>
