@@ -960,3 +960,15 @@ By [ADR-154](./ADR-154-multi-region-storefront.md)'s 2026-12-15 addendum, point 
 **Rationale.** A cancel races a payment that may already be on its way, and most gateways here cannot confirm one. A new order needs none of that.
 
 **Consequence to track.** None.
+
+### 2026-12-29 addendum — a settlement across a month end can be accepted, and a payment settled twice is not a match
+
+**Status of this addendum:** Accepted by the founder (2026-12-29). Revises the 2026-12-10 addendum's decision 8.
+
+**Context.** The Accounting gap analysis ([ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) second 2026-12-29 addendum) reproduced two faults, neither yet seen in production. (a) A settlement dated 28 September to 5 October, recorded after September closed, could not be accepted because its first day is in a closed month, while October would not close until it was. (b) One order settled twice read `matched` both times: the bank had the money, and nothing said whose it was.
+
+**Decision.**
+1. **An Accept, and its undo, belong to the settlement's last month.** Both ask whether `date_to` is in an open month. The close's own rule is unchanged: a month waits for every unaccepted difference whose dates touch it, so September still cannot close over one. An Accept moves no money; the rows' own guard (a row settled in a closed month is refused) stands.
+2. **A record settled more than once is a difference.** A settlement holding a row whose order, membership or top-up already has another settled row is a `variance`, also when both rows are in one file. The page tags the row "settled twice". The row keeps its match, so it is never counted as profit; the extra money shows as an unexplained difference until it is returned.
+
+**Rejected.** Making the month close look only at `date_to`: September could then close over rows of its own that nobody had looked at. Treating the second row as unmatched: its whole amount would become a gain. An automatic refund: no refund is made from a gateway in code (ADR-004).

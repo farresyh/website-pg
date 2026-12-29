@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\Admin;
 
+use App\Models\AccountingPeriodClose;
 use App\Models\AdminUser;
 use App\Models\GatewayPayout;
 use App\Models\PaymentSettlement;
@@ -73,6 +74,39 @@ class GatewayPayoutControllerTest extends TestCase
         $settlement = $this->settlement();
 
         $this->postJson("/api/accounting/settlements/{$settlement->id}/accept", ['note' => 'not mine'])->assertForbidden();
+    }
+
+    /** ADR-022 2026-12-29 addendum, decision 1: the Accept belongs to the last month, so a closed first month does not trap it. */
+    public function test_a_settlement_across_a_closed_month_end_is_accepted_until_its_last_month_closes(): void
+    {
+        $admin = $this->admin();
+        $settlement = $this->settlement('variance', '2026-11-30');
+        $settlement->update(['date_to' => '2026-12-02']);
+        $close = fn (string $month) => AccountingPeriodClose::query()->create([
+            'period_month' => $month, 'operating_profit_sen' => 0, 'prior_adjustment_sen' => 0, 'allocated_sen' => 0,
+            'profit_lines' => [], 'cash_balances' => [], 'equation' => [], 'gap_sen' => 0, 'closed_by' => $admin->id,
+        ]);
+
+        $close('2026-11-01');
+        $this->postJson("/api/accounting/settlements/{$settlement->id}/accept", ['note' => 'Fee rounding'])->assertOk();
+        $this->postJson("/api/accounting/settlements/{$settlement->id}/undo-accept", ['reason' => 'Look again'])->assertOk();
+        $this->postJson("/api/accounting/settlements/{$settlement->id}/accept", ['note' => 'Fee rounding'])->assertOk();
+
+        $close('2026-12-01');
+        $this->postJson("/api/accounting/settlements/{$settlement->id}/undo-accept", ['reason' => 'Too late'])->assertStatus(422)->assertJsonValidationErrors('reason');
+        $settlement->update(['status' => 'variance']);
+        $this->postJson("/api/accounting/settlements/{$settlement->id}/accept", ['note' => 'Too late'])->assertStatus(422)->assertJsonValidationErrors('note');
+    }
+
+    /** Same addendum: the first month still waits for the Accept, so nothing closes over an unreviewed row. */
+    public function test_the_first_month_still_waits_for_a_settlement_that_runs_into_the_next(): void
+    {
+        Carbon::setTestNow('2026-10-05 10:00:00');
+        $this->admin();
+        $this->settlement('variance', '2026-09-30')->update(['date_to' => '2026-10-02']);
+
+        $this->assertStringContainsString('Accept, with a note', (string) app(MonthCloseService::class)->preview(2026, 9)['blocked_reason']);
+        Carbon::setTestNow();
     }
 
     /** September, the first month a close can take, so no earlier close is needed. */

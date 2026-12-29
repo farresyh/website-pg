@@ -11,8 +11,9 @@ use Illuminate\Validation\ValidationException;
  * settlement that does not reconcile (`variance`), with a note. Its figures
  * are already in the books (gain/loss reads every row and adjustment); the
  * Accept records that someone looked and why, and lets the month close
- * (decision 4b). Refused in a closed month; undone only by a Super Admin
- * (the route's gate), in an open month.
+ * (decision 4b). It belongs to the settlement's last month (2026-12-29
+ * addendum): refused once that month is closed; undone only by a Super Admin
+ * (the route's gate), while it is open.
  */
 final class SettlementAcceptService
 {
@@ -23,7 +24,7 @@ final class SettlementAcceptService
             if ($locked->status !== 'variance') {
                 throw ValidationException::withMessages(['note' => ['Only a settlement with a difference can be accepted.']]);
             }
-            AccountingPeriod::assertOpen($locked->date_from, 'note');
+            AccountingPeriod::assertOpen($locked->date_to, 'note');
             $locked->update(['status' => 'accepted', 'accepted_at' => now(), 'accepted_by' => $adminUserId, 'accept_note' => trim($note)]);
 
             return $locked->fresh();
@@ -37,7 +38,7 @@ final class SettlementAcceptService
             if ($locked->status !== 'accepted') {
                 throw ValidationException::withMessages(['reason' => ['This settlement is not accepted.']]);
             }
-            AccountingPeriod::assertOpen($locked->date_from, 'reason');
+            AccountingPeriod::assertOpen($locked->date_to, 'reason');
             $locked->update([
                 'status' => 'variance',
                 'accepted_at' => null,

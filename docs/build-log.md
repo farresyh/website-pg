@@ -5905,3 +5905,11 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Fixed.** [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) 2026-12-29 addendum. The checkout E2E now proves a click ID cookie reaches the checkout request, and `ServerPurchaseTest` that it reaches Meta's server event.
 
 **Read on production (counts only).** Of PekanGame's 520 checkouts since 1 December, 479 carried `_fbp` and none `_fbc`. No visitor with a Meta click ID has been seen yet, so the first ad clicks are the first real proof of that path.
+
+## 2026-12-29: Accounting controls 1: a settlement across a month end, and a payment settled twice (PRD §16 item 241)
+
+**Built.** [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-29 addendum. Accept and its undo now ask whether the settlement's **last** month is open, so a file that starts in a closed month is no longer stuck. The first month still cannot close before the Accept. A settlement that holds a payment another settled row already covers is a variance, and the settlement page tags the row "settled twice".
+
+**Verified.** Tests: accept and undo across a closed month, both refused once the last month closes, the first month still waiting, the same payment twice in one file and in two files, and rows that match nothing not called twice.
+
+**Not done.** Settlements already recorded keep their status. Production has no payment settled twice (read-only count, 2026-12-29). No production data changed.
