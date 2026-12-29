@@ -1,6 +1,6 @@
 # ADR-058: Reseller authentication + admin Reseller Management (RES-1..6)
 
-> **Standing (2026-11-16):** In force; the 2026-11-12 addendum adds portal password reset; the 2026-11-16 addendum enforces RES-5 read-only by route and records bank-detail changes. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-29):** In force; the 2026-11-12 addendum adds portal password reset; the 2026-11-16 addendum enforces RES-5 read-only by route and records bank-detail changes; an impersonating admin cannot change bank details (2026-12-29). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** BUILT + LIVE (58a/58b, merged + deployed; the `reseller` guard was renamed `affiliate` in ADR-072). Original: Accepted (design) — 2026-08-30 (grilled with the founder via `/mattpocock-skills:grilling`, same session as ADR-056)
 
@@ -105,3 +105,7 @@ ADR matched, will be built (PRD §16 item 10).
 **Not changed:** a deactivated affiliate still logs in, reads its portal and is paid its earnings (RES-5). Reactivation still gives the primary flag to the first domain to go active, not necessarily the one the affiliate had chosen (PRD §16 item 192).
 
 **Consequence to track.** Reseller deactivation is redesigned separately (ADR-142), with its own seam; the affiliate side may move onto the same model when its rules change.
+
+### 2026-12-29 addendum — RES-4: no bank changes while impersonating
+
+An admin impersonating an affiliate can no longer change its payout bank details (founder, [ADR-159](./ADR-159-portal-ordering-and-mfa.md) 2026-12-29 addendum). Until now it was allowed and recorded with the session. The affiliate changes them from its own sign-in, with an emailed code.

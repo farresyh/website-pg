@@ -15,12 +15,14 @@ import {
   addAffiliateUser,
   assignAffiliateTier,
   chargeAffiliateTierFee,
+  getAffiliate,
   impersonateAffiliate,
   reactivateAffiliateSubscription,
   recheckAffiliateDomain,
   type AffiliateDomainRow,
   approveAffiliateDomainPayments,
   removeAffiliateDomain,
+  releaseAffiliateUserHold,
   resendAffiliateInvite,
   type AffiliateDetail,
   type AffiliateDomainStatus,
@@ -232,9 +234,31 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
               <div className="min-w-0 break-words">
                 <p className="font-medium text-ink">{u.name}</p>
                 <p className="text-theme-xs text-ink-muted">{u.email}</p>
+                {u.actions_held_until && (
+                  <p className="text-theme-xs text-warning-ink">
+                    Password reset: bank changes wait until {formatDateTime(u.actions_held_until)}. End it early only after
+                    they confirm on their registered WhatsApp number.
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <StatusText severity={u.invite_pending ? "warn" : "success"}>{u.invite_pending ? "Invite pending" : "Active"}</StatusText>
+                {u.actions_held_until && (
+                  <Button
+                    type="button"
+                    size="small"
+                    variant="outlined"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      run(`release-${u.id}`, async () => {
+                        notify.success((await releaseAffiliateUserHold(r.id, u.id)).message);
+                        onChanged(await getAffiliate(r.id));
+                      })
+                    }
+                  >
+                    End the wait
+                  </Button>
+                )}
                 {/* ADR-058 2026-11-12 addendum: the invite until a password is set, a reset link after. */}
                 {u.is_active && (
                   <Button
@@ -378,7 +402,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
         <h3 className="mb-1 text-sm font-semibold text-ink">Impersonate</h3>
         <p className="mb-3 text-theme-xs text-ink-muted">
           Opens the affiliate&apos;s partner portal in a new tab, signed in as one of their users, for up to 60 minutes.
-          Your name is recorded. End the session from the banner in the portal, or from the list at the bottom of the
+          Your name is recorded, and you cannot change their bank account. End the session from the banner in the portal, or from the list at the bottom of the
           Affiliates page.
         </p>
         <div className="flex flex-wrap items-end gap-3">

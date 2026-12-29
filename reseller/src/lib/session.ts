@@ -1,11 +1,11 @@
 /**
  * What the browser remembers about the signed-in account.
  *
- * ADR-159 decision 2: a reseller's token is in a cookie no script can read, so
+ * ADR-159 decision 2: the sign-in token is in a cookie no script can read, so
  * its record holds no token (`token: ""`) and sits in `localStorage`, shared by
- * every tab. An affiliate, and an admin impersonating one, still carry a bearer
- * token, which stays in this tab's `sessionStorage` (ADR-009). This tab's own
- * record wins over the shared one.
+ * every tab. An admin impersonating an affiliate carries a bearer token, which
+ * stays in this tab's `sessionStorage` (ADR-009). This tab's own record wins
+ * over the shared one.
  */
 
 import type { AffiliateSessionPayload } from "@/lib/auth";

@@ -3,7 +3,7 @@ import { clearClientSession, getClientSession } from "@/lib/session";
 
 /**
  * Ends the sign-in on the API, then here. The browser calls the API itself:
- * only it holds a reseller's cookie (ADR-159). Best effort on the API side, so
+ * only it holds the sign-in cookie (ADR-159). Best effort on the API side, so
  * a dead connection still signs this browser out.
  * @returns false when the gate cookie could not be cleared, which would send the next visit back in
  */

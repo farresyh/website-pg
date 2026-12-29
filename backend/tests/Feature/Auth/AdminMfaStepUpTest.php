@@ -43,6 +43,7 @@ class AdminMfaStepUpTest extends TestCase
             'PATCH api/withdrawals/{withdrawal}/approve mfa.stepup',
             'POST api/accounting/settlements/transactions/{chipSettledTransaction}/recheck mfa.stepup',
             'POST api/admin-users mfa.stepup',
+            'POST api/affiliates/{affiliate}/users/{affiliateUser}/release-hold mfa.stepup',
             'POST api/mfa/recovery-codes mfa.stepup',
             'POST api/middleware/suppliers mfa.stepup',
             'POST api/orders/{order}/credentials/reveal mfa.stepup',

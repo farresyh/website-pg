@@ -291,24 +291,13 @@ export function getProfile(token: string) {
   return apiFetch<AffiliateProfile>("/api/affiliate/profile", { token });
 }
 
-export function updateProfile(
-  token: string,
-  body: Partial<
-    Pick<
-      AffiliateProfile,
-      | "contact_name"
-      | "phone"
-      | "bank_name"
-      | "bank_account_no"
-      | "bank_account_holder"
-    >
-  >,
-) {
-  return apiFetch<AffiliateProfile>("/api/affiliate/profile", {
-    method: "PUT",
-    token,
-    body,
-  });
+export function updateContact(token: string, body: { contact_name: string; phone: string }) {
+  return apiFetch<AffiliateProfile>("/api/affiliate/profile", { method: "PUT", token, body });
+}
+
+/** The API answers `email_code_required` first; the shell's dialog takes the code and sends this again (ADR-159). */
+export function updateBankDetails(token: string, body: { bank_name: string; bank_account_no: string; bank_account_holder: string }) {
+  return apiFetch<AffiliateProfile>("/api/affiliate/profile/bank", { method: "PUT", token, body });
 }
 
 export function getWithdrawals(token: string) {

@@ -21,7 +21,7 @@ export const SESSION_COOKIE_NAME = "kerox_reseller_session";
  * response happened to be non-null.
  */
 export interface AffiliateSessionPayload {
-  /** Empty for a reseller: its sign-in is in a cookie (ADR-159). */
+  /** Empty for a normal sign-in, which is in a cookie (ADR-159); an impersonation's bearer token otherwise. */
   token: string;
   affiliate_user_id: number;
   owner_type: "affiliate" | "reseller";

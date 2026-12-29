@@ -104,6 +104,8 @@ Route::middleware('admin.role:super_admin')->group(function () {
         // Staff logins + the set-password invite (58a's AffiliateInviteService).
         Route::post('/{affiliate}/users', [AffiliateController::class, 'storeUser']);
         Route::post('/{affiliate}/users/{affiliateUser}/resend-invite', [AffiliateController::class, 'resendInvite']);
+        // ADR-159 decision 8: end the 24-hour wait after a password reset early.
+        Route::post('/{affiliate}/users/{affiliateUser}/release-hold', [AffiliateController::class, 'releaseHold'])->middleware(['admin.role:super_admin', 'mfa.stepup']);
 
         // RES-4 impersonation.
         Route::post('/{affiliate}/impersonate', [AffiliateImpersonationController::class, 'store']);

@@ -38,9 +38,9 @@ reseller-guard endpoint, not just a hidden nav tab.
   `admin/`'s — this app physically cannot render an admin screen (ADR-059
   decision 1).
 - **Browser calls Laravel directly** (ADR-009; the admin has used a cookie session instead since ADR-121):
-  an affiliate's bearer token lives in `sessionStorage`; a reseller's sign-in is a
-  cookie scripts cannot read, so its `session.token` is `""` and `lib/api-client.ts`
-  sends the cookie (ADR-159, `lib/session.ts`). A
+  the sign-in is a cookie scripts cannot read, so `session.token` is `""` and
+  `lib/api-client.ts` sends the cookie (ADR-159, `lib/session.ts`); only an admin
+  impersonating an affiliate carries a bearer token, in `sessionStorage`. A
   presence-only httpOnly cookie drives `proxy.ts`'s optimistic redirect
   (never a security boundary — Laravel enforces on every request).
 - **Mirror `admin/`'s conventions** — `useClientSession()` (the
@@ -73,7 +73,7 @@ reseller-guard endpoint, not just a hidden nav tab.
 ## Env
 
 - `NEXT_PUBLIC_API_URL` — Laravel backend base URL (e.g.
-  `https://kedairuncit-backend.test`). To sign in as a reseller locally use
+  `https://kedairuncit-backend.test`). To sign in locally use
   `http://localhost:8000`: the browser sends the sign-in cookie only to the same site.
 - `NEXT_PUBLIC_PRIMEUI_LICENSE_KEY` — the founder's free PrimeUI
   "Community" tier key (same value as `admin/`; verification runs

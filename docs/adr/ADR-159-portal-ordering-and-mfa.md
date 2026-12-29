@@ -1,6 +1,6 @@
 # ADR-159: Ordering in the reseller portal, with an emailed code on the actions that spend or give access
 
-> **Standing (2026-12-28):** In force; being built in the order below. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-29):** In force; the 2026-12-29 addendum covers affiliates (step 5). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted, 2026-12-28. Grilled with the founder in three rounds and stress-tested against code and read-only production counts the same day. PRD §16 items 239 and 236. Reopens [ADR-076](./ADR-076-reseller-bot-v2.md) PR-G decision 2 (no ordering in the portal) and the MFA descope of [ADR-059](./ADR-059-reseller-portal.md) and [ADR-019](./ADR-019-second-pass-resilience-security-audit.md). A first draft of this file proposed an authenticator app and a 12-hour sign-in; the founder chose an emailed code and a two-day sign-in, and nothing of the draft was built.
 
@@ -88,3 +88,18 @@ Ordering stayed out of the portal while every reseller was made by an admin. Sig
 ### 2026-12-28 addendum — the founder tells the resellers in person
 
 Replaces decision 18. There are five resellers, so the founder messages each one on WhatsApp after ordering opens. No portal announcement, email or group message is built or sent. The partner docs say that the portal takes orders.
+
+### 2026-12-29 addendum — step 5: affiliates
+
+**Context.** Step 5 said "withdrawals and bank details". An affiliate cannot ask for a withdrawal: the platform opens the payout ticket on the 1st and copies the saved bank details ([ADR-132](./ADR-132-affiliate-monthly-auto-payout.md)). So the bank details are the one place where a stolen login moves money.
+
+**Decision (founder, 2026-12-29).**
+1. **Sign-in:** decisions 1 and 2 apply to affiliates unchanged. A bearer sign-in opened before the change works until its 12 hours end, and it needs the code too.
+2. **The code covers the payout bank details only,** every time, like an API key. Contact name and phone, prices, the store's look and domains need none.
+3. **The bank details have their own form and route,** `PUT /api/affiliate/profile/bank`. The contact route refuses the three bank fields instead of ignoring them, so an old open page says to reload and nothing looks saved when it was not.
+4. **After a password reset, bank changes wait 24 hours** (decisions 8 and 9). A super admin can end the wait on the affiliate's Manage dialog, behind MFA step-up.
+5. **An admin impersonating the login cannot change the bank details or ask for a code,** whatever the reason. The refusal comes before the code, so impersonating never emails the affiliate one. This narrows RES-4 ([ADR-058](./ADR-058-reseller-authentication-admin-reseller.md)).
+
+**Accepted.** A thief with both the password and the mailbox can change the bank details after the wait. The affiliate's logins, its contact email and the admins are told of the reset and of the change, and the Withdrawals page flags a ticket whose details differ from the last approved payout.
+
+**Kept.** `affiliate_bank_changes.impersonation_session_id` stays, and the service still records it, in case another route ever reaches that writer.

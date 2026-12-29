@@ -17,7 +17,7 @@ use function Illuminate\Support\defer;
 
 /**
  * ADR-159 decisions 3 to 9: the emailed code a portal sign-in answers before it
- * spends balance or gives access, and the wait after a password reset. The only
+ * spends balance, gives access or moves a payout, and the wait after a password reset. The only
  * writer of `email_code_at`, `fresh_code_at` and `actions_held_until`;
  * `RequirePortalEmailCode` puts it in front of a route.
  */
@@ -25,7 +25,7 @@ final class PortalEmailCheck
 {
     private const MAX_SENDS_PER_HOUR = 5;
 
-    /** How long an accepted code waits for the key or webhook change it was asked for. */
+    /** How long an accepted code waits for the change it was asked for. */
     private const FRESH_MINUTES = 10;
 
     private const HOLD_HOURS = 24;
@@ -46,6 +46,7 @@ final class PortalEmailCheck
                 'name' => $user->name,
                 'code' => $code,
                 'minutes' => OneTimeCode::EXPIRY_MINUTES,
+                'isAffiliate' => $user->owner_type === AccountOwnerType::Affiliate,
             ]);
 
             return true;
@@ -69,7 +70,7 @@ final class PortalEmailCheck
         return $signIn->getAttribute('email_code_at') !== null;
     }
 
-    /** Decision 3, a key or webhook: take the unspent code; two calls at once cannot share it. */
+    /** Decision 3, a key, webhook or bank account: take the unspent code; two calls at once cannot share it. */
     public function spend(PersonalAccessToken $signIn): bool
     {
         return PersonalAccessToken::query()
@@ -89,7 +90,7 @@ final class PortalEmailCheck
         return $user->actions_held_until?->isFuture() ? $user->actions_held_until : null;
     }
 
-    /** Decisions 8 and 9: a reseller login whose existing password was just replaced. */
+    /** Decisions 8 and 9: a portal login whose existing password was just replaced. */
     public function holdAfterReset(AffiliateUser $user): void
     {
         $until = now()->addHours(self::HOLD_HOURS);
@@ -103,12 +104,14 @@ final class PortalEmailCheck
 
     private function tellOfReset(AffiliateUser $user, Carbon $until): void
     {
-        $business = $user->ownerBusinessName() ?? 'A reseller';
+        $isAffiliate = $user->owner_type === AccountOwnerType::Affiliate;
+        $business = $user->ownerBusinessName() ?? ($isAffiliate ? 'An affiliate' : 'A reseller');
 
-        foreach (array_unique(array_filter([$user->email, $user->resellerOwner()?->email])) as $email) {
+        foreach (array_unique(array_filter([$user->email, $user->resellerOwner()?->email, $user->affiliateOwner()?->email])) as $email) {
             try {
                 $this->mailer->sendView($email, 'Your partner portal password was changed', 'emails.portal-password-changed', [
                     'business' => $business,
+                    'isAffiliate' => $isAffiliate,
                     'until' => $until->copy()->timezone('Asia/Kuala_Lumpur')->format('j M Y, g:i A'),
                 ]);
             } catch (MailSendException $e) {
@@ -117,8 +120,8 @@ final class PortalEmailCheck
         }
 
         $this->alerter->alert(
-            'Reseller password reset',
-            "{$business} set a new portal password. Portal orders, new API keys and webhook changes wait 24 hours. If they ask to end the wait, confirm on their registered WhatsApp number first.",
+            $isAffiliate ? 'Affiliate password reset' : 'Reseller password reset',
+            "{$business} set a new portal password. ".($isAffiliate ? 'Changes to their payout bank details' : 'Portal orders, new API keys and webhook changes').' wait 24 hours. If they ask to end the wait, confirm on their registered WhatsApp number first.',
             'Security',
         );
     }

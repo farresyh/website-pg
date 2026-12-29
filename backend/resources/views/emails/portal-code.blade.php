@@ -1,7 +1,7 @@
 <x-mail::message>
 # Your partner portal code
 
-Hi {{ $name }}, use this code to place your order, or to change your API key or webhook:
+Hi {{ $name }}, use this code to {{ $isAffiliate ? 'change your payout bank details' : 'place your order, or to change your API key or webhook' }}:
 
 <x-mail::panel>
 <div style="font-size: 24px; text-align: center; letter-spacing: 4px; font-weight: bold;">
