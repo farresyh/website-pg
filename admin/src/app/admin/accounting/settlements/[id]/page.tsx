@@ -59,6 +59,7 @@ export default function PaymentSettlementDetailPage() {
   const [waiting, setWaiting] = useState({ total: 0, lastPage: 1 });
   const [waitingPage, setWaitingPage] = useState(1);
   const [settledButUnpaid, setSettledButUnpaid] = useState<number[]>([]);
+  const [settledTwice, setSettledTwice] = useState<number[]>([]);
   const [rechecking, setRechecking] = useState<number | null>(null);
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(1);
@@ -81,6 +82,7 @@ export default function PaymentSettlementDetailPage() {
         setPaidButNotSettled(res.paid_but_not_settled);
         setWaiting({ total: res.paid_but_not_settled_total, lastPage: res.paid_but_not_settled_last_page });
         setSettledButUnpaid(res.settled_but_unpaid);
+        setSettledTwice(res.settled_twice);
       })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load this settlement."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -257,6 +259,10 @@ export default function PaymentSettlementDetailPage() {
                                 {rechecking === t.id ? "Checking…" : `Re-check with ${gatewayName}`}
                               </Button>
                             </div>
+                          ) : settledTwice.includes(t.id) ? (
+                            <Tag severity="danger">
+                              {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — settled twice
+                            </Tag>
                           ) : grossMismatch ? (
                             <Tag severity="danger">
                               {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — ours {formatCharge(t.local_charge_minor ?? 0, t.local_charge_currency ?? "MYR")} vs gateway {formatCharge(t.charge_amount_minor ?? t.amount_sen, t.charge_currency)}

@@ -126,6 +126,18 @@ class SettledTransaction extends Model
     }
 
     /**
+     * ADR-022 2026-12-29 addendum, decision 2: rows whose order, membership or
+     * top-up has another settled row, in this settlement or an earlier one.
+     */
+    public function scopeSettledTwice(Builder $query): Builder
+    {
+        return $query->whereNotNull('chip_settled_transactions.matched_id')->whereExists(fn ($q) => $q->from('chip_settled_transactions as other')
+            ->whereColumn('other.matched_type', 'chip_settled_transactions.matched_type')
+            ->whereColumn('other.matched_id', 'chip_settled_transactions.matched_id')
+            ->whereColumn('other.id', '!=', 'chip_settled_transactions.id'));
+    }
+
+    /**
      * ADR-022 2026-12-10 addendum, decision 13: a row belongs to the range its
      * `settled_on` (the bank statement's KL date) falls in, so the books and
      * every report date a settled difference the same way.

@@ -75,6 +75,8 @@ class PaymentSettlementController extends Controller
             'paid_but_not_settled_total' => $waiting['total'],
             'paid_but_not_settled_last_page' => $waiting['last_page'],
             'settled_but_unpaid' => $this->reconciliation->settledButUnpaid($settlement),
+            // ADR-022 2026-12-29 addendum: rows whose payment another settled row already covers.
+            'settled_twice' => $settlement->transactions()->settledTwice()->orderBy('id')->pluck('id'),
         ]);
     }
 

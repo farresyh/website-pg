@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
 use Tests\Support\SettlementFixture;
 use Tests\TestCase;
 
@@ -234,6 +235,47 @@ class SettlementReconciliationServiceTest extends TestCase
 
         $this->assertSame(1, $outcome['newly_matched']);
         $this->assertSame('variance', $outcome['settlement']->fresh()->status);
+    }
+
+    private function settlementOf(string $day, string ...$charges): ParsedSettlementFile
+    {
+        $rows = array_map(fn (string $id) => new ParsedSettlementTransaction(transactionId: $id, paymentRef: 'request-1', referenceCode: 'PG-HP1', amountSen: 1100, feeSen: 21, netAmountSen: 1079, acquirer: 'x', settledOn: Carbon::parse($day), charged: Charge::myr(1100)), array_values($charges));
+        $n = count($rows);
+
+        return new ParsedSettlementFile(dateFrom: Carbon::parse($day), dateTo: Carbon::parse($day), fileGrossSen: 1100 * $n, fileFeeSen: 21 * $n, fileNetSen: 1079 * $n, transactions: $rows);
+    }
+
+    /** ADR-022 2026-12-29 addendum, decision 2: the money adds up, yet one payment arrived twice. */
+    public function test_a_payment_settled_twice_in_one_file_is_variance_and_named(): void
+    {
+        $this->hitPayOrder();
+
+        $settlement = $this->service()->record('hitpay', $this->settlementOf('2026-09-09', 'charge-1', 'charge-2'), ['original_filename' => 'a.json'], null)['settlement']->fresh();
+
+        $this->assertSame('variance', $settlement->status);
+        $this->assertCount(2, $settlement->transactions()->settledTwice()->get());
+    }
+
+    public function test_a_payment_settled_again_in_a_later_file_is_variance_and_leaves_the_first_as_it_was(): void
+    {
+        $this->hitPayOrder();
+        $record = fn (string $day, string $charge) => $this->service()->record('hitpay', $this->settlementOf($day, $charge), ['original_filename' => "{$charge}.json"], null)['settlement'];
+
+        $first = $record('2026-09-09', 'charge-1');
+        $this->assertSame('matched', $first->fresh()->status);
+        $second = $record('2026-10-10', 'charge-2');
+
+        $this->assertSame(['matched', 'variance'], [$first->fresh()->status, $second->fresh()->status]);
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        $this->getJson("/api/accounting/settlements/{$second->id}")->assertOk()->assertJsonPath('settled_twice', $second->transactions()->pluck('id')->all());
+    }
+
+    /** Rows that match nothing share an empty match; they are unmatched, never "settled twice". */
+    public function test_unmatched_rows_are_not_called_settled_twice(): void
+    {
+        $settlement = $this->service()->record('hitpay', $this->settlementOf('2026-09-09', 'charge-1', 'charge-2'), ['original_filename' => 'a.json'], null)['settlement'];
+
+        $this->assertSame(0, $settlement->transactions()->settledTwice()->count());
     }
 
     /** The core's duplicate check is per gateway: the same payout recorded twice is refused and adds nothing. */
