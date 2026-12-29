@@ -32,6 +32,9 @@ final class ChartOfAccounts
 
     public const EXPENSE = 'expense';
 
+    /** Where `CloseJournal` posts the change in the gap. */
+    public const SUSPENSE = 'reconciliation_difference';
+
     /** key => [type, default code, default name]. Codes are plain numbers by type; the accountant's own are set from the panel. */
     public const ACCOUNTS = [
         'bank' => [self::ASSET, '1000', 'Bank'],
@@ -50,6 +53,8 @@ final class ChartOfAccounts
         'kol_fees_payable' => [self::LIABILITY, '2600', 'KOL fees payable'],
         'pekanclip_fees_payable' => [self::LIABILITY, '2610', 'PekanClip fees payable'],
         'director_loan' => [self::LIABILITY, '2900', 'Director loan'],
+        // 2026-12-29 second addendum: a difference nobody has explained is a question, never profit. A shortage reads negative.
+        self::SUSPENSE => [self::LIABILITY, '2990', 'Unexplained difference (suspense)'],
 
         'share_capital' => [self::EQUITY, '3000', 'Share capital'],
         'retained_earnings' => [self::EQUITY, '3100', 'Retained earnings'],
@@ -78,7 +83,6 @@ final class ChartOfAccounts
         'professional_fees' => [self::EXPENSE, '6400', 'Professional fees'],
         'salary' => [self::EXPENSE, '6500', 'Salary'],
         'other_expenses' => [self::EXPENSE, '6900', 'Other'],
-        'reconciliation_difference' => [self::EXPENSE, '6990', 'Reconciliation difference'],
     ];
 
     /** `bank.2` → `bank`; throws on a key no account owns. */

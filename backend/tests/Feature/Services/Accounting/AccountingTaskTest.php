@@ -42,8 +42,8 @@ class AccountingTaskTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->proveBankStatements(2026, 9);
         Storage::fake(config('filesystems.accounting_disk'));
+        $this->proveBankStatements(2026, 9);
         Carbon::setTestNow('2026-10-05 10:00:00');
         config(['accounting.request_limits' => ['orders' => 0, 'export_rows' => 0, 'statement_lines' => 0]]);
         Sanctum::actingAs($this->admin = AdminUser::factory()->superAdmin()->create());
@@ -67,7 +67,7 @@ class AccountingTaskTest extends TestCase
         return [
             'year' => 2026, 'month' => 9,
             'lines' => [['budget_envelope_id' => BudgetEnvelope::query()->where('name', 'Capital Rolling')->value('id'), 'amount_sen' => $sen]],
-            'cash_balances' => [['cash_account_id' => CashAccount::query()->value('id'), 'balance_sen' => 0]],
+            'cash_balances' => [$this->statement(CashAccount::query()->value('id'), 0)],
             'gap_note' => 'CHIP payout lands in October',
             'figures_key' => app(MonthCloseService::class)->preview(2026, 9)['figures_key'],
         ];

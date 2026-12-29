@@ -304,11 +304,14 @@ final class SettlementReconciliationService
         // was misleading — the detail screen's own per-row Tag colors
         // (unmatched/mismatch/clean) tell them apart for the founder,
         // `status` itself just needs to say "something needs a look."
+        // ADR-022 2026-12-29 addendum, decision 2: the same payment settled again is money that is not ours to keep.
+        $settledTwice = $settlement->transactions()->settledTwice()->exists();
+
         $settlement->update([
             'matched_gross_sen' => $matchedGross,
             'matched_fee_sen' => $matchedFee,
             'matched_net_sen' => $matchedGross - $matchedFee,
-            'status' => $hasGrossMismatch || $newlyUnmatched > 0 || $fileDoesNotAddUp ? 'variance' : 'matched',
+            'status' => $settledTwice || $hasGrossMismatch || $newlyUnmatched > 0 || $fileDoesNotAddUp ? 'variance' : 'matched',
         ]);
 
         return [

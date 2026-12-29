@@ -86,6 +86,21 @@ export interface CashBalance {
   cash_account_id: number;
   name: string;
   balance_sen: number;
+  /** The bank statement's other figures; absent on a month closed before ADR-083's 2026-12-29 second addendum. */
+  opening_sen?: number;
+  in_sen?: number;
+  out_sen?: number;
+}
+
+/** An active cash account as the close asks for it. */
+export interface CloseCashAccount {
+  id: number;
+  name: string;
+  /** What it held at the last close; null when that close did not have it. */
+  last_balance_sen: number | null;
+  /** The evidence id of this account's statement for the month. */
+  statement_id: number;
+  has_statement_file: boolean;
 }
 
 /** ADR-083 2026-10-10 addendum, decisions 9–14 — one month's close, or its preview. */
@@ -145,7 +160,7 @@ export interface MonthClose {
     pack: MonthEndPack | null;
   } | null;
   envelopes: { id: number; name: string }[];
-  cash_accounts: { id: number; name: string }[];
+  cash_accounts: CloseCashAccount[];
   /** ADR-083 2026-11-25 addendum, decision 5: records that moved real money with no proof; the month can't close while any is listed. */
   proof_gaps: ProofGap[];
   /** ADR-022 2026-12-10 addendum, decision 4a: payouts created by the month end and not recorded yet; the close waits for them. */
@@ -193,7 +208,7 @@ export interface CloseMonthValues {
   year: number;
   month: number;
   lines: { budget_envelope_id: number; amount_sen: number }[];
-  cash_balances: { cash_account_id: number; balance_sen: number }[];
+  cash_balances: { cash_account_id: number; opening_sen: number; in_sen: number; out_sen: number; balance_sen: number }[];
   gap_note: string | null;
   /** From the MonthClose on screen: the backend refuses a close when its figures have changed since. */
   figures_key: string;

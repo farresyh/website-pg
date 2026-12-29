@@ -8,6 +8,7 @@ use App\Models\CashAccount;
 use App\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
@@ -24,6 +25,7 @@ class MonthCloseControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake(config('filesystems.accounting_disk'));
         $this->proveBankStatements(2026, 9);
         Carbon::setTestNow('2026-10-05 10:00:00');
     }
@@ -42,7 +44,7 @@ class MonthCloseControllerTest extends TestCase
             'year' => 2026,
             'month' => 9,
             'lines' => [['budget_envelope_id' => $rolling->id, 'amount_sen' => $allocateSen]],
-            'cash_balances' => [['cash_account_id' => CashAccount::query()->value('id'), 'balance_sen' => 0]],
+            'cash_balances' => [$this->statement(CashAccount::query()->value('id'), 0)],
             'gap_note' => 'CHIP payout lands in October',
             'figures_key' => $this->getJson('/api/accounting/month-close?year=2026&month=9')->json('figures_key'),
         ];

@@ -18,11 +18,21 @@ test("every tracking vendor's hosts are in the matching directive", () => {
     for (const host of hosts.script) assert.ok(directive(prod, "script-src").includes(host), `${vendor} script ${host}`);
     for (const host of hosts.connect) assert.ok(directive(prod, "connect-src").includes(host), `${vendor} connect ${host}`);
     for (const host of hosts.img) assert.ok(directive(prod, "img-src").includes(host), `${vendor} img ${host}`);
+    for (const host of hosts.form ?? []) {
+      assert.ok(directive(prod, "form-action").includes(host), `${vendor} form ${host}`);
+      assert.ok(directive(prod, "frame-src").includes(host), `${vendor} frame ${host}`);
+    }
   }
 });
 
 test("Meta's pixel endpoint is allowed (it was blocked before ADR-151)", () => {
   assert.ok(directive(prod, "img-src").includes("https://www.facebook.com"));
+});
+
+// Chrome posts each event as a form into a hidden iframe; blocked, it was lost with no other sign.
+test("Meta's form post is allowed, and nothing else is", () => {
+  assert.deepEqual(directive(prod, "form-action"), ["'self'", "https://www.facebook.com"]);
+  assert.deepEqual(directive(prod, "frame-src"), ["https://challenges.cloudflare.com", "https://www.facebook.com"]);
 });
 
 test("the API origin is reachable and eval is dev-only", () => {

@@ -15,6 +15,7 @@ use App\Models\SupplierTransfer;
 use App\Models\Voucher;
 use App\Services\Accounting\BudgetEnvelopeService;
 use App\Services\Accounting\CashPositionService;
+use App\Services\Accounting\ClosedMonthCheck;
 use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
@@ -51,6 +52,7 @@ class MonthCloseServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake(config('filesystems.accounting_disk'));
         $this->proveBankStatements(2026, 9);
         $this->proveBankStatements(2026, 10);
         Carbon::setTestNow('2026-11-05 10:00:00');
@@ -72,7 +74,7 @@ class MonthCloseServiceTest extends TestCase
 
     private function cash(int $sen): array
     {
-        return [['cash_account_id' => CashAccount::query()->value('id'), 'balance_sen' => $sen]];
+        return [$this->statement(CashAccount::query()->value('id'), $sen)];
     }
 
     private function deliveredOrder(int $selling, string $paidAt, array $attributes = []): Order
@@ -110,7 +112,6 @@ class MonthCloseServiceTest extends TestCase
     public function test_cash_equation_balances_to_zero_across_every_module(): void
     {
         // Every money record carries its proof, or the close is refused (ADR-083 2026-11-25 addendum).
-        Storage::fake(config('filesystems.accounting_disk'));
         $receipt = fn () => UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf');
         $envelopes = new BudgetEnvelopeService;
         $envelopes->post(EnvelopePostingType::Funding, [['budget_envelope_id' => $this->capital->id, 'amount_sen' => 100000]], '2026-09-15', 'loan', $this->admin->id, counterparty: PaidFrom::directors()[0], fundType: FundType::Loan, receipt: $receipt());
@@ -262,13 +263,13 @@ class MonthCloseServiceTest extends TestCase
         // ...but the close recomputes, so it can't allocate a stale figure.
         $this->assertRejected('lines', fn () => $this->close(2026, 10, 2000));
 
-        $this->closes()->checkClosedMonths();
+        app(ClosedMonthCheck::class)->run();
         $alerter->shouldHaveReceived('alert')->once()->withArgs(fn (string $context, string $message, string $area) => str_contains($message, 'September 2026') && str_contains($message, 'RM3.00') && $area === 'Accounting');
         $this->assertSame(300, $this->closes()->preview(2026, 10)['prior_adjustment_sen']);
         $this->assertSame(300, $this->closes()->preview(2026, 9)['close']['drift_sen']);
 
         // A second check with nothing new moved stays quiet.
-        $this->closes()->checkClosedMonths();
+        app(ClosedMonthCheck::class)->run();
         $alerter->shouldHaveReceived('alert')->once();
 
         $october = $this->close(2026, 10, 2300);
@@ -343,7 +344,7 @@ class MonthCloseServiceTest extends TestCase
 
         $this->assertRejected('cash_balances', fn () => $this->close(2026, 9, 0));
 
-        $close = $this->closes()->close(2026, 9, [], [...$this->cash(40), ['cash_account_id' => $bank->id, 'balance_sen' => 60]], null, $this->admin->id);
+        $close = $this->closes()->close(2026, 9, [], [...$this->cash(40), $this->statement($bank->id, 60)], null, $this->admin->id);
 
         $this->assertSame(['Held by Farres (mixed)', 'LWF Maybank'], array_column($close->cash_balances, 'name'));
         $this->assertSame(100, CashPositionService::gapSen($close->equation, 100));

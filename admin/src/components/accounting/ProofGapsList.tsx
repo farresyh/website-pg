@@ -79,7 +79,7 @@ function GapRow({ gap, onAdded }: { gap: ProofGap; onAdded: () => Promise<void> 
           </div>
           <div>
             <Label htmlFor={`${id}_note`}>Or: why there is none</Label>
-            <Textarea id={`${id}_note`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} disabled={file !== null} placeholder={isStatement ? "e.g. No movement and no balance this month; the bank issued no statement." : "e.g. Paid by card; the vendor issues no receipt. See the bank statement."} />
+            <Textarea id={`${id}_note`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} disabled={file !== null} placeholder={isStatement ? "Only for an account with no money and no movement this month." : "e.g. Paid by card; the vendor issues no receipt. See the bank statement."} />
           </div>
           <div className="flex gap-2 sm:col-span-2">
             <Button type="submit" size="small" disabled={!ready || busy}>{busy ? "Saving…" : "Save proof"}</Button>

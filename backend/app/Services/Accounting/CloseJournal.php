@@ -21,9 +21,9 @@ use Illuminate\Validation\ValidationException;
  * A balance-sheet account posts its movement: its balance at this close
  * minus the sum of every earlier journal's lines for it (the books start at
  * zero in September 2026, decision 25). A profit-and-loss account posts the
- * month's figure. Whatever is left over goes to the reconciliation
- * difference, and it must equal the change in the close's gap; the close
- * refuses otherwise (decision 28).
+ * month's figure. Whatever is left over goes to suspense on the balance sheet
+ * (2026-12-29 second addendum), never to profit, and it must equal the change
+ * in the close's gap; the close refuses otherwise (decision 28).
  *
  * A row: account (a `ChartOfAccounts` key), ref (which counterparty inside
  * the account, so its movement is tracked per supplier, campaign or
@@ -134,24 +134,36 @@ final class CloseJournal
      */
     public function freeze(AccountingPeriodClose $close): void
     {
+        $lines = $this->checked($close);
+        $close->update(['journal' => $lines]);
+        $this->built[$close->id] = ['lines' => $lines, 'retro' => false, 'warning' => null];
+    }
+
+    /**
+     * The lines `freeze()` stores, once both guards pass. Writes nothing.
+     *
+     * @return list<array{account: string, ref: ?string, memo: string, debit_sen: int, credit_sen: int}>
+     */
+    public function checked(AccountingPeriodClose $close): array
+    {
         $built = $this->build($close);
         if ($built['mismatch_sen'] !== 0) {
             throw ValidationException::withMessages(['journal' => [sprintf(
-                'The accountant\'s journal is out by RM%s against the cash equation. This is a system fault, not a figure to fix: tell the developer. Nothing was closed.',
+                'The accountant\'s journal is out by RM%s against the cash equation. This is a system fault, not a figure to fix: tell the developer. Nothing was saved.',
                 number_format(abs($built['mismatch_sen']) / 100, 2),
             )]]);
         }
         // ADR-083 2026-12-29 addendum, decision 4: the profit the accountant reads is the one the page shows.
-        $journalNet = array_sum(array_map(fn (array $r) => ChartOfAccounts::isBalanceSheet($r['account']) || $r['account'] === 'reconciliation_difference' ? 0 : $r['credit_sen'] - $r['debit_sen'], $built['lines']));
+        $journalNet = array_sum(array_map(fn (array $r) => ChartOfAccounts::isBalanceSheet($r['account']) ? 0 : $r['credit_sen'] - $r['debit_sen'], $built['lines']));
         $net = MonthlyAccountingSummaryService::netProfit($close->profit_lines);
         if ($journalNet !== $net) {
             throw ValidationException::withMessages(['journal' => [sprintf(
-                'The accountant\'s journal and the Monthly Summary disagree on the month\'s profit by RM%s. This is a system fault, not a figure to fix: tell the developer. Nothing was closed.',
+                'The accountant\'s journal and the Monthly Summary disagree on the month\'s profit by RM%s. This is a system fault, not a figure to fix: tell the developer. Nothing was saved.',
                 number_format(abs($journalNet - $net) / 100, 2),
             )]]);
         }
-        $close->update(['journal' => $built['lines']]);
-        $this->built[$close->id] = ['lines' => $built['lines'], 'retro' => false, 'warning' => null];
+
+        return $built['lines'];
     }
 
     /**
@@ -174,7 +186,7 @@ final class CloseJournal
             'lines' => $built['lines'],
             'retro' => true,
             'warning' => $built['mismatch_sen'] === 0 ? null : sprintf(
-                'Built after the close: its reconciliation difference is RM%s away from the change in the gap.',
+                'Built after the close: its unexplained difference is RM%s away from the change in the gap.',
                 number_format(abs($built['mismatch_sen']) / 100, 2),
             ),
         ];
@@ -192,7 +204,8 @@ final class CloseJournal
         $opening = [];
         foreach ($earlier as $previous) {
             foreach ($this->for($previous)['lines'] as $row) {
-                if (ChartOfAccounts::isBalanceSheet($row['account'])) {
+                // Suspense is posted below as the month's own movement, so it has no balance to subtract here.
+                if (ChartOfAccounts::isBalanceSheet($row['account']) && $row['account'] !== ChartOfAccounts::SUSPENSE) {
                     $key = $row['account'].'|'.$row['ref'];
                     $opening[$key] = ['account' => $row['account'], 'ref' => $row['ref'], 'memo' => $row['memo'], 'sen' => ($opening[$key]['sen'] ?? 0) + $row['debit_sen'] - $row['credit_sen']];
                 }
@@ -214,7 +227,7 @@ final class CloseJournal
         $rows = array_values(array_filter($rows));
         $residual = array_sum(array_map(fn (array $r) => $r['debit_sen'] - $r['credit_sen'], $rows));
         $gapChange = $close->gap_sen - (int) ($earlier->last()?->gap_sen ?? 0);
-        $rows = array_values(array_filter([...$rows, self::row('reconciliation_difference', null, 'Change in the unexplained difference', -$residual)]));
+        $rows = array_values(array_filter([...$rows, self::row(ChartOfAccounts::SUSPENSE, null, 'Change in the unexplained difference', -$residual)]));
 
         return ['lines' => $rows, 'mismatch_sen' => $residual - $gapChange];
     }

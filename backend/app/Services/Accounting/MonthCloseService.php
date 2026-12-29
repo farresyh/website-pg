@@ -4,10 +4,8 @@ namespace App\Services\Accounting;
 
 use App\Models\AccountingPeriodClose;
 use App\Models\BudgetEnvelope;
-use App\Models\CashAccount;
 use App\Models\GatewayPayout;
 use App\Models\PaymentSettlement;
-use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Rebate\RebateMonthService;
@@ -49,6 +47,7 @@ final class MonthCloseService
         private readonly CloseJournal $journal,
         private readonly GatewayPayoutSyncService $payouts,
         private readonly SettlementCoverage $coverage,
+        private readonly StatementFigures $statements,
     ) {}
 
     /**
@@ -115,7 +114,7 @@ final class MonthCloseService
             'expenses_after_profit_sen' => $lines['operating_profit_sen'] - $net,
             'net_sen' => $net,
             'position' => $position = $close?->equation ?? $this->position->asOf($year, $month, $allocate),
-            // ADR-083 2026-12-29 addendum, decision 2: the part of the gap that is new is what reaches the profit and loss.
+            // ADR-083 2026-12-29 addendum, decision 2: the part of the gap that is new is what this close posts to suspense.
             'previous_gap_sen' => $previousGap = $this->previousGapSen($year, $month),
             // ADR-022 2026-12-04 addendum, decision 24: the Cash Equation table renders whatever assets the position has, with these labels.
             'asset_labels' => collect(array_keys($position['assets'] ?? []))->mapWithKeys(fn (string $key) => [$key => MonthEndPackLabels::position($key)]),
@@ -134,13 +133,13 @@ final class MonthCloseService
                 'pack' => $this->packs->latestFor($close),
             ],
             'envelopes' => BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
-            'cash_accounts' => CashAccount::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
+            'cash_accounts' => $this->statements->asked($year, $month),
         ];
     }
 
     /**
      * @param  list<array{budget_envelope_id: int, amount_sen: int}>  $allocationLines  must sum to the amount to allocate
-     * @param  list<array{cash_account_id: int, balance_sen: int}>  $cashBalances  one per active cash account
+     * @param  list<array{cash_account_id: int, opening_sen: int, in_sen: int, out_sen: int, balance_sen: int}>  $cashBalances  one per active cash account, from its statement
      * @param  ?string  $figuresKey  the `figures_key` of the preview this close was decided on
      * @param  ?callable(AccountingPeriodClose): void  $last  runs last in the transaction; what it throws undoes the close
      */
@@ -177,7 +176,7 @@ final class MonthCloseService
                 $this->reject('lines', sprintf('The allocation must total exactly RM%s; these lines total RM%s.', self::rm($allocate), self::rm($allocated)));
             }
 
-            $balances = $this->cashBalances($cashBalances);
+            $balances = $this->statements->check($cashBalances, $year, $month);
             $position = $this->position->asOf($year, $month, $allocate);
             $previousGap = $this->previousGapSen($year, $month);
             // ADR-083 2026-12-29 addendum, decision 16: what is closed is what was shown, also after a wait in the queue.
@@ -191,10 +190,10 @@ final class MonthCloseService
             if (abs($gap) > self::GAP_NOTE_THRESHOLD_SEN && $gapNote === null) {
                 $this->reject('gap_note', sprintf('Assets and claims differ by RM%s. Write down why before closing.', self::rm($gap)));
             }
-            // ADR-083 2026-12-29 addendum, decision 2: a new difference can cancel an old one and still move the profit.
+            // ADR-083 2026-12-29 addendum, decision 2: a new difference can cancel an old one.
             $newGap = $gap - $previousGap;
             if (abs($newGap) > self::GAP_NOTE_THRESHOLD_SEN && $gapNote === null) {
-                $this->reject('gap_note', sprintf('The gap moved by RM%s since the last close, and that goes into this month\'s profit. Write down why before closing.', self::rm($newGap)));
+                $this->reject('gap_note', sprintf('The gap moved by RM%s since the last close, and nothing recorded explains it. Write down why before closing.', self::rm($newGap)));
             }
 
             $posting = $allocate === 0 ? null : $this->envelopes->post(
@@ -379,7 +378,7 @@ final class MonthCloseService
      * what was allocated for it (its own figure plus the adjustment it
      * carried), so the allocations always add up to the live total.
      * `live` recomputes each month (the close); otherwise each month's
-     * figure stored by checkClosedMonths() is read, live only where none is
+     * figure stored by `ClosedMonthCheck` is read, live only where none is
      * stored yet. Returns the oldest check time, null if any was computed.
      *
      * @return array{0: int, 1: ?Carbon}
@@ -399,65 +398,9 @@ final class MonthCloseService
         return [$sum, $computed ? null : $closes->min('live_checked_at')];
     }
 
-    /**
-     * ADR-127 decision 3's alert, and the figures the preview reads (decision
-     * 3 of the 2026-11-25 Monthly Summary speed addendum). Nightly: recompute
-     * every active close's operating profit, store it, and email when it
-     * moved since the last check (the close itself on the first check).
-     * A closed month should never move, so any alert is a bug to find.
-     */
-    public function checkClosedMonths(): int
-    {
-        $moved = [];
-        $closes = AccountingPeriodClose::query()->active()->orderBy('period_month')->get(['id', 'period_month', 'operating_profit_sen', 'live_operating_profit_sen']);
-
-        $figures = $this->summary->together(fn () => $closes->mapWithKeys(fn (AccountingPeriodClose $c) => [$c->id => $this->liveOperatingProfit($c)]));
-
-        foreach ($closes as $close) {
-            $live = $figures[$close->id];
-            $before = $close->live_operating_profit_sen ?? $close->operating_profit_sen;
-            AccountingPeriodClose::query()->whereKey($close->id)->whereNull('voided_at')
-                ->update(['live_operating_profit_sen' => $live, 'live_checked_at' => now()]);
-
-            if ($live !== $before) {
-                $moved[] = sprintf('%s: operating profit moved from RM%s to RM%s (now RM%s from its close).', self::label($close->period_month->year, $close->period_month->month), self::rm($before), self::rm($live), self::rm($live - $close->operating_profit_sen));
-            }
-        }
-
-        if ($moved !== []) {
-            app(BackupFailureAlerter::class)->alert(
-                'Closed month moved',
-                implode("\n", $moved).' A closed month should not change (ADR-127 decision 3): find the write that landed in it. The next close carries the difference.',
-                'Accounting',
-            );
-        }
-
-        return $closes->count();
-    }
-
     private function liveOperatingProfit(AccountingPeriodClose $close): int
     {
         return $this->summary->profitLines(...MonthlyAccountingSummaryService::monthBounds($close->period_month->year, $close->period_month->month))['operating_profit_sen'];
-    }
-
-    /**
-     * @param  list<array{cash_account_id: int, balance_sen: int}>  $input
-     * @return list<array{cash_account_id: int, name: string, balance_sen: int}>
-     */
-    private function cashBalances(array $input): array
-    {
-        $given = collect($input)->keyBy(fn (array $b) => (int) $b['cash_account_id']);
-        $accounts = CashAccount::query()->where('is_active', true)->orderBy('id')->get();
-
-        if ($given->count() !== count($input) || $given->keys()->sort()->values()->all() !== $accounts->pluck('id')->sort()->values()->all()) {
-            $this->reject('cash_balances', 'Enter one balance for every active cash account.');
-        }
-
-        return $accounts->map(fn (CashAccount $a) => [
-            'cash_account_id' => $a->id,
-            'name' => $a->name,
-            'balance_sen' => (int) $given[$a->id]['balance_sen'],
-        ])->all();
     }
 
     /** The gap the latest earlier close carries; 0 before the first. The accountant's journal posts the change from it. */

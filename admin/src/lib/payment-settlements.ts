@@ -128,6 +128,8 @@ export function getPaymentSettlement(id: number, transactionsPage = 1, waitingPa
     paid_but_not_settled_last_page: number;
     /** ADR-135 decision 12: ids of this settlement's transactions whose record here is not paid, worked out live. */
     settled_but_unpaid: number[];
+    /** ADR-022 2026-12-29 addendum: ids of this settlement's transactions whose payment has another settled row, here or in another settlement. */
+    settled_twice: number[];
   }>(`/api/accounting/settlements/${id}?page=${transactionsPage}&waiting_page=${waitingPage}`);
 }
 

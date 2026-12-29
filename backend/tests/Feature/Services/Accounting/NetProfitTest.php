@@ -98,8 +98,7 @@ class NetProfitTest extends TestCase
     {
         $net = app(MonthCloseService::class)->preview(2026, $month)['net_sen'];
         $close = $this->s->closeMonth(2026, $month)->fresh();
-        $gapMoved = collect($close->journal)->where('account', 'reconciliation_difference')->sum(fn (array $r) => $r['credit_sen'] - $r['debit_sen']);
-        $this->assertSame($net, app(AccountantStatements::class)->for($close)['profit_and_loss']['profit_before_tax']['month'] - $gapMoved);
+        $this->assertSame($net, app(AccountantStatements::class)->for($close)['profit_and_loss']['profit_before_tax']['month']);
 
         return $close;
     }

@@ -5897,3 +5897,51 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **After release.** One migration. The backend and the admin panel go out together: an admin tab opened before the release is asked to reload before it can close a month.
 
 **Not done.** Horizon itself was not run, only `queue:work` with the same options. Production's speed was not measured. No production data changed.
+
+## 2026-12-29: Meta's pixel was blocked in Chrome by our own CSP
+
+**Found by** the Growth review before the first Meta ads, and confirmed in Chrome 159 on the live site with the calls to Meta answered locally, so no test event reached the dataset: every event blocked by `form-action` and `frame-src`. With both allowed, PageView, ViewContent and Purchase were sent with `_fbp` and `_fbc`.
+
+**Fixed.** [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) 2026-12-29 addendum. The checkout E2E now proves a click ID cookie reaches the checkout request, and `ServerPurchaseTest` that it reaches Meta's server event.
+
+**Read on production (counts only).** Of PekanGame's 520 checkouts since 1 December, 479 carried `_fbp` and none `_fbc`. No visitor with a Meta click ID has been seen yet, so the first ad clicks are the first real proof of that path.
+
+## 2026-12-29: Accounting controls 1: a settlement across a month end, and a payment settled twice (PRD §16 item 241)
+
+**Built.** [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-29 addendum. Accept and its undo now ask whether the settlement's **last** month is open, so a file that starts in a closed month is no longer stuck. The first month still cannot close before the Accept. A settlement that holds a payment another settled row already covers is a variance, and the settlement page tags the row "settled twice".
+
+**Verified.** Tests: accept and undo across a closed month, both refused once the last month closes, the first month still waiting, the same payment twice in one file and in two files, and rows that match nothing not called twice.
+
+**Not done.** Settlements already recorded keep their status. Production has no payment settled twice (read-only count, 2026-12-29). No production data changed.
+
+## 2026-12-29: Accounting controls 2: an unexplained difference is suspense, never profit (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 second addendum, decision 1. The account that takes a gap's change is now a liability, 2990 "Unexplained difference (suspense)". No journal line changes; the statements put it on the balance sheet. The accountant's profit before tax is the Monthly Summary's net profit in every month. The pack's README, the bank reconciliation note and the close page say so.
+
+**Verified.** A test over six months of a gap that moves, is mistyped by RM1,000 and clears: profit equal to the Summary, suspense equal to the whole gap, and a balanced sheet each month. On a prototype the same six months gave journal lines identical to the old code's.
+
+**After release.** September to November have no frozen journal, so their statements change at once: September's profit in them moves by RM10.94. Packs already built keep the old layout until a new version is built.
+
+## 2026-12-29: Accounting controls 3: the close stands on each bank statement's figures (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 second addendum, decisions 2 and 3: `StatementFigures`. The close asks for four figures per cash account (opening, in, out, closing). It refuses a statement whose sum is not its closing balance, an opening that is not the last close's balance, and an account with money or movement but no statement file. The figures are kept beside the balance in `cash_balances`, so there is no migration. The close page shows the last close's balance, says what is wrong while the figures are typed, and takes the file there when only a written reason was given.
+
+**Verified.** `BankStatementEvidenceTest`: each refusal with its amounts, a new account with nothing to compare, money that came in and left again, a reason followed by a file, and a close queued without the figures. `statement-figures.test.ts` for the page's hints.
+
+**After release.** Backend and admin go out together: a page opened before the release is asked to reload. Closed months are not asked again.
+
+## 2026-12-29: Accounting controls 4: the nightly check covers everything a close stands on (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 second addendum, decision 4: `ClosedMonthCheck`, taken out of `MonthCloseService`. Each night it compares every closed month's operating and net profit, and every asset and claim of the latest closed month, with what it saw the night before. The email names each figure with both amounts. One migration: `accounting_period_closes.live_figures`, nullable.
+
+**Verified.** `ClosedMonthCheckTest`: ordinary trade and a new close say nothing; a September wallet row changed by hand is named once, with no profit moving and no close rewritten; an expense put into a closed month is named; a movement reported before the release is not reported again. On a throwaway MySQL with 840,000 orders in three closed months: 93 s and 108 MB, against 89 s and 89 MB for operating profit alone.
+
+**Not done.** The time grows with every closed month, as before this change.
+
+## 2026-12-29: Accounting controls 5: a command that freezes the first three journals (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 second addendum, decision 5: `app:freeze-accountant-journals`. Without `--write` it reads only and prints each month's lines, totals, profit, suspense and a fingerprint. With it, every month without a journal is stored in one transaction under the period lock, or none is. The fingerprint is the same in both runs when nothing moved between them.
+
+**Verified.** `FreezeAccountantJournalsTest`: the dry run sends no write to the database, the stored lines equal those the closes had written, one month failing a guard stops all three, and a stored journal is never replaced. Read-only on production with the released code: the three months have no journal yet; each would pass both guards, its profit equal to the Summary's, and November's balances have not moved since its close.
+
+**After release, with the founder's approval.** Run the dry run on production, show it, then `--write`. Attach the September to November bank statements once: each month's pack is then built again in the new layout.

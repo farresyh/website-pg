@@ -210,6 +210,28 @@ final class AccountingEvidenceService
     }
 
     /**
+     * The cash accounts whose statement for this month is attached as a file
+     * that exists. A written reason alone does not count.
+     *
+     * @param  list<int>  $cashAccountIds
+     * @return list<int>
+     */
+    public function accountsWithStatementFile(array $cashAccountIds, int $year, int $month, bool $fresh = false): array
+    {
+        $account = [];
+        foreach ($cashAccountIds as $id) {
+            $account[self::bankStatementId($id, $year, $month)] = $id;
+        }
+
+        return AccountingEvidence::query()
+            ->where('subject_type', EvidenceSubject::BankStatement)->whereIn('subject_id', array_keys($account))->whereNotNull('path')
+            ->get(['subject_id', 'path'])
+            ->filter(fn (AccountingEvidence $e) => $this->fileExists(config('filesystems.accounting_disk'), $e->path, $fresh))
+            ->map(fn (AccountingEvidence $e) => $account[$e->subject_id])
+            ->unique()->values()->all();
+    }
+
+    /**
      * ADR-083 2026-12-29 addendum, decision 8: one statement per cash account per
      * ended month. An open month asks for the accounts its close will ask a
      * balance for; a closed one for the accounts it closed with.
