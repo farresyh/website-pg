@@ -106,7 +106,7 @@ export default function MonthlyAccountingSummaryPage() {
             <KpiCard
               label="After envelope spending"
               value={rmAccounting(data.net_sen)}
-              sub={`Operating profit less ${rmAccounting(data.expenses_after_profit_sen)} of envelope expenses, marketing vouchers, KOL and PekanClip fees. The accountant's profit before tax, before any change in the gap.`}
+              sub={`Operating profit less ${rmAccounting(data.expenses_after_profit_sen)} of envelope expenses, marketing vouchers, KOL and PekanClip fees. The accountant's profit before tax.`}
             />
           </div>
 
