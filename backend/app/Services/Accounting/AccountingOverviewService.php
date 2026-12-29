@@ -23,12 +23,13 @@ final class AccountingOverviewService
     public function __construct(
         private readonly MonthCloseService $closes,
         private readonly BudgetEnvelopeService $envelopes,
+        private readonly GatewayPayoutSyncService $payouts,
     ) {}
 
     /** @return array<string, mixed> */
     public function forMonth(int $year, int $month): array
     {
-        $preview = $this->closes->preview($year, $month);
+        $preview = $this->closes->preview($year, $month, returnExpired: false);
         $start = Carbon::create($year, $month, 1)->subMonthsNoOverflow(self::TREND_MONTHS - 1);
         $stored = AccountingPeriodClose::query()->active()
             ->whereBetween('period_month', [$start->toDateString(), Carbon::create($year, $month, 1)->toDateString()])
@@ -149,11 +150,16 @@ final class AccountingOverviewService
         $out = [];
         $rows = PaymentSettlement::query()->selectRaw('gateway, status, COUNT(*) as n, MAX(date_to) as latest_to')->groupBy('gateway', 'status')->get();
         foreach ($rows as $r) {
-            $g = $out[$r->gateway] ??= ['name' => MonthEndPackLabels::gatewayName($r->gateway), 'matched' => 0, 'variance' => 0, 'pending' => 0, 'latest_to' => null];
+            $g = $out[$r->gateway] ??= ['name' => MonthEndPackLabels::gatewayName($r->gateway), 'matched' => 0, 'variance' => 0, 'unrecorded_payouts' => 0, 'latest_to' => null];
             $g[$r->status] = (int) $r->n;
             $latest = substr((string) $r->latest_to, 0, 10);
             $g['latest_to'] = max($g['latest_to'] ?? '', $latest);
             $out[$r->gateway] = $g;
+        }
+        // A settlement is matched as it is recorded, so what can wait is a payout the gateway reports and nobody recorded.
+        foreach ($this->payouts->unrecordedBefore(now())->countBy('gateway') as $gateway => $count) {
+            $out[$gateway] ??= ['name' => MonthEndPackLabels::gatewayName($gateway), 'matched' => 0, 'variance' => 0, 'latest_to' => null];
+            $out[$gateway]['unrecorded_payouts'] = $count;
         }
 
         return $out;

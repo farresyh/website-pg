@@ -76,9 +76,9 @@ final class SettlementReconciliationReport
         $ids = fn (SettlementMatchType $type) => $transactions->where('matched_type', $type)->pluck('matched_id')->filter()->unique();
 
         return [
-            SettlementMatchType::Order->value => Order::query()->whereIn('id', $ids(SettlementMatchType::Order))->pluck('order_number', 'id')->all(),
-            SettlementMatchType::MembershipCheckoutAttempt->value => MembershipCheckoutAttempt::query()->whereIn('id', $ids(SettlementMatchType::MembershipCheckoutAttempt))->pluck('subscription_number', 'id')->all(),
-            SettlementMatchType::WalletTopupAttempt->value => WalletTopupAttempt::query()->whereIn('id', $ids(SettlementMatchType::WalletTopupAttempt))->pluck('reference', 'id')->all(),
+            SettlementMatchType::Order->value => Order::query()->whereIntegerInRaw('id', $ids(SettlementMatchType::Order))->pluck('order_number', 'id')->all(),
+            SettlementMatchType::MembershipCheckoutAttempt->value => MembershipCheckoutAttempt::query()->whereIntegerInRaw('id', $ids(SettlementMatchType::MembershipCheckoutAttempt))->pluck('subscription_number', 'id')->all(),
+            SettlementMatchType::WalletTopupAttempt->value => WalletTopupAttempt::query()->whereIntegerInRaw('id', $ids(SettlementMatchType::WalletTopupAttempt))->pluck('reference', 'id')->all(),
         ];
     }
 }

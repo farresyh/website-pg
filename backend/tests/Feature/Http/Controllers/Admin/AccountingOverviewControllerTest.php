@@ -131,7 +131,7 @@ class AccountingOverviewControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('settlements.chip.matched', 2)
             ->assertJsonPath('settlements.chip.variance', 1)
-            ->assertJsonPath('settlements.chip.pending', 0)
+            ->assertJsonPath('settlements.chip.unrecorded_payouts', 0)
             ->assertJsonPath('settlements.chip.latest_to', '2026-11-05');
     }
 

@@ -51,21 +51,30 @@ final class MonthCloseService
         private readonly SettlementCoverage $coverage,
     ) {}
 
-    /** @return array<string, mixed> */
-    public function preview(int $year, int $month): array
+    /**
+     * @param  bool  $returnExpired  false for a reader that must not write (the Overview, the agents' tool)
+     * @return array<string, mixed>
+     */
+    public function preview(int $year, int $month, bool $returnExpired = true): array
     {
         $close = $this->activeClose($year, $month);
         // ADR-153 decision 6: before anything is read, so the preview and the close see the same position.
         // ADR-083 2026-12-07 addendum, decision 9: a voucher the sweep can't return is a warning here, never a
         // broken page; the close sweeps again and refuses (closeBlocker()).
         $warnings = [];
-        if ($close === null) {
+        if ($close === null && $returnExpired) {
             try {
                 $this->vouchers->sweepExpired();
             } catch (ValidationException $e) {
                 $warnings[] = collect($e->errors())->flatten()->first() ?? $e->getMessage();
                 Log::warning('Month close preview: expired voucher sweep failed', ['period' => sprintf('%04d-%02d', $year, $month), 'error' => $e->getMessage()]);
             }
+        }
+        // A reader that can't try the return still says what would stop it.
+        if ($close === null && ! $returnExpired && ($uncharged = $this->vouchers->marketing->unchargedBefore(MonthlyAccountingSummaryService::monthBounds($year, $month)[1])) !== null) {
+            $warnings[] = $uncharged;
+        }
+        if ($close === null) {
             array_push($warnings, ...$this->coverage->lateWarnings($year, $month));
         }
         $lines = $this->summary->forPeriod($year, $month);

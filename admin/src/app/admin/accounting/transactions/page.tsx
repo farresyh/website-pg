@@ -38,6 +38,7 @@ import { OptionSelect } from "@/components/ui/option-select";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
+import { todayInKL } from "@/lib/date-range";
 import {
   getTransactionRegister,
   exportTransactionRegister,
@@ -102,7 +103,8 @@ export default function TransactionRegisterPage() {
   const [page, setPage] = useState<Paginated<TransactionRegisterRow> | null>(null);
   const [pageNo, setPageNo] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const [filters, setFilters] = useState<TransactionRegisterFilters>({});
+  // One month first: every page is built from all the rows in the range. Clear From to read it all.
+  const [filters, setFilters] = useState<TransactionRegisterFilters>(() => ({ from: `${todayInKL().slice(0, 7)}-01` }));
   const [exporting, setExporting] = useState(false);
 
   function refresh(f: TransactionRegisterFilters, p: number) {
@@ -117,7 +119,7 @@ export default function TransactionRegisterPage() {
       router.replace("/login");
       return;
     }
-    refresh({}, 1);
+    refresh(filters, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -165,8 +167,8 @@ export default function TransactionRegisterPage() {
           </Button>
         }
       >
-        Every money-moving event (paid orders, supplier top-ups, supplier refunds, corrections and compensation vouchers)
-        in one place. What the year-end accountant works from.
+        Sales, supplier top-ups and refunds, membership, wallet and payout money, corrections and compensation vouchers.
+        Expenses, director loans and share capital are in the Envelope Ledger; the accountant needs both.
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 shadow-xs">

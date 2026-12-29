@@ -138,12 +138,13 @@ final class FundedCostOfSales
      */
     private function drawdownsNotInCogs(Carbon $from, Carbon $toExclusive, array $recognisedKeys, string $lastDay): int
     {
+        $recognised = array_flip($recognisedKeys);
         $outside = SupplierLedgerEntry::query()
             ->whereIn('type', self::UNIT_COST_TYPES)
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $toExclusive)
             ->get(['id', 'supplier_id', 'amount', 'created_at', 'reference_type', 'reference_id'])
-            ->reject(fn ($row) => in_array("{$row->reference_type}:{$row->reference_id}", $recognisedKeys, true));
+            ->reject(fn ($row) => isset($recognised["{$row->reference_type}:{$row->reference_id}"]));
 
         // ponytail: an IDR supplier with no transfer yet has no rate, so its rows here value at 0; its recognised orders still fall back to their own cost.
         return -$this->valuer($outside, $lastDay)->value($outside);
@@ -164,8 +165,8 @@ final class FundedCostOfSales
         return SupplierLedgerEntry::query()
             ->whereIn('type', self::UNIT_COST_TYPES)
             ->where(fn ($q) => $q
-                ->where(fn ($q) => $q->where('reference_type', 'order')->whereIn('reference_id', $ids('order')))
-                ->orWhere(fn ($q) => $q->where('reference_type', 'order_delivery_leg')->whereIn('reference_id', $ids('order_delivery_leg'))))
+                ->where(fn ($q) => $q->where('reference_type', 'order')->whereIntegerInRaw('reference_id', $ids('order')))
+                ->orWhere(fn ($q) => $q->where('reference_type', 'order_delivery_leg')->whereIntegerInRaw('reference_id', $ids('order_delivery_leg'))))
             ->get(['id', 'supplier_id', 'amount', 'created_at', 'reference_type', 'reference_id'])
             ->groupBy(fn ($row) => "{$row->reference_type}:{$row->reference_id}");
     }

@@ -99,17 +99,17 @@ final class ReportBridges
             ->first();
 
         $notRecognised = (int) $this->query->scopedOrders($from, $toExclusive, ReportScope::all())
-            ->whereNotIn('id', $recognisedIds)
+            ->whereIntegerNotInRaw('id', $recognisedIds)
             ->sum(DB::raw($netSelling));
 
         $paidInRange = $this->query->scopedOrders($from, $toExclusive, ReportScope::all())->pluck('id')->all();
         $fromOtherPeriods = (int) $this->query->scopedOrders(null, null, ReportScope::all())
-            ->whereIn('id', $recognisedIds)
-            ->whereNotIn('id', $paidInRange)
+            ->whereIntegerInRaw('id', $recognisedIds)
+            ->whereIntegerNotInRaw('id', $paidInRange)
             ->sum(DB::raw($netSelling));
 
         $settledNetSelling = (int) Order::query()
-            ->whereIn('id', $settledPartials->pluck('id'))
+            ->whereIntegerInRaw('id', $settledPartials->pluck('id'))
             ->sum(DB::raw($netSelling));
         $partialCompensation = $settledNetSelling - (int) $settledPartials->sum(fn (Order $o) => $revenue->keptSen($o));
 
