@@ -115,7 +115,7 @@ final class MonthCloseService
             'expenses_after_profit_sen' => $lines['operating_profit_sen'] - $net,
             'net_sen' => $net,
             'position' => $position = $close?->equation ?? $this->position->asOf($year, $month, $allocate),
-            // ADR-083 2026-12-29 addendum, decision 2: the part of the gap that is new is what reaches the profit and loss.
+            // ADR-083 2026-12-29 addendum, decision 2: the part of the gap that is new is what this close posts to suspense.
             'previous_gap_sen' => $previousGap = $this->previousGapSen($year, $month),
             // ADR-022 2026-12-04 addendum, decision 24: the Cash Equation table renders whatever assets the position has, with these labels.
             'asset_labels' => collect(array_keys($position['assets'] ?? []))->mapWithKeys(fn (string $key) => [$key => MonthEndPackLabels::position($key)]),
@@ -191,10 +191,10 @@ final class MonthCloseService
             if (abs($gap) > self::GAP_NOTE_THRESHOLD_SEN && $gapNote === null) {
                 $this->reject('gap_note', sprintf('Assets and claims differ by RM%s. Write down why before closing.', self::rm($gap)));
             }
-            // ADR-083 2026-12-29 addendum, decision 2: a new difference can cancel an old one and still move the profit.
+            // ADR-083 2026-12-29 addendum, decision 2: a new difference can cancel an old one.
             $newGap = $gap - $previousGap;
             if (abs($newGap) > self::GAP_NOTE_THRESHOLD_SEN && $gapNote === null) {
-                $this->reject('gap_note', sprintf('The gap moved by RM%s since the last close, and that goes into this month\'s profit. Write down why before closing.', self::rm($newGap)));
+                $this->reject('gap_note', sprintf('The gap moved by RM%s since the last close, and nothing recorded explains it. Write down why before closing.', self::rm($newGap)));
             }
 
             $posting = $allocate === 0 ? null : $this->envelopes->post(
