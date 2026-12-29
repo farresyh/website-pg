@@ -43,7 +43,7 @@ final class CampaignFeeSchedule
     /** @var array<int, array<string, int>>|null campaign_id => 'Y-m' => frozen payable */
     private ?array $frozen = null;
 
-    /** @var array<string, Collection<int, array{campaign_id: int, order: Order, sales_sen: int, profit_sen: int}>> 'Y-m' => attributed sales */
+    /** @var array<string, array<int, array{sales_sen: int, profit_sen: int}>> 'Y-m' => campaign_id => its attributed totals */
     private array $sales = [];
 
     public function __construct(private readonly RecognisedRevenue $revenue) {}
@@ -150,7 +150,7 @@ final class CampaignFeeSchedule
         return match (true) {
             $row === null => 0,
             $row->revenue_share_bp === 0 => $row->monthly_fee_sen,
-            default => $this->monthFigures($campaign, $m)['payable_sen'],
+            default => self::figures($row, $this->salesIn($m)[$campaign->id] ?? ['sales_sen' => 0, 'profit_sen' => 0])['payable_sen'],
         };
     }
 
@@ -165,9 +165,20 @@ final class CampaignFeeSchedule
     {
         $m = self::month($month);
         $row = $this->rowFor($campaign->fees, $m);
-        $lines = $row === null ? collect() : $this->salesIn($m)->where('campaign_id', $campaign->id)->sortBy(fn (array $l) => $l['order']->recognised_at)->values();
-        $sales = (int) $lines->sum('sales_sen');
-        $profit = (int) $lines->sum('profit_sen');
+        $lines = $row === null ? collect() : $this->revenue->attributedSales(...[...MonthlyAccountingSummaryService::monthBounds($m->year, $m->month), $campaign->id])->collect();
+
+        return [...self::figures($row, ['sales_sen' => (int) $lines->sum('sales_sen'), 'profit_sen' => (int) $lines->sum('profit_sen')]), 'lines' => $lines];
+    }
+
+    /**
+     * What one month owes from its totals: the one formula for a statement and for a figure.
+     *
+     * @param  array{sales_sen: int, profit_sen: int}  $totals
+     * @return array{monthly_fee_sen: int, revenue_share_bp: int, revenue_share_cap_sen: ?int, sales_sen: int, profit_sen: int, share_before_limits_sen: int, share_sen: int, limited_by: ?string, payable_sen: int}
+     */
+    private static function figures(?CampaignFee $row, array $totals): array
+    {
+        ['sales_sen' => $sales, 'profit_sen' => $profit] = $totals;
         $bp = $row?->revenue_share_bp ?? 0;
         $cap = $row?->revenue_share_cap_sen;
 
@@ -182,7 +193,7 @@ final class CampaignFeeSchedule
         return [
             'monthly_fee_sen' => $row?->monthly_fee_sen ?? 0, 'revenue_share_bp' => $bp, 'revenue_share_cap_sen' => $cap,
             'sales_sen' => $sales, 'profit_sen' => $profit, 'share_before_limits_sen' => $before, 'share_sen' => $share,
-            'limited_by' => $limitedBy, 'payable_sen' => ($row?->monthly_fee_sen ?? 0) + $share, 'lines' => $lines,
+            'limited_by' => $limitedBy, 'payable_sen' => ($row?->monthly_fee_sen ?? 0) + $share,
         ];
     }
 
@@ -333,10 +344,21 @@ final class CampaignFeeSchedule
             ->all();
     }
 
-    /** The month's attributed sales for every campaign, one read per month per instance. */
-    private function salesIn(Carbon $month): Collection
+    /** The month's attributed totals for every campaign, one read per month per instance. */
+    private function salesIn(Carbon $month): array
     {
-        return $this->sales[$month->format('Y-m')] ??= $this->revenue->attributedSales(...MonthlyAccountingSummaryService::monthBounds($month->year, $month->month));
+        $key = $month->format('Y-m');
+        if (! isset($this->sales[$key])) {
+            $totals = [];
+            foreach ($this->revenue->attributedSales(...MonthlyAccountingSummaryService::monthBounds($month->year, $month->month)) as $line) {
+                $totals[$line['campaign_id']] ??= ['sales_sen' => 0, 'profit_sen' => 0];
+                $totals[$line['campaign_id']]['sales_sen'] += $line['sales_sen'];
+                $totals[$line['campaign_id']]['profit_sen'] += $line['profit_sen'];
+            }
+            $this->sales[$key] = $totals;
+        }
+
+        return $this->sales[$key];
     }
 
     private function assertRow(int $monthlyFeeSen, int $revenueShareBp, ?int $revenueShareCapSen, Carbon $from, ?Carbon $to): void

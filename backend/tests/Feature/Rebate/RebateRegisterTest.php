@@ -55,6 +55,6 @@ class RebateRegisterTest extends TestCase
     /** @return list<array<string, mixed>> */
     private function rows(string $type): array
     {
-        return app(TransactionRegisterService::class)->rows(now()->subMonth(), now()->addDay(), $type);
+        return app(TransactionRegisterService::class)->rows(now()->subMonth(), now()->addDay(), $type)->all();
     }
 }

@@ -5,9 +5,13 @@ namespace App\Services\Accounting;
 use App\Services\Accounting\Register\CustomerRows;
 use App\Services\Accounting\Register\OrderRows;
 use App\Services\Accounting\Register\PartnerRows;
+use App\Services\Accounting\Register\RegisterSource;
 use App\Services\Accounting\Register\SupplierRows;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 /**
  * ADR-083 decision 9 (+ 2026-09-28 addenda): the "nothing is ever lost"
@@ -33,7 +37,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
  * (an order's gross/fee/cost/net is MYR sen; a transfer's amount is a
  * foreign-currency decimal) — every row carries every column, unused
  * ones left null, rather than forcing a lossy common unit. Each source's
- * rows are in `Register/`; a new kind of money movement is a method there.
+ * rows are in `Register/`; a new kind of money movement is a `RegisterSource` there.
+ *
+ * The database finds, orders and pages the rows (2026-12-29 addendum,
+ * decision 12): newest first, then by source, then by newest record, so the order
+ * is total and a page or an export lists each row once.
  */
 final class TransactionRegisterService
 {
@@ -44,55 +52,117 @@ final class TransactionRegisterService
         private readonly PartnerRows $partners,
     ) {}
 
+    /** How many rows an export holds at once. */
+    private const BATCH = 1000;
+
     /**
-     * @return list<array{date: string, type: string, reference: string, description: string, supplier: ?string, currency: string, gross_sen: ?int, fee_sen: ?int, cost_sen: ?int, net_sen: ?int, amount_foreign: ?string, status: string, funding_source: ?string, gateway_transaction_id: ?string}>
+     * Every row of the range, a batch at a time: an export and the month-end
+     * pack cover the whole range, never just the page on screen.
+     *
+     * @return LazyCollection<int, array{date: string, type: string, reference: string, description: string, supplier: ?string, currency: string, gross_sen: ?int, fee_sen: ?int, cost_sen: ?int, net_sen: ?int, amount_foreign: ?string, status: string, funding_source: ?string, gateway_transaction_id: ?string}>
      */
-    public function rows(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?string $type = null): array
+    public function rows(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?string $type = null): LazyCollection
     {
-        $rows = [
-            ...$this->orders->rows($from, $toExclusive),
-            ...$this->suppliers->rows($from, $toExclusive),
-            ...$this->customers->rows($from, $toExclusive),
-            ...$this->partners->rows($from, $toExclusive),
-        ];
-
-        // Decision 24: every row type carries the column, null where no gateway was involved.
-        $rows = array_map(fn (array $row) => $row + ['gateway_transaction_id' => null], $rows);
-        usort($rows, fn (array $a, array $b) => $b['date'] <=> $a['date']);
-
-        if ($type !== null) {
-            $rows = array_values(array_filter($rows, fn (array $row) => $row['type'] === $type));
-        }
-
-        return $rows;
+        return LazyCollection::make(function () use ($from, $toExclusive, $type) {
+            $sources = $this->sources($from, $toExclusive, $type);
+            foreach (self::merged($sources, $from, $toExclusive)->chunk(self::BATCH) as $keys) {
+                foreach (self::hydrate($sources, $keys->values()->collect()) as $row) {
+                    yield $row;
+                }
+            }
+        });
     }
 
-    /**
-     * ADR-083 2026-09-28 addendum: real backend pagination for the
-     * admin screen (the CSV export keeps using the unpaginated `rows()`
-     * above — a year-end export must cover the whole filtered range,
-     * never just the page on screen).
-     *
-     * `ponytail`: this pages an already-fully-built, already-sorted PHP
-     * array (`array_slice`), not a SQL-level `UNION` across the five
-     * sources — verified fine against real production volume before
-     * shipping (27 paid orders + 5 supplier transfers + 0 refunds + 4
-     * Path-B vouchers ≈ 36 total rows as of 2026-09-28). Revisit with a
-     * real `UNION` query once paid-order volume approaches ~10k rows —
-     * don't just trust this note indefinitely, re-verify the row count
-     * first.
-     *
-     * @return LengthAwarePaginator<int, array<string, mixed>>
-     */
+    /** @return LengthAwarePaginator<int, array<string, mixed>> */
     public function paginate(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?string $type, int $page, int $perPage = 20): LengthAwarePaginator
     {
-        $all = $this->rows($from, $toExclusive, $type);
+        $sources = $this->sources($from, $toExclusive, $type);
 
         return new LengthAwarePaginator(
-            array_slice($all, ($page - 1) * $perPage, $perPage),
-            count($all),
+            self::hydrate($sources, self::page($sources, $from, $toExclusive, ($page - 1) * $perPage, $perPage)),
+            array_sum(array_map(fn (RegisterSource $source) => $source->count($from, $toExclusive), $sources)),
             $perPage,
             $page,
         );
+    }
+
+    /** @return list<RegisterSource> in the order rows of one instant are listed */
+    private function sources(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?string $type): array
+    {
+        return array_values(array_filter(
+            [...$this->orders->sources(), ...$this->suppliers->sources(), ...$this->customers->sources(), ...$this->partners->sources()],
+            fn (RegisterSource $source) => ($type === null || $source->type === $type) && (! $source->undated || ($from === null && $toExclusive === null)),
+        ));
+    }
+
+    /**
+     * One page's records, found by the database. Each source gives only as
+     * many as the page could need.
+     *
+     * @param  list<RegisterSource>  $sources
+     * @return Collection<int, object{at: string, id: int, source: int}>
+     */
+    private static function page(array $sources, ?CarbonInterface $from, ?CarbonInterface $toExclusive, int $offset, int $limit): Collection
+    {
+        /** @var ?Builder $union */
+        $union = null;
+        foreach ($sources as $i => $source) {
+            $keys = $source->keys($from, $toExclusive)->selectRaw("{$i} as source")->limit($offset + $limit);
+            $union = $union === null ? $keys : $union->unionAll($keys);
+        }
+
+        return $union === null ? collect() : $union->orderByDesc('at')->orderBy('source')->orderByDesc('id')->offset($offset)->limit($limit)->get();
+    }
+
+    /**
+     * Every record in the same order as the pages. Each source is read a batch
+     * at a time and on its own, so a source with few rows is searched once,
+     * not once per batch of the long ones.
+     *
+     * @param  list<RegisterSource>  $sources
+     * @return LazyCollection<int, object{at: string, id: int, source: int}>
+     */
+    private static function merged(array $sources, ?CarbonInterface $from, ?CarbonInterface $toExclusive): LazyCollection
+    {
+        return LazyCollection::make(function () use ($sources, $from, $toExclusive) {
+            $streams = array_map(fn (RegisterSource $source) => (function () use ($source, $from, $toExclusive) {
+                $last = null;
+                do {
+                    $keys = $source->keys($from, $toExclusive, $last)->limit(self::BATCH)->get();
+                    yield from $keys->all();
+                    $last = $keys->last();
+                } while ($keys->count() === self::BATCH);
+            })(), $sources);
+
+            while (true) {
+                $next = null;
+                foreach ($streams as $i => $stream) {
+                    // The first source wins a tie, as in a page.
+                    if ($stream->valid() && ($next === null || $stream->current()->at > $streams[$next]->current()->at)) {
+                        $next = $i;
+                    }
+                }
+                if ($next === null) {
+                    return;
+                }
+                $key = $streams[$next]->current();
+                $key->source = $next;
+                yield $key;
+                $streams[$next]->next();
+            }
+        });
+    }
+
+    /**
+     * @param  list<RegisterSource>  $sources
+     * @param  Collection<int, object{at: string, id: int, source: int}>  $keys
+     * @return list<array<string, mixed>> the keys' rows, in the keys' order
+     */
+    private static function hydrate(array $sources, Collection $keys): array
+    {
+        $rows = $keys->groupBy('source')->map(fn (Collection $group, int $source) => $sources[$source]->rows($group->map(fn (object $key) => (int) $key->id)->all()));
+
+        // Decision 24: every row type carries the column, null where no gateway was involved.
+        return $keys->map(fn (object $key) => $rows[$key->source][$key->id] + ['gateway_transaction_id' => null])->all();
     }
 }

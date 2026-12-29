@@ -34,7 +34,7 @@ class RealOrderReadersTest extends TestCase
         // A late supplier failure, reported by a real supplier.
         'Services/Fulfillment/LateFailureReopenService.php' => 1,
         // Scoped by the class's own inRange(), which reads is_test.
-        'Services/Accounting/RecognisedRevenue.php' => 7,
+        'Services/Accounting/RecognisedRevenue.php' => 6,
         // "Has any order": a test order's row must keep what it points to.
         'Http/Controllers/GameController.php' => 1,
         'Http/Controllers/PackageController.php' => 1,

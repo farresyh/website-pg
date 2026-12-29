@@ -35,7 +35,7 @@ class TransactionRegisterResellerCashRowsTest extends TestCase
     /** @return list<array<string, mixed>> */
     private function rows(?string $type = null): array
     {
-        return app(TransactionRegisterService::class)->rows(now()->subDay(), now()->addDay(), $type);
+        return app(TransactionRegisterService::class)->rows(now()->subDay(), now()->addDay(), $type)->all();
     }
 
     public function test_a_manual_credit_is_a_cash_in_row(): void

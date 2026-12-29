@@ -17,12 +17,14 @@ use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Report\ReportService;
 use App\Services\Reseller\WalletTopupAttemptStatus;
+use App\Support\Keyset;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Exception\OpenSpoutException;
 use RuntimeException;
@@ -489,7 +491,7 @@ final class SettlementReconciliationService
         // 08:00 KL. Exclusive upper bound, same as Reports.
         [$from, $toExclusive] = app(ReportService::class)->dateRangeFromDates($dateFrom->toDateString(), $dateTo->toDateString());
 
-        return $this->unsettled($gateway, $from, $toExclusive);
+        return $this->unsettled($gateway, $from, $toExclusive)->values()->all();
     }
 
     /**
@@ -512,7 +514,7 @@ final class SettlementReconciliationService
                 $gateway,
                 null,
                 Carbon::parse(substr((string) $coveredThrough, 0, 10), MalaysiaTime::TIMEZONE)->subDays(PaymentGateway::settlementAlertDays($gateway))->utc(),
-            );
+            )->values()->all();
         }
 
         return $overdue;
@@ -544,9 +546,9 @@ final class SettlementReconciliationService
      * not settled" asset, one per gateway (ADR-022 2026-12-04 addendum,
      * decision 24).
      *
-     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>
+     * @return LazyCollection<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}> read as it is walked: a month whose files are late has a payment per order
      */
-    public function paidButNotSettledBefore(Carbon $toExclusive, string $gateway): array
+    public function paidButNotSettledBefore(Carbon $toExclusive, string $gateway): LazyCollection
     {
         $klDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
 
@@ -562,9 +564,9 @@ final class SettlementReconciliationService
      * month close nets this, not a flat estimate, and its equation closes.
      *
      * @param  ?string  $settledBefore  count only settlements before this Kuala Lumpur day; null for all of them
-     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>
+     * @return LazyCollection<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>
      */
-    private function unsettled(string $gateway, ?CarbonInterface $from, CarbonInterface $toExclusive, ?string $settledBefore = null): array
+    private function unsettled(string $gateway, ?CarbonInterface $from, CarbonInterface $toExclusive, ?string $settledBefore = null): LazyCollection
     {
         // Asked per payment, never as a list of every settled one: that list grows for ever and MySQL takes 65,535 values.
         $notSettled = fn (string $column) => fn ($q) => $q->from('chip_settled_transactions as settled')
@@ -572,7 +574,7 @@ final class SettlementReconciliationService
             ->where('settled.gateway', $gateway)
             ->when($settledBefore, fn ($q) => $q->where('settled.settled_on', '<', $settledBefore));
 
-        $orders = Order::query()
+        $orders = Keyset::lazy(Order::query()
             ->where('payment_gateway', $gateway)
             ->where('payment_status', PaymentStatus::Paid->value)
             ->where('is_test', false)
@@ -580,7 +582,7 @@ final class SettlementReconciliationService
             // A voucher-covered order never reached the gateway (no payment_ref).
             ->whereNotNull('payment_ref')
             ->whereNotExists($notSettled('orders.payment_ref'))
-            ->get(['order_number', 'final_amount', 'transaction_fee', 'paid_at'])
+            ->select(['id', 'order_number', 'final_amount', 'transaction_fee', 'paid_at']), 'paid_at')
             ->map(fn (Order $o) => ['reference' => $o->order_number, 'amount_sen' => $o->final_amount, 'fee_sen' => (int) $o->transaction_fee, 'paid_on' => self::klDay($o->paid_at)]);
 
         $memberships = MembershipCheckoutAttempt::query()->with('feeRecord')
@@ -589,7 +591,7 @@ final class SettlementReconciliationService
             ->whereHas('feeRecord', fn ($q) => $q->when($from, fn ($q) => $q->where('created_at', '>=', $from))->where('created_at', '<', $toExclusive))
             ->whereNotNull('payment_ref')
             ->whereNotExists($notSettled('membership_checkout_attempts.payment_ref'))
-            ->get()
+            ->lazyById()
             ->map(fn (MembershipCheckoutAttempt $m) => ['reference' => $m->subscription_number, 'amount_sen' => $m->total_charged_sen, 'fee_sen' => $m->total_charged_sen - $m->fee_sen, 'paid_on' => self::klDay($m->feeRecord->created_at)]);
 
         $walletTopups = WalletTopupAttempt::query()->with('ledgerCredit')
@@ -598,10 +600,10 @@ final class SettlementReconciliationService
             ->whereHas('ledgerCredit', fn ($q) => $q->when($from, fn ($q) => $q->where('created_at', '>=', $from))->where('created_at', '<', $toExclusive))
             ->whereNotNull('chip_payment_ref')
             ->whereNotExists($notSettled('wallet_topup_attempts.chip_payment_ref'))
-            ->get()
+            ->lazyById()
             ->map(fn (WalletTopupAttempt $w) => ['reference' => $w->reference, 'amount_sen' => $w->total_charged_sen, 'fee_sen' => $w->total_charged_sen - $w->amount_sen, 'paid_on' => self::klDay($w->ledgerCredit->created_at)]);
 
-        return $orders->concat($memberships)->concat($walletTopups)->values()->all();
+        return $orders->concat($memberships)->concat($walletTopups)->values();
     }
 
     private static function klDay(CarbonInterface $at): string

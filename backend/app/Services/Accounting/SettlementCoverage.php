@@ -37,20 +37,25 @@ final class SettlementCoverage
             if ($g['settlement_source'] !== 'upload') {
                 continue;
             }
-            $payments = $this->settlements->paidButNotSettledBefore($toExclusive, $g['key']);
-            if ($payments === []) {
+            /** @var array<string, array{0: int, 1: int}> $byDay  day paid => payments, net sen */
+            $byDay = [];
+            foreach ($this->settlements->paidButNotSettledBefore($toExclusive, $g['key']) as $p) {
+                [$count, $net] = $byDay[$p['paid_on']] ?? [0, 0];
+                $byDay[$p['paid_on']] = [$count + 1, $net + $p['amount_sen'] - $p['fee_sen']];
+            }
+            if ($byDay === []) {
                 continue;
             }
             // Days in months already closed were settled by those closes.
-            $since = max($first, min(array_column($payments, 'paid_on')));
+            $since = max($first, min(array_keys($byDay)));
             $uncovered = array_values(array_diff(self::days($since, $last), $this->coveredDays($g['key'], $since, $last)));
             if ($uncovered === []) {
                 continue;
             }
-            $unproven = array_filter($payments, fn (array $p) => $p['paid_on'] <= end($uncovered));
+            $unproven = array_filter($byDay, fn (string $day) => $day <= end($uncovered), ARRAY_FILTER_USE_KEY);
             $missing[] = [
-                'gateway' => $g['key'], 'from' => $uncovered[0], 'to' => end($uncovered), 'payments' => count($unproven),
-                'net_sen' => array_sum(array_map(fn (array $p) => $p['amount_sen'] - $p['fee_sen'], $unproven)),
+                'gateway' => $g['key'], 'from' => $uncovered[0], 'to' => end($uncovered), 'payments' => array_sum(array_column($unproven, 0)),
+                'net_sen' => array_sum(array_column($unproven, 1)),
             ];
         }
 
@@ -81,12 +86,20 @@ final class SettlementCoverage
         $warnings = [];
         foreach ($this->gateways->settlementGateways() as $g) {
             $before = Carbon::parse($last)->subDays(PaymentGateway::settlementAlertDays($g['key']))->toDateString();
-            $late = array_values(array_filter($this->settlements->paidButNotSettledBefore($toExclusive, $g['key']), fn (array $p) => $p['paid_on'] < $before));
-            if ($late !== []) {
+            [$late, $net, $first] = [0, 0, []];
+            foreach ($this->settlements->paidButNotSettledBefore($toExclusive, $g['key']) as $p) {
+                if ($p['paid_on'] < $before) {
+                    $net += $p['amount_sen'] - $p['fee_sen'];
+                    if (++$late <= 5) {
+                        $first[] = $p['reference'];
+                    }
+                }
+            }
+            if ($late > 0) {
                 $warnings[] = sprintf('%d %s payment%s made before %s (RM%s net) had not been paid out by the month\'s end: %s%s. Find each in the gateway before counting it as money in transit.',
-                    count($late), MonthEndPackLabels::gatewayName($g['key']), count($late) === 1 ? '' : 's', self::day($before),
-                    number_format(array_sum(array_map(fn (array $p) => $p['amount_sen'] - $p['fee_sen'], $late)) / 100, 2),
-                    implode(', ', array_slice(array_column($late, 'reference'), 0, 5)), count($late) > 5 ? ' and '.(count($late) - 5).' more' : '');
+                    $late, MonthEndPackLabels::gatewayName($g['key']), $late === 1 ? '' : 's', self::day($before),
+                    number_format($net / 100, 2),
+                    implode(', ', $first), $late > 5 ? ' and '.($late - 5).' more' : '');
             }
         }
 
