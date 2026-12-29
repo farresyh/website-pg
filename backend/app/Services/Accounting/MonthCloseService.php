@@ -6,7 +6,6 @@ use App\Models\AccountingPeriodClose;
 use App\Models\BudgetEnvelope;
 use App\Models\GatewayPayout;
 use App\Models\PaymentSettlement;
-use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Rebate\RebateMonthService;
@@ -379,7 +378,7 @@ final class MonthCloseService
      * what was allocated for it (its own figure plus the adjustment it
      * carried), so the allocations always add up to the live total.
      * `live` recomputes each month (the close); otherwise each month's
-     * figure stored by checkClosedMonths() is read, live only where none is
+     * figure stored by `ClosedMonthCheck` is read, live only where none is
      * stored yet. Returns the oldest check time, null if any was computed.
      *
      * @return array{0: int, 1: ?Carbon}
@@ -397,42 +396,6 @@ final class MonthCloseService
             : $this->liveOperatingProfit($c)) - $c->allocated_sen);
 
         return [$sum, $computed ? null : $closes->min('live_checked_at')];
-    }
-
-    /**
-     * ADR-127 decision 3's alert, and the figures the preview reads (decision
-     * 3 of the 2026-11-25 Monthly Summary speed addendum). Nightly: recompute
-     * every active close's operating profit, store it, and email when it
-     * moved since the last check (the close itself on the first check).
-     * A closed month should never move, so any alert is a bug to find.
-     */
-    public function checkClosedMonths(): int
-    {
-        $moved = [];
-        $closes = AccountingPeriodClose::query()->active()->orderBy('period_month')->get(['id', 'period_month', 'operating_profit_sen', 'live_operating_profit_sen']);
-
-        $figures = $this->summary->together(fn () => $closes->mapWithKeys(fn (AccountingPeriodClose $c) => [$c->id => $this->liveOperatingProfit($c)]));
-
-        foreach ($closes as $close) {
-            $live = $figures[$close->id];
-            $before = $close->live_operating_profit_sen ?? $close->operating_profit_sen;
-            AccountingPeriodClose::query()->whereKey($close->id)->whereNull('voided_at')
-                ->update(['live_operating_profit_sen' => $live, 'live_checked_at' => now()]);
-
-            if ($live !== $before) {
-                $moved[] = sprintf('%s: operating profit moved from RM%s to RM%s (now RM%s from its close).', self::label($close->period_month->year, $close->period_month->month), self::rm($before), self::rm($live), self::rm($live - $close->operating_profit_sen));
-            }
-        }
-
-        if ($moved !== []) {
-            app(BackupFailureAlerter::class)->alert(
-                'Closed month moved',
-                implode("\n", $moved).' A closed month should not change (ADR-127 decision 3): find the write that landed in it. The next close carries the difference.',
-                'Accounting',
-            );
-        }
-
-        return $closes->count();
     }
 
     private function liveOperatingProfit(AccountingPeriodClose $close): int

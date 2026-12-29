@@ -15,6 +15,7 @@ use App\Models\SupplierTransfer;
 use App\Models\Voucher;
 use App\Services\Accounting\BudgetEnvelopeService;
 use App\Services\Accounting\CashPositionService;
+use App\Services\Accounting\ClosedMonthCheck;
 use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
@@ -262,13 +263,13 @@ class MonthCloseServiceTest extends TestCase
         // ...but the close recomputes, so it can't allocate a stale figure.
         $this->assertRejected('lines', fn () => $this->close(2026, 10, 2000));
 
-        $this->closes()->checkClosedMonths();
+        app(ClosedMonthCheck::class)->run();
         $alerter->shouldHaveReceived('alert')->once()->withArgs(fn (string $context, string $message, string $area) => str_contains($message, 'September 2026') && str_contains($message, 'RM3.00') && $area === 'Accounting');
         $this->assertSame(300, $this->closes()->preview(2026, 10)['prior_adjustment_sen']);
         $this->assertSame(300, $this->closes()->preview(2026, 9)['close']['drift_sen']);
 
         // A second check with nothing new moved stays quiet.
-        $this->closes()->checkClosedMonths();
+        app(ClosedMonthCheck::class)->run();
         $alerter->shouldHaveReceived('alert')->once();
 
         $october = $this->close(2026, 10, 2300);
