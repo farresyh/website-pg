@@ -5868,3 +5868,17 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 - MySQL sorts a KOL's whole frozen `lines` along with the row and stops with error 1038 at a few thousand lines. The campaign page now sorts its statements in PHP.
 
 **Not done.** The KOL scorecard still loads every KOL order (111,000 of them took 1,044 MB; the code before this phase fails the same way). The settlement files were made up, with fewer columns than CHIP's own: reading one of 70,000 payments took 3 s and 204 MB. Production was not read: the server did not answer SSH from here. No production data changed.
+
+## 2026-12-29: Accounting phase 7: long work leaves the web request (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 15 and 16: `AccountingTaskService` and `RunAccountingTaskJob` on the existing `backups` lane, the `accounting_tasks` table, `figures_key` on the preview and the close, and an hourly `app:prune-accounting-tasks`. Small months still run in the request.
+
+**Verified.** `AccountingTaskTest` (15) and a MySQL two-process case for a write that waits too long. A throwaway year of 840,000 orders through a real Redis worker with production's limits: twelve closes, a double click, a killed worker, a job out of time, figures that changed while it waited. Browser: preview, refusal after a change, close, reopen and export. Figures and times are in the ADR.
+
+**Gotchas.**
+- The size check first counted orders only up to the month asked for. The preview of the first month still took 24 s on a long history, because the later months count too.
+- A row's month was worked out three times per order in the Register; once per row took a year's export from 162 s (estimated) to 131 s.
+
+**After release.** One migration. The backend and the admin panel go out together: an admin tab opened before the release is asked to reload before it can close a month.
+
+**Not done.** Horizon itself was not run, only `queue:work` with the same options. Production's speed was not measured. No production data changed.
