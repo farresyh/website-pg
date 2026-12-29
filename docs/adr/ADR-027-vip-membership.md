@@ -1,6 +1,6 @@
 # ADR-027: VIP Membership — Costco-style spend-quota subscription, email+OTP lightweight identity, member pricing
 
-> **Standing (2026-12-19):** In force; the 2026-12-07 addendum replaces the 2026-09-20 addendum's all-or-nothing quota rule with a partial cover. The 2026-12-12 addendum moved transactional email from Plunk to Resend; its second addendum keeps the Free plan (100 a day). The 2026-12-19 addendum makes Plunk primary again with Resend as the fallback. The 2026-08-29 addendum's decision 28 (renewal reminders on WhatsApp only, not email) is revised by [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md)'s 2026-10-13 addendum: reminders go by email first (a member has no phone number); WhatsApp is designed and waits on a trigger. Phase 7 is complete (payment half ADR-068, reminders that addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-29):** In force; the 2026-12-07 addendum replaces the 2026-09-20 addendum's all-or-nothing quota rule with a partial cover. The 2026-12-12 addendum moved transactional email from Plunk to Resend; its second addendum keeps the Free plan (100 a day). The 2026-12-19 addendum makes Plunk primary again with Resend as the fallback. The 2026-08-29 addendum's decision 28 (renewal reminders on WhatsApp only, not email) is revised by [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md)'s 2026-10-13 addendum: reminders go by email first (a member has no phone number); WhatsApp is designed and waits on a trigger. Phase 7 is complete (payment half ADR-068, reminders that addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-08-21, grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, before any code touched. **Founder's own explicit condition on recording this as "Accepted": every decision below stays open to being re-challenged in full at actual build time, not just refined** — he doesn't yet know when that will be, and by then real numbers (see Context) may exist that don't today. See Consequence to track. **2026-08-29: build started, narrowing several of the decisions below — see the addendum's own status note and `docs/prd.md`'s §14/§15 session summary for what actually shipped (Phases 1-6.5).** **Second 2026-08-29 addendum (membership × reseller pricing reconciliation + money views) grilled to settled decisions the same day via `/mattpocock-skills:grilling` — see the addendum's own continuation below.**
 
@@ -297,3 +297,11 @@ This ADR also narrows `ADR-011` (storefront stays guest-checkout, no Customer ac
 - Resend's 100-a-day cap now matters only during a Plunk outage longer than a few hours; item 223's trigger (move to Resend Pro) becomes "a Plunk outage that crosses a busy day".
 - Set a monthly spend cap in Plunk; a reached cap answers 429 `BILLING_LIMIT_EXCEEDED`, which falls back to Resend (decision 3) and alerts.
 - The cause of the 2026-12-12 flag (a third-party brand's receipt from our domain with links to its own) is fixed by ADR-116's 2026-12-13 addendum; Plunk's own answer on which email it flagged is still open.
+
+### 2026-12-29 addendum — no monthly spend cap in Plunk
+
+**Decision (founder, 2026-12-29).** No spend cap is set in Plunk. This drops that line of the 2026-12-19 addendum's consequences; the fallback to Resend is unchanged. Closes PRD §16 item 231.
+
+**Rationale.** The founder's choice. Plunk is pay-as-you-go at €0.001 an email, and a reached cap would only move email to Resend's 100 a day.
+
+**Consequence to track.** None.

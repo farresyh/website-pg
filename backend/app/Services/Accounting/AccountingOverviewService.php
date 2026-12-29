@@ -23,16 +23,17 @@ final class AccountingOverviewService
     public function __construct(
         private readonly MonthCloseService $closes,
         private readonly BudgetEnvelopeService $envelopes,
+        private readonly GatewayPayoutSyncService $payouts,
     ) {}
 
     /** @return array<string, mixed> */
     public function forMonth(int $year, int $month): array
     {
-        $preview = $this->closes->preview($year, $month);
+        $preview = $this->closes->preview($year, $month, returnExpired: false);
         $start = Carbon::create($year, $month, 1)->subMonthsNoOverflow(self::TREND_MONTHS - 1);
         $stored = AccountingPeriodClose::query()->active()
             ->whereBetween('period_month', [$start->toDateString(), Carbon::create($year, $month, 1)->toDateString()])
-            ->get()
+            ->get(['id', 'period_month', 'operating_profit_sen', 'profit_lines'])
             ->keyBy(fn (AccountingPeriodClose $c) => $c->period_month->format('Y-m'));
 
         $period = sprintf('%04d-%02d', $year, $month);
@@ -66,6 +67,8 @@ final class AccountingOverviewService
             'days_in_month' => Carbon::create($year, $month, 1)->daysInMonth,
             'revenue_sen' => $current['revenue_sen'],
             'operating_profit_sen' => $current['operating_profit_sen'],
+            // ADR-083 2026-12-29 addendum, decision 4: from the same figures as the operating profit beside it.
+            'net_sen' => $stored->get($period) !== null ? MonthlyAccountingSummaryService::netProfit($stored->get($period)->profit_lines) : $preview['net_sen'],
             // Decision 6: a comparison only between two closed months.
             'previous' => $current['closed'] && $before['closed'] ? $before : null,
             'trend' => $trend,
@@ -147,11 +150,16 @@ final class AccountingOverviewService
         $out = [];
         $rows = PaymentSettlement::query()->selectRaw('gateway, status, COUNT(*) as n, MAX(date_to) as latest_to')->groupBy('gateway', 'status')->get();
         foreach ($rows as $r) {
-            $g = $out[$r->gateway] ??= ['name' => MonthEndPackLabels::gatewayName($r->gateway), 'matched' => 0, 'variance' => 0, 'pending' => 0, 'latest_to' => null];
+            $g = $out[$r->gateway] ??= ['name' => MonthEndPackLabels::gatewayName($r->gateway), 'matched' => 0, 'variance' => 0, 'unrecorded_payouts' => 0, 'latest_to' => null];
             $g[$r->status] = (int) $r->n;
             $latest = substr((string) $r->latest_to, 0, 10);
             $g['latest_to'] = max($g['latest_to'] ?? '', $latest);
             $out[$r->gateway] = $g;
+        }
+        // A settlement is matched as it is recorded, so what can wait is a payout the gateway reports and nobody recorded.
+        foreach ($this->payouts->unrecordedBefore(now())->countBy('gateway') as $gateway => $count) {
+            $out[$gateway] ??= ['name' => MonthEndPackLabels::gatewayName($gateway), 'matched' => 0, 'variance' => 0, 'latest_to' => null];
+            $out[$gateway]['unrecorded_payouts'] = $count;
         }
 
         return $out;

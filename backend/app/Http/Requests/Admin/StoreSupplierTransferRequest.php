@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Services\Accounting\PaidFrom;
+use App\Services\Accounting\PaymentRecordGuard;
 use App\Support\MalaysiaTime;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,9 @@ class StoreSupplierTransferRequest extends FormRequest
             'reference_no' => ['nullable', 'string', 'max:191'],
             // ADR-134 decision 16: set after the admin confirms a rate outside the supplier's spread band.
             'confirm_spread' => ['sometimes', 'boolean'],
+            // ADR-083 2026-12-29 addendum, decisions 5 and 6: the form's own key, and why a record like an earlier one is real.
+            'idempotency_key' => ['nullable', 'uuid'],
+            'duplicate_reason' => ['nullable', 'string', 'min:'.PaymentRecordGuard::MIN_REASON_LENGTH, 'max:500'],
             'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ];
     }

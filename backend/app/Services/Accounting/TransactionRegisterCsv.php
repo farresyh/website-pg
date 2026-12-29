@@ -19,31 +19,48 @@ final class TransactionRegisterCsv
 {
     private const MONEY_COLUMNS = ['gross_sen', 'voucher_applied_sen', 'promo_sen', 'charged_sen', 'fee_sen', 'cost_sen', 'net_sen'];
 
-    /** @param  list<array<string, mixed>>  $rows  TransactionRegisterService::rows() */
-    public static function make(array $rows): string
+    /**
+     * Written row by row, so a year is no larger in memory than a day.
+     *
+     * @param  resource  $handle
+     * @param  iterable<array<string, mixed>>  $rows  TransactionRegisterService::rows()
+     */
+    public static function write($handle, iterable $rows): void
     {
-        $lines = array_map(fn (array $row) => [
-            Carbon::parse($row['date'])->setTimezone(MalaysiaTime::TIMEZONE)->format('Y-m-d H:i'),
-            $row['type'],
-            // 2026-09-30 audit fix: a CSV can't strike a row through, so a voided reference says so itself.
-            $row['status'] === 'voided' ? '[VOIDED] '.$row['reference'] : $row['reference'],
-            $row['description'],
-            $row['supplier'] ?? '',
-            $row['currency'],
-            ...array_map(fn (string $key) => Csv::rm($row[$key] ?? null), self::MONEY_COLUMNS),
-            $row['amount_foreign'] ?? '',
-            $row['status'],
-            $row['funding_source'] ?? '',
-            $row['gateway_transaction_id'] ?? '',
-        ], $rows);
+        Csv::put($handle, ['Date (Kuala Lumpur)', 'Type', 'Reference', 'Description', 'Supplier', 'Currency', 'Gross (RM)', 'Voucher applied (RM)', 'Promo (RM)', 'Charged (RM)', 'Fee (RM)', 'Cost at delivery rate (RM)', 'Net (RM)', 'Amount (foreign)', 'Status', 'Funding source', 'Gateway transaction']);
 
-        $active = collect($rows)->where('status', '!=', 'voided');
-        foreach ($active->groupBy('type')->sortKeys() as $type => $group) {
-            $lines[] = ['', $type, 'SUBTOTAL', "Subtotal {$type} (excluding voided rows)", '', '',
-                ...array_map(fn (string $key) => $group->contains(fn (array $r) => ($r[$key] ?? null) !== null) ? Csv::rm((int) $group->sum($key)) : '', self::MONEY_COLUMNS),
-                '', '', '', ''];
+        /** @var array<string, array<string, ?int>> $subtotals  type => money column => sen, null while no row had a figure */
+        $subtotals = [];
+        foreach ($rows as $row) {
+            Csv::put($handle, [
+                Carbon::parse($row['date'])->setTimezone(MalaysiaTime::TIMEZONE)->format('Y-m-d H:i'),
+                $row['type'],
+                // 2026-09-30 audit fix: a CSV can't strike a row through, so a voided reference says so itself.
+                $row['status'] === 'voided' ? '[VOIDED] '.$row['reference'] : $row['reference'],
+                $row['description'],
+                $row['supplier'] ?? '',
+                $row['currency'],
+                ...array_map(fn (string $key) => Csv::rm($row[$key] ?? null), self::MONEY_COLUMNS),
+                $row['amount_foreign'] ?? '',
+                $row['status'],
+                $row['funding_source'] ?? '',
+                $row['gateway_transaction_id'] ?? '',
+            ]);
+
+            if ($row['status'] === 'voided') {
+                continue;
+            }
+            $subtotals[$row['type']] ??= array_fill_keys(self::MONEY_COLUMNS, null);
+            foreach (self::MONEY_COLUMNS as $key) {
+                if (($row[$key] ?? null) !== null) {
+                    $subtotals[$row['type']][$key] += (int) $row[$key];
+                }
+            }
         }
 
-        return Csv::toString(['Date (Kuala Lumpur)', 'Type', 'Reference', 'Description', 'Supplier', 'Currency', 'Gross (RM)', 'Voucher applied (RM)', 'Promo (RM)', 'Charged (RM)', 'Fee (RM)', 'Cost at delivery rate (RM)', 'Net (RM)', 'Amount (foreign)', 'Status', 'Funding source', 'Gateway transaction'], $lines);
+        ksort($subtotals);
+        foreach ($subtotals as $type => $sums) {
+            Csv::put($handle, ['', $type, 'SUBTOTAL', "Subtotal {$type} (excluding voided rows)", '', '', ...array_map(Csv::rm(...), array_values($sums)), '', '', '', '']);
+        }
     }
 }

@@ -15,22 +15,34 @@ use App\Services\Reseller\WalletEntryType;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use App\Services\Voucher\AffiliateVoucherCost;
 use App\Services\Withdrawal\WithdrawalStatus;
-use Carbon\CarbonInterface;
+use Closure;
+use Illuminate\Database\Eloquent\Collection;
 
 /** Transaction Register rows for partners: a reseller's wallet, payouts to affiliates and clippers, and the vouchers an affiliate paid for. */
 final class PartnerRows
 {
-    /** @return list<array<string, mixed>> */
-    public function rows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    /** @return list<RegisterSource> */
+    public function sources(): array
     {
+        $wallet = fn (string $type) => LedgerEntry::query()->where('owner_type', LedgerOwnerType::ResellerWallet->value)->where('type', $type);
+        $at = 'ledger_entries.created_at';
+
         return [
-            ...$this->walletTopupRows($from, $toExclusive),
-            ...$this->walletManualCreditRows($from, $toExclusive),
-            ...$this->walletClosureRows($from, $toExclusive),
-            ...$this->walletRefundRows($from, $toExclusive),
-            ...$this->walletRebateRows($from, $toExclusive),
-            ...$this->withdrawalRows($from, $toExclusive),
-            ...$this->affiliateVoucherRows($from, $toExclusive),
+            // Dated by the wallet credit, the same fact the wallet balance and
+            // the CHIP-unsettled asset read (ADR-127 F5), not the attempt's start.
+            new RegisterSource('reseller_wallet_topup', LedgerEntry::query()->where('type', 'wallet_topup')->where('reference_type', 'wallet_topup_attempt')
+                ->whereExists(fn ($q) => $q->from('wallet_topup_attempts')->whereColumn('wallet_topup_attempts.id', 'ledger_entries.reference_id')
+                    ->where('wallet_topup_attempts.status', WalletTopupAttemptStatus::Paid->value)), $at, self::walletTopupRow(...)),
+            new RegisterSource('reseller_wallet_manual_credit', $wallet('wallet_topup')
+                ->where(fn ($q) => $q->whereNull('reference_type')->orWhere('reference_type', '!=', 'wallet_topup_attempt')), $at, self::walletManualCreditRow(...)),
+            new RegisterSource('reseller_wallet_closure', $wallet('wallet_closure_refund'), $at, self::walletClosureRow(...)),
+            new RegisterSource('reseller_wallet_refund', $wallet('wallet_refund')->where('reference_type', 'order'), $at, self::walletRefundRow(...)),
+            new RegisterSource('reseller_rebate', $wallet(WalletEntryType::Rebate->value), $at, self::walletRebateRow(...)),
+            new RegisterSource('reseller_rebate_forfeit', $wallet(WalletEntryType::RebateForfeit->value), $at, self::walletRebateRow(...)),
+            new RegisterSource('withdrawal_payout', Withdrawal::query()->where('status', WithdrawalStatus::Completed->value)->whereNotNull('processed_at'),
+                'withdrawals.processed_at', self::withdrawalRow(...)),
+            new RegisterSource('affiliate_voucher_issued', AffiliateVoucherCost::entries(AffiliateVoucherCost::LEDGER_ISSUE), $at, self::affiliateVoucherRow(...)),
+            new RegisterSource('affiliate_voucher_returned', AffiliateVoucherCost::entries(AffiliateVoucherCost::LEDGER_RETURN), $at, self::affiliateVoucherRow(...)),
         ];
     }
 
@@ -44,21 +56,17 @@ final class PartnerRows
      * attempts represent real money — a `pending`/`failed`/`expired`
      * attempt never touched the bank account.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, LedgerEntry>  $credits
      */
-    private function walletTopupRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function walletTopupRow(Collection $credits): Closure
     {
-        // Dated by the wallet credit, the same fact the wallet balance and
-        // the CHIP-unsettled asset read (ADR-127 F5), not the attempt's start.
-        return WalletTopupAttempt::query()
-            ->with(['reseller', 'ledgerCredit'])
-            ->where('status', WalletTopupAttemptStatus::Paid->value)
-            ->whereHas('ledgerCredit', fn ($q) => $q
-                ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-                ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive)))
-            ->get()
-            ->map(fn (WalletTopupAttempt $topup) => RegisterRow::of([
-                'date' => $topup->ledgerCredit->created_at->toIso8601String(),
+        $attempts = WalletTopupAttempt::query()->with('reseller')->whereIntegerInRaw('id', $credits->pluck('reference_id'))->get()->keyBy('id');
+
+        return function (LedgerEntry $credit) use ($attempts) {
+            $topup = $attempts[$credit->reference_id];
+
+            return RegisterRow::of([
+                'date' => $credit->created_at->toIso8601String(),
                 'type' => 'reseller_wallet_topup',
                 'reference' => $topup->reference,
                 'description' => 'Reseller wallet top-up — '.($topup->reseller?->business_name ?? 'unknown reseller'),
@@ -68,41 +76,31 @@ final class PartnerRows
                 // Decision 24: the gateway the top-up was paid on.
                 'funding_source' => $topup->gateway,
                 'gateway_transaction_id' => $topup->chip_payment_ref,
-            ]))
-            ->all();
+            ]);
+        };
     }
 
     /**
      * ADR-131 decision 17: an admin manual credit of a reseller's wallet is a bank transfer
-     * that came in, with no CHIP attempt behind it, so `walletTopupRows()` never saw it.
+     * that came in, with no CHIP attempt behind it, so `walletTopupRow()` never saw it.
      * A `wallet_topup` ledger row not tied to an attempt (no reference, or the proof file
      * of the credit itself) is the cash-in; a CHIP credit is never listed twice.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, LedgerEntry>  $entries
      */
-    private function walletManualCreditRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function walletManualCreditRow(Collection $entries): Closure
     {
-        $entries = LedgerEntry::query()
-            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
-            ->where('type', 'wallet_topup')
-            ->where(fn ($q) => $q->whereNull('reference_type')->orWhere('reference_type', '!=', 'wallet_topup_attempt'))
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive))
-            ->get();
-
         $names = Reseller::withTrashed()->whereIn('id', $entries->pluck('owner_id')->unique())->pluck('business_name', 'id');
 
-        return $entries
-            ->map(fn (LedgerEntry $entry) => RegisterRow::of([
-                'date' => $entry->created_at->toIso8601String(),
-                'type' => 'reseller_wallet_manual_credit',
-                'reference' => 'Ledger entry #'.$entry->id,
-                'description' => 'Reseller balance credited by hand (bank transfer) — '.($names[$entry->owner_id] ?? 'unknown reseller'),
-                'gross_sen' => $entry->amount,
-                'fee_sen' => 0,
-                'net_sen' => $entry->amount,
-            ]))
-            ->all();
+        return fn (LedgerEntry $entry) => RegisterRow::of([
+            'date' => $entry->created_at->toIso8601String(),
+            'type' => 'reseller_wallet_manual_credit',
+            'reference' => 'Ledger entry #'.$entry->id,
+            'description' => 'Reseller balance credited by hand (bank transfer) — '.($names[$entry->owner_id] ?? 'unknown reseller'),
+            'gross_sen' => $entry->amount,
+            'fee_sen' => 0,
+            'net_sen' => $entry->amount,
+        ]);
     }
 
     /**
@@ -110,68 +108,49 @@ final class PartnerRows
      * leaves, dated by the debit (written the day the transfer is recorded, decision 14);
      * the bank reference is in the entry's reason.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, LedgerEntry>  $entries
      */
-    private function walletClosureRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function walletClosureRow(Collection $entries): Closure
     {
-        $entries = LedgerEntry::query()
-            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
-            ->where('type', 'wallet_closure_refund')
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive))
-            ->get();
-
         $names = Reseller::withTrashed()->whereIn('id', $entries->pluck('owner_id')->unique())->pluck('business_name', 'id');
 
-        return $entries
-            ->map(fn (LedgerEntry $entry) => RegisterRow::of([
-                'date' => $entry->created_at->toIso8601String(),
-                'type' => 'reseller_wallet_closure',
-                'reference' => 'Ledger entry #'.$entry->id,
-                'description' => 'Reseller account closed, balance refunded — '.($names[$entry->owner_id] ?? 'unknown reseller').'. '.$entry->reason,
-                'net_sen' => $entry->amount,
-            ]))
-            ->all();
+        return fn (LedgerEntry $entry) => RegisterRow::of([
+            'date' => $entry->created_at->toIso8601String(),
+            'type' => 'reseller_wallet_closure',
+            'reference' => 'Ledger entry #'.$entry->id,
+            'description' => 'Reseller account closed, balance refunded — '.($names[$entry->owner_id] ?? 'unknown reseller').'. '.$entry->reason,
+            'net_sen' => $entry->amount,
+        ]);
     }
 
     /**
      * 2026-09-30 audit fix: a failed order that already drew from a
      * reseller's wallet gets refunded via a `wallet_refund` ledger entry
      * (`Order::isAlreadyRefundedToWallet()`, ADR-073) — real money moving
-     * back into the reseller's usable balance. `OrderRows::orderRows()` deliberately
+     * back into the reseller's usable balance. `OrderRows::orderRow()` deliberately
      * keeps the original order's `gross_sen`/`cost_sen` untouched (the
      * sale/attempt genuinely happened, same "never rewrite history in
-     * place" discipline `SupplierRows::supplierTransferRows()` already follows for a
+     * place" discipline `SupplierRows::transferRow()` already follows for a
      * voided transfer) — this is the row that makes the refund itself
-     * visible, mirroring `SupplierRows::supplierRefundRows()`'s own shape. Before this,
+     * visible, mirroring `SupplierRows::refundRow()`'s own shape. Before this,
      * a failed wallet-paid order looked exactly like a normal completed
      * sale here, with no trace of the money going back.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, LedgerEntry>  $entries
      */
-    private function walletRefundRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function walletRefundRow(Collection $entries): Closure
     {
-        $entries = LedgerEntry::query()
-            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
-            ->where('type', 'wallet_refund')
-            ->where('reference_type', 'order')
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive))
-            ->get();
-
         $orderNumbersById = Order::query()
-            ->whereIn('id', $entries->pluck('reference_id')->unique())
+            ->whereIntegerInRaw('id', $entries->pluck('reference_id')->unique())
             ->pluck('order_number', 'id');
 
-        return $entries
-            ->map(fn (LedgerEntry $entry) => RegisterRow::of([
-                'date' => $entry->created_at->toIso8601String(),
-                'type' => 'reseller_wallet_refund',
-                'reference' => 'Ledger entry #'.$entry->id,
-                'description' => 'Reseller wallet refund — Order '.($orderNumbersById[$entry->reference_id] ?? "#{$entry->reference_id}"),
-                'net_sen' => $entry->amount,
-            ]))
-            ->all();
+        return fn (LedgerEntry $entry) => RegisterRow::of([
+            'date' => $entry->created_at->toIso8601String(),
+            'type' => 'reseller_wallet_refund',
+            'reference' => 'Ledger entry #'.$entry->id,
+            'description' => 'Reseller wallet refund — Order '.($orderNumbersById[$entry->reference_id] ?? "#{$entry->reference_id}"),
+            'net_sen' => $entry->amount,
+        ]);
     }
 
     /**
@@ -180,37 +159,28 @@ final class PartnerRows
      * but both move a wallet balance, so the year-end record lists them. The
      * claim's step and month come from its milestone (decision 43's wording).
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, LedgerEntry>  $entries
      */
-    private function walletRebateRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function walletRebateRow(Collection $entries): Closure
     {
-        $entries = LedgerEntry::query()
-            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
-            ->whereIn('type', [WalletEntryType::Rebate->value, WalletEntryType::RebateForfeit->value])
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive))
-            ->get();
-
         $names = Reseller::withTrashed()->whereIn('id', $entries->pluck('owner_id')->unique())->pluck('business_name', 'id');
         $milestones = ResellerRebateMilestone::query()->with('ladder')
             ->whereIn('id', $entries->where('type', WalletEntryType::Rebate->value)->pluck('reference_id'))->get()->keyBy('id');
 
-        return $entries
-            ->map(function (LedgerEntry $entry) use ($names, $milestones) {
-                $name = $names[$entry->owner_id] ?? 'unknown reseller';
-                $claim = $entry->type === WalletEntryType::Rebate->value;
+        return function (LedgerEntry $entry) use ($names, $milestones) {
+            $name = $names[$entry->owner_id] ?? 'unknown reseller';
+            $claim = $entry->type === WalletEntryType::Rebate->value;
 
-                return RegisterRow::of([
-                    'date' => $entry->created_at->toIso8601String(),
-                    'type' => $claim ? 'reseller_rebate' : 'reseller_rebate_forfeit',
-                    'reference' => 'Ledger entry #'.$entry->id,
-                    'description' => $claim
-                        ? 'Reseller rebate claimed — '.$name.self::rebateStep($milestones->get($entry->reference_id))
-                        : 'Unspent rebate forfeited at account closure — '.$name,
-                    'net_sen' => $entry->amount,
-                ]);
-            })
-            ->all();
+            return RegisterRow::of([
+                'date' => $entry->created_at->toIso8601String(),
+                'type' => $claim ? 'reseller_rebate' : 'reseller_rebate_forfeit',
+                'reference' => 'Ledger entry #'.$entry->id,
+                'description' => $claim
+                    ? 'Reseller rebate claimed — '.$name.self::rebateStep($milestones->get($entry->reference_id))
+                    : 'Unspent rebate forfeited at account closure — '.$name,
+                'net_sen' => $entry->amount,
+            ]);
+        };
     }
 
     /** ", RM5,000.00 step (December 2026)" or ", monthly adjustment (December 2026)". */
@@ -232,22 +202,19 @@ final class PartnerRows
      * part coming back. Not cash: it moves what we owe between the affiliate
      * and a customer, so the year-end record lists it.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, LedgerEntry>  $entries
      */
-    private function affiliateVoucherRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function affiliateVoucherRow(Collection $entries): Closure
     {
-        $entries = AffiliateVoucherCost::entriesBetween($from, $toExclusive);
         $names = Affiliate::withTrashed()->whereIn('id', $entries->pluck('owner_id')->unique())->pluck('business_name', 'id');
 
-        return $entries
-            ->map(fn (LedgerEntry $entry) => RegisterRow::of([
-                'date' => $entry->created_at->toIso8601String(),
-                'type' => $entry->type === AffiliateVoucherCost::LEDGER_ISSUE ? 'affiliate_voucher_issued' : 'affiliate_voucher_returned',
-                'reference' => 'Ledger entry #'.$entry->id,
-                'description' => ($names[$entry->owner_id] ?? 'unknown affiliate')." — {$entry->reason}",
-                'net_sen' => $entry->amount,
-            ]))
-            ->all();
+        return fn (LedgerEntry $entry) => RegisterRow::of([
+            'date' => $entry->created_at->toIso8601String(),
+            'type' => $entry->type === AffiliateVoucherCost::LEDGER_ISSUE ? 'affiliate_voucher_issued' : 'affiliate_voucher_returned',
+            'reference' => 'Ledger entry #'.$entry->id,
+            'description' => ($names[$entry->owner_id] ?? 'unknown affiliate')." — {$entry->reason}",
+            'net_sen' => $entry->amount,
+        ]);
     }
 
     /**
@@ -257,24 +224,17 @@ final class PartnerRows
      * set) counts; `Pending`/`Approved`/`Rejected` never moved real money.
      * Dated at `processed_at` (when the payout actually happened), not
      * `created_at` (when it was merely requested) — same "date it by the
-     * real cash event" convention `OrderRows::orderRows()` uses (`paid_at`, not
+     * real cash event" convention `OrderRows::orderRow()` uses (`paid_at`, not
      * `created_at`). The transfer day and bank reference are in the
      * description, like a voucher cash refund's (ADR-083 2026-11-25
      * addendum, decision 7); `assertTransferDate` keeps both in one month.
      * Affiliate names are batch-fetched to avoid an N+1,
-     * matching `OrderRows::orderRows()`'s own realized-profit batching.
+     * matching `OrderRows::orderRow()`'s own realized-profit batching.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, Withdrawal>  $withdrawals
      */
-    private function withdrawalRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
+    private static function withdrawalRow(Collection $withdrawals): Closure
     {
-        $withdrawals = Withdrawal::query()
-            ->where('status', WithdrawalStatus::Completed->value)
-            ->whereNotNull('processed_at')
-            ->when($from, fn ($q) => $q->where('processed_at', '>=', $from))
-            ->when($toExclusive, fn ($q) => $q->where('processed_at', '<', $toExclusive))
-            ->get();
-
         $affiliateNamesById = Affiliate::query()
             ->whereIn('id', $withdrawals->where('owner_type', LedgerOwnerType::Affiliate->value)->pluck('owner_id')->unique())
             ->pluck('business_name', 'id');
@@ -283,19 +243,17 @@ final class PartnerRows
             ->whereIn('id', $withdrawals->where('owner_type', LedgerOwnerType::Clipper->value)->pluck('owner_id')->unique())
             ->pluck('display_name', 'id');
 
-        return $withdrawals
-            ->map(fn (Withdrawal $withdrawal) => RegisterRow::of([
-                'date' => $withdrawal->processed_at->toIso8601String(),
-                'type' => 'withdrawal_payout',
-                'reference' => "Withdrawal #{$withdrawal->id}",
-                'description' => 'Withdrawal payout — '.match ($withdrawal->owner_type) {
-                    LedgerOwnerType::Affiliate->value => $affiliateNamesById[$withdrawal->owner_id] ?? 'unknown affiliate',
-                    LedgerOwnerType::Clipper->value => 'PekanClip clipper '.($clipperNamesById[$withdrawal->owner_id] ?? "#{$withdrawal->owner_id}"),
-                    default => $withdrawal->owner_type,
-                }
-                    .($withdrawal->transferred_on !== null ? ", bank transfer on {$withdrawal->transferred_on->toDateString()}, bank ref {$withdrawal->bank_reference}" : ''),
-                'net_sen' => -$withdrawal->amount,
-            ]))
-            ->all();
+        return fn (Withdrawal $withdrawal) => RegisterRow::of([
+            'date' => $withdrawal->processed_at->toIso8601String(),
+            'type' => 'withdrawal_payout',
+            'reference' => "Withdrawal #{$withdrawal->id}",
+            'description' => 'Withdrawal payout — '.match ($withdrawal->owner_type) {
+                LedgerOwnerType::Affiliate->value => $affiliateNamesById[$withdrawal->owner_id] ?? 'unknown affiliate',
+                LedgerOwnerType::Clipper->value => 'PekanClip clipper '.($clipperNamesById[$withdrawal->owner_id] ?? "#{$withdrawal->owner_id}"),
+                default => $withdrawal->owner_type,
+            }
+                .($withdrawal->transferred_on !== null ? ", bank transfer on {$withdrawal->transferred_on->toDateString()}, bank ref {$withdrawal->bank_reference}" : ''),
+            'net_sen' => -$withdrawal->amount,
+        ]);
     }
 }

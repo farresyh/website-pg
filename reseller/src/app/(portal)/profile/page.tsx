@@ -5,7 +5,7 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
-import { getProfile, updateProfile, type AffiliateProfile } from "@/lib/portal";
+import { getProfile, updateBankDetails, updateContact, type AffiliateProfile } from "@/lib/portal";
 import { InactiveNotice } from "@/components/storefront/shared";
 import { getResellerProfile, type ResellerProfile } from "@/lib/reseller-portal";
 import { PageHeader, Panel, ErrorNote, StatusTag } from "@/components/composites";
@@ -87,15 +87,6 @@ function ResellerProfileView() {
 function AffiliateProfileView() {
   const [profile, setProfile] = useState<AffiliateProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const [form, setForm] = useState({
-    contact_name: "",
-    phone: "",
-    bank_name: "",
-    bank_account_no: "",
-    bank_account_holder: "",
-  });
 
   useEffect(() => {
     const session = getClientSession();
@@ -104,48 +95,16 @@ function AffiliateProfileView() {
     let cancelled = false;
     getProfile(session.token)
       .then((result) => {
-        if (cancelled) return;
-        setProfile(result);
-        setForm({
-          contact_name: result.contact_name ?? "",
-          phone: result.phone ?? "",
-          bank_name: result.bank_name ?? "",
-          bank_account_no: result.bank_account_no ?? "",
-          bank_account_holder: result.bank_account_holder ?? "",
-        });
+        if (!cancelled) setProfile(result);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
-        setError(
-          err instanceof ApiError ? err.message : "Could not load your profile.",
-        );
+        if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load your profile.");
       });
 
     return () => {
       cancelled = true;
     };
   }, []);
-
-  function set(key: keyof typeof form, value: string) {
-    setForm((f) => ({ ...f, [key]: value }));
-  }
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const session = getClientSession();
-    if (!session) return;
-
-    setSaving(true);
-    try {
-      const updated = await updateProfile(session.token, form);
-      setProfile(updated);
-      notify.success("Profile saved");
-    } catch (err) {
-      notify.error("Could not save your profile", err instanceof ApiError ? err.message : "Action failed.");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   return (
     <div>
@@ -161,62 +120,131 @@ function AffiliateProfileView() {
 
       {profile && (
         <div className="grid items-start gap-6 lg:grid-cols-2">
-          <Panel title="Company">
-            <div className="divide-y divide-border">
-              <Row label="Business name" value={profile.business_name} />
-              <Row label="Login email" value={profile.email ?? "—"} />
-            </div>
-          </Panel>
-
-          <Panel title="Contact & payout">
-            <form onSubmit={handleSubmit} className="p-5">
-              {!profile.writable && <InactiveNotice />}
-              <fieldset disabled={!profile.writable} className="space-y-4">
-              <Field label="Contact name">
-                <Input
-                  value={form.contact_name}
-                  onChange={(e) => set("contact_name", e.target.value)}
-                />
-              </Field>
-              <Field label="Contact phone">
-                <Input
-                  value={form.phone}
-                  onChange={(e) => set("phone", e.target.value)}
-                />
-              </Field>
-              <Field label="Bank name">
-                <Input
-                  value={form.bank_name}
-                  onChange={(e) => set("bank_name", e.target.value)}
-                />
-              </Field>
-              <Field label="Account number">
-                <Input
-                  value={form.bank_account_no}
-                  onChange={(e) => set("bank_account_no", e.target.value)}
-                />
-              </Field>
-              <Field label="Account holder">
-                <Input
-                  value={form.bank_account_holder}
-                  onChange={(e) => set("bank_account_holder", e.target.value)}
-                />
-              </Field>
-
-              <div className="flex items-center gap-3">
-                <Button
-                  type="submit"
-                  disabled={saving}
-                >
-                  {saving ? "Saving…" : "Save changes"}
-                </Button>
+          <div className="space-y-6">
+            <Panel title="Company">
+              <div className="divide-y divide-border">
+                <Row label="Business name" value={profile.business_name} />
+                <Row label="Login email" value={profile.email ?? "—"} />
               </div>
-              </fieldset>
-            </form>
+            </Panel>
+            <Panel title="Contact">
+              <ContactForm profile={profile} onSaved={setProfile} />
+            </Panel>
+          </div>
+
+          <Panel title="Payout bank account">
+            <BankForm profile={profile} onSaved={setProfile} />
           </Panel>
         </div>
       )}
     </div>
+  );
+}
+
+interface FormProps {
+  profile: AffiliateProfile;
+  onSaved: (profile: AffiliateProfile) => void;
+}
+
+function ContactForm({ profile, onSaved }: FormProps) {
+  const [form, setForm] = useState({ contact_name: profile.contact_name ?? "", phone: profile.phone ?? "" });
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const session = getClientSession();
+    if (!session) return;
+
+    setSaving(true);
+    try {
+      onSaved(await updateContact(session.token, form));
+      notify.success("Contact details saved");
+    } catch (err) {
+      notify.error("Could not save your contact details", err instanceof ApiError ? err.message : "Action failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="p-5">
+      {!profile.writable && <InactiveNotice />}
+      <fieldset disabled={!profile.writable} className="space-y-4">
+        <Field label="Contact name">
+          <Input value={form.contact_name} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} />
+        </Field>
+        <Field label="Contact phone">
+          <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        </Field>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving…" : "Save contact"}
+        </Button>
+      </fieldset>
+    </form>
+  );
+}
+
+/**
+ * ADR-159 2026-12-29 addendum: every change takes a code sent to the login's
+ * email, and an admin impersonating the login cannot make one. The API enforces
+ * both; this only says so first.
+ */
+function BankForm({ profile, onSaved }: FormProps) {
+  const session = useClientSession();
+  const impersonating = session?.impersonating ?? false;
+  const [form, setForm] = useState({
+    bank_name: profile.bank_name ?? "",
+    bank_account_no: profile.bank_account_no ?? "",
+    bank_account_holder: profile.bank_account_holder ?? "",
+  });
+  const [saving, setSaving] = useState(false);
+
+  const filled = Object.values(form).every((value) => value.trim() !== "");
+  const changed =
+    form.bank_name !== (profile.bank_name ?? "") ||
+    form.bank_account_no !== (profile.bank_account_no ?? "") ||
+    form.bank_account_holder !== (profile.bank_account_holder ?? "");
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session) return;
+
+    setSaving(true);
+    try {
+      onSaved(await updateBankDetails(session.token, form));
+      notify.success("Bank account saved");
+    } catch (err) {
+      notify.error("Your bank account was not changed", err instanceof ApiError ? err.message : "Action failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="p-5">
+      {!profile.writable && <InactiveNotice />}
+      <p className="mb-4 text-theme-sm text-ink-muted">
+        {impersonating
+          ? "Only the affiliate can change this, from their own sign-in."
+          : `Your monthly payout goes to this account. To change it, enter the code we email to ${session?.email ?? "you"}.`}
+      </p>
+      <fieldset disabled={!profile.writable || impersonating} className="space-y-4">
+        <Field label="Bank name">
+          <Input value={form.bank_name} maxLength={255} onChange={(e) => setForm({ ...form, bank_name: e.target.value })} />
+        </Field>
+        <Field label="Account number">
+          <Input value={form.bank_account_no} maxLength={100} onChange={(e) => setForm({ ...form, bank_account_no: e.target.value })} />
+        </Field>
+        <Field label="Account holder">
+          <Input value={form.bank_account_holder} maxLength={255} onChange={(e) => setForm({ ...form, bank_account_holder: e.target.value })} />
+        </Field>
+        {!impersonating && (
+          <Button type="submit" disabled={saving || !changed || !filled}>
+            {saving ? "Saving…" : "Save bank account"}
+          </Button>
+        )}
+      </fieldset>
+    </form>
   );
 }
 

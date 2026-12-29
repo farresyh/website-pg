@@ -28,7 +28,7 @@ final class EnvelopeLedgerCsv
             ->get();
 
         return Csv::toString(
-            ['Posting', 'Transaction Date', 'Recorded At (Kuala Lumpur)', 'Type', 'Envelope', 'Amount (RM)', 'Description', 'Counterparty', 'Fund Type', 'Expense Category', 'Reference', 'Recorded By', 'Has Receipt', 'Status'],
+            ['Posting', 'Transaction Date', 'Recorded At (Kuala Lumpur)', 'Type', 'Envelope', 'Amount (RM)', 'Description', 'Counterparty', 'Fund Type', 'Expense Category', 'Reference', 'Recorded By', 'Has Receipt', 'Status', 'Second Payment Reason'],
             $entries->map(function (BudgetEnvelopeEntry $entry) {
                 $posting = $entry->posting;
 
@@ -47,6 +47,7 @@ final class EnvelopeLedgerCsv
                     $posting->createdBy?->name ?? '',
                     $posting->receipt_path !== null ? 'Yes' : 'No',
                     self::status($posting),
+                    $posting->duplicate_reason ?? '',
                 ];
             }),
         );

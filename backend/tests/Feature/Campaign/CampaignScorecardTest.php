@@ -150,7 +150,7 @@ class CampaignScorecardTest extends TestCase
         $this->assertSame(50_000 + 1500, $row['cac_sen']);
         $this->assertSame(310 + 250 - 50_000 - 1500, $row['net_sen']);
 
-        $sales = app(RecognisedRevenue::class)->attributedSales(null, null)->keyBy(fn ($r) => $r['order']->id);
+        $sales = app(RecognisedRevenue::class)->attributedSales(null, null)->collect()->keyBy(fn ($r) => $r['order']->id);
         $this->assertSame(0, $sales[$three->id]['sales_sen']);
         $this->assertSame(1900, $sales[Order::query()->where('customer_email', 'one@example.com')->orderBy('id')->value('id')]['sales_sen']);
     }

@@ -1,4 +1,5 @@
-import { apiFetch, apiDownload } from "@/lib/api-client";
+import { downloadOrWait, type WaitOptions } from "@/lib/accounting-task";
+import { apiFetch } from "@/lib/api-client";
 import type { Paginated } from "@/lib/payment-settlements";
 
 
@@ -86,6 +87,6 @@ export function getTransactionRegister(filters: TransactionRegisterFilters = {})
 }
 
 /** Auth-gated binary download — same fetch-as-blob-then-object-URL pattern as exportReport(). Deliberately unpaginated — a year-end export must cover the whole filtered range, not one page. */
-export async function exportTransactionRegister(filters: TransactionRegisterFilters = {}): Promise<void> {
-  await apiDownload(`/api/accounting/transactions/export${buildQuery({ from: filters.from, to: filters.to, type: filters.type })}`, "transaction-register.csv");
+export async function exportTransactionRegister(filters: TransactionRegisterFilters = {}, wait?: WaitOptions): Promise<void> {
+  await downloadOrWait(`/api/accounting/transactions/export${buildQuery({ from: filters.from, to: filters.to, type: filters.type })}`, "transaction-register.csv", wait);
 }

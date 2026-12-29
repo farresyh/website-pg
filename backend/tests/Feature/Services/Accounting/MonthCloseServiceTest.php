@@ -7,6 +7,7 @@ use App\Models\AdminUser;
 use App\Models\BudgetEnvelope;
 use App\Models\CashAccount;
 use App\Models\Order;
+use App\Models\PaymentSettlement;
 use App\Models\PlatformSettings;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Mockery;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -37,6 +39,7 @@ use Tests\TestCase;
  */
 class MonthCloseServiceTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private AdminUser $admin;
@@ -48,6 +51,8 @@ class MonthCloseServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 9);
+        $this->proveBankStatements(2026, 10);
         Carbon::setTestNow('2026-11-05 10:00:00');
         $this->admin = AdminUser::factory()->create();
         $this->capital = BudgetEnvelope::query()->firstOrCreate(['name' => 'Capital Rolling']);
@@ -141,6 +146,12 @@ class MonthCloseServiceTest extends TestCase
         $this->travelTo('2026-11-05 10:00:00');
 
         $envelopes->post(EnvelopePostingType::Expense, [['budget_envelope_id' => $this->marketing->id, 'amount_sen' => -500]], '2026-09-28', 'ads', $this->admin->id, expenseCategory: ExpenseCategory::Advertising, receipt: $receipt());
+
+        // CHIP's files run past the month's end, so the three unsettled payments are in transit, not missing a file.
+        PaymentSettlement::query()->create([
+            'gateway' => 'chip', 'date_from' => '2026-09-20', 'date_to' => '2026-10-02', 'status' => 'matched', 'original_filename' => 'chip.xlsx',
+            'matched_gross_sen' => 0, 'matched_fee_sen' => 0, 'matched_net_sen' => 0, 'file_gross_sen' => 0, 'file_fee_sen' => 0, 'file_net_sen' => 0,
+        ]);
 
         $preview = $this->closes()->preview(2026, 9);
         // 10000 revenue − 9000 cost (the drawdown at the blended RM0.01 rate); the voucher is on its envelope.
@@ -328,6 +339,7 @@ class MonthCloseServiceTest extends TestCase
     {
         $bank = CashAccount::query()->create(['name' => 'LWF Maybank']);
         CashAccount::query()->create(['name' => 'Old', 'is_active' => false]);
+        $this->proveBankStatements(2026, 9);
 
         $this->assertRejected('cash_balances', fn () => $this->close(2026, 9, 0));
 

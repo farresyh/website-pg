@@ -5,9 +5,12 @@ namespace App\Services\Accounting;
 use App\Models\Order;
 use App\Models\PromoCode;
 use App\Services\Order\DeliveryStatus;
+use App\Support\Keyset;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\LazyCollection;
 
 /**
  * ADR-083 decision 8 + ADR-094 decision 41, extracted by ADR-104's
@@ -25,6 +28,15 @@ use Illuminate\Support\Collection;
  */
 final class RecognisedRevenue
 {
+    /** What a recognised order is costed and split by; never `supplier_response`, the bulk of a row. */
+    private const COLUMNS = [
+        'id', 'order_number', 'recognised_at', 'delivery_status', 'payment_status', 'selling_price', 'promo_discount_sen', 'cost_price', 'real_cost_price_sen',
+        'platform_profit', 'affiliate_profit', 'wallet_reseller_id', 'promo_code_id', 'attributed_promo_code_id', 'game_id', 'package_id', 'player_id',
+    ];
+
+    /** What compensationAmountSen() reads. */
+    private const COMPENSATION = ['voucher', 'voucherRedemption', 'walletRefunds'];
+
     public function revenueSen(?CarbonInterface $from, ?CarbonInterface $toExclusive): int
     {
         return (int) $this->inRange(Order::query(), $from, $toExclusive)
@@ -33,21 +45,25 @@ final class RecognisedRevenue
             + (int) $this->settledPartialOrders($from, $toExclusive)->sum(fn (Order $o) => $this->keptSen($o));
     }
 
+    /** Every order whose revenue is recognised in the range, as a query: delivered, or a partial delivery that was settled. */
+    public function recognised(?CarbonInterface $from, ?CarbonInterface $toExclusive): Builder
+    {
+        return $this->inRange(Order::query(), $from, $toExclusive)->realised();
+    }
+
     /**
-     * Every order whose revenue is recognised in the range: the set the
+     * The same orders one at a time, oldest recognised first: the set the
      * Monthly Summary's COGS is costed over (ADR-083 2026-10-17 addendum),
      * so cost always follows revenue.
      *
-     * @return Collection<int, Order>
+     * @return LazyCollection<int, Order>
      */
-    public function recognisedOrders(?CarbonInterface $from, ?CarbonInterface $toExclusive): Collection
+    public function recognisedOrders(?CarbonInterface $from, ?CarbonInterface $toExclusive): LazyCollection
     {
-        return $this->inRange(Order::query(), $from, $toExclusive)
-            ->where('delivery_status', DeliveryStatus::Delivered->value)
-            ->with('deliveryLegs.componentPackage:id,cost_price')
-            ->get()
-            ->concat($this->settledPartialOrders($from, $toExclusive))
-            ->values();
+        return Keyset::lazy($this->recognised($from, $toExclusive)->select(self::COLUMNS), 'recognised_at', function (Collection $batch) {
+            $batch->load('deliveryLegs.componentPackage:id,cost_price');
+            $batch->where('delivery_status', DeliveryStatus::PartiallyDelivered)->load(self::COMPENSATION);
+        });
     }
 
     /**
@@ -79,7 +95,7 @@ final class RecognisedRevenue
             ->map(fn ($sen) => (int) $sen)
             ->all();
 
-        foreach ($this->settledPartialOrders($from, $toExclusive)->whereNotNull('promo_code_id') as $order) {
+        foreach ($this->settledPartialOrders($from, $toExclusive, fn (Builder $q) => $q->whereNotNull('promo_code_id')) as $order) {
             $byCode[$order->promo_code_id] = ($byCode[$order->promo_code_id] ?? 0) + $this->keptPromoSen($order);
         }
 
@@ -99,18 +115,21 @@ final class RecognisedRevenue
 
     /**
      * A partially delivered order is recognised once settled (like a
-     * Failed one, it has no final economics before). Few rows, so loaded
-     * rather than expressed in SQL.
+     * Failed one, it has no final economics before). Read rather than
+     * expressed in SQL, since what it kept comes from its compensation.
      *
-     * @return Collection<int, Order>
+     * @param  ?Closure(Builder): mixed  $only  narrows the orders read
+     * @return LazyCollection<int, Order>
      */
-    public function settledPartialOrders(?CarbonInterface $from, ?CarbonInterface $toExclusive): Collection
+    public function settledPartialOrders(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?Closure $only = null): LazyCollection
     {
-        return $this->inRange(Order::query(), $from, $toExclusive)
+        $query = $this->inRange(Order::query(), $from, $toExclusive)
             ->where('delivery_status', DeliveryStatus::PartiallyDelivered->value)
             ->compensated()
-            ->with(['voucher', 'voucherRedemption', 'walletRefunds', 'deliveryLegs.componentPackage:id,cost_price'])
-            ->get();
+            ->select(self::COLUMNS)
+            ->when($only, fn (Builder $q) => $q->tap($only));
+
+        return Keyset::lazy($query, 'recognised_at', fn (Collection $batch) => $batch->load(self::COMPENSATION));
     }
 
     /**
@@ -127,12 +146,14 @@ final class RecognisedRevenue
             ->where('delivery_status', DeliveryStatus::Delivered->value)
             ->selectRaw('COALESCE(SUM(selling_price), 0) AS sales, COALESCE(SUM(platform_profit), 0) AS profit')
             ->first();
-        $partial = $this->settledPartialOrders($from, $toExclusive)->where('wallet_reseller_id', $resellerId);
+        $sales = (int) $delivered->sales;
+        $profit = (int) $delivered->profit;
+        foreach ($this->settledPartialOrders($from, $toExclusive, fn (Builder $q) => $q->where('wallet_reseller_id', $resellerId)) as $order) {
+            $sales += $this->keptSen($order);
+            $profit += $order->platform_profit;
+        }
 
-        return [
-            'sales_sen' => (int) $delivered->sales + (int) $partial->sum(fn (Order $o) => $this->keptSen($o)),
-            'profit_sen' => (int) $delivered->profit + (int) $partial->sum('platform_profit'),
-        ];
+        return ['sales_sen' => $sales, 'profit_sen' => $profit];
     }
 
     /**
@@ -142,35 +163,26 @@ final class RecognisedRevenue
      * a campaign's revenue share, its profit limit and its statement lines.
      * One definition for all three; the scorecard's paid-date sales are not it.
      *
-     * @return Collection<int, array{campaign_id: int, order: Order, sales_sen: int, profit_sen: int}>
+     * @return LazyCollection<int, array{campaign_id: int, order: Order, sales_sen: int, profit_sen: int}>
      */
-    public function attributedSales(?CarbonInterface $from, ?CarbonInterface $toExclusive): Collection
+    public function attributedSales(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?int $campaignId = null): LazyCollection
     {
-        $orders = $this->inRange(Order::query(), $from, $toExclusive)
-            ->where('delivery_status', DeliveryStatus::Delivered->value)
+        $campaignOf = PromoCode::query()->when($campaignId, fn (Builder $q) => $q->where('campaign_id', $campaignId))->pluck('campaign_id', 'id');
+        $query = $this->recognised($from, $toExclusive)
             ->whereNotNull('attributed_promo_code_id')
-            ->with(['game:id,name', 'package:id,name', 'voucherRedemption.voucher'])
-            ->get(['id', 'order_number', 'recognised_at', 'game_id', 'package_id', 'player_id', 'selling_price', 'platform_profit', 'attributed_promo_code_id'])
-            ->map(fn (Order $o) => ['order' => $o, 'sales_sen' => (int) $o->selling_price])
-            ->concat($this->settledPartialOrders($from, $toExclusive)
-                ->whereNotNull('attributed_promo_code_id')
-                ->load(['game:id,name', 'package:id,name', 'voucherRedemption.voucher'])
-                ->map(fn (Order $o) => ['order' => $o, 'sales_sen' => $this->keptSen($o)]))
+            ->when($campaignId, fn (Builder $q) => $q->whereIn('attributed_promo_code_id', $campaignOf->keys()))
+            ->select(self::COLUMNS);
+
+        return Keyset::lazy($query, 'recognised_at', function (Collection $batch) {
+            $batch->load(['game:id,name', 'package:id,name', 'voucherRedemption.voucher']);
+            $batch->where('delivery_status', DeliveryStatus::PartiallyDelivered)->loadMissing(self::COMPENSATION);
+        })->map(fn (Order $order) => [
+            'campaign_id' => (int) $campaignOf[$order->attributed_promo_code_id],
+            'order' => $order,
             // ADR-153 decision 11: what a marketing voucher paid is not the KOL's sales.
-            ->map(fn (array $row) => [...$row, 'sales_sen' => max(0, $row['sales_sen'] - $row['order']->marketingVoucherPaidSen())]);
-
-        if ($orders->isEmpty()) {
-            return collect();
-        }
-
-        $campaignOf = PromoCode::query()->whereIn('id', $orders->pluck('order.attributed_promo_code_id')->unique())->pluck('campaign_id', 'id');
-
-        return $orders->map(fn (array $row) => [
-            'campaign_id' => (int) $campaignOf[$row['order']->attributed_promo_code_id],
-            'order' => $row['order'],
-            'sales_sen' => $row['sales_sen'],
-            'profit_sen' => (int) $row['order']->platform_profit,
-        ])->values();
+            'sales_sen' => max(0, ($order->delivery_status === DeliveryStatus::Delivered ? (int) $order->selling_price : $this->keptSen($order)) - $order->marketingVoucherPaidSen()),
+            'profit_sen' => (int) $order->platform_profit,
+        ]);
     }
 
     private function inRange(Builder $query, ?CarbonInterface $from, ?CarbonInterface $toExclusive): Builder

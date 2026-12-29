@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
  * ADR-159 decision 2: hands Sanctum the portal token its cookie carries. Only
  * for a call from the portal's own origin that carries the portal header:
  * a page elsewhere can make a browser send the cookie, but not both of these.
- * An explicit bearer token (an affiliate, an impersonation) always wins.
+ * An explicit bearer token (an impersonation) always wins.
  */
 class UsePortalCookie
 {

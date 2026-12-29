@@ -48,23 +48,34 @@ final class MonthCloseService
         private readonly VoucherCosts $vouchers,
         private readonly CloseJournal $journal,
         private readonly GatewayPayoutSyncService $payouts,
+        private readonly SettlementCoverage $coverage,
     ) {}
 
-    /** @return array<string, mixed> */
-    public function preview(int $year, int $month): array
+    /**
+     * @param  bool  $returnExpired  false for a reader that must not write (the Overview, the agents' tool)
+     * @return array<string, mixed>
+     */
+    public function preview(int $year, int $month, bool $returnExpired = true): array
     {
         $close = $this->activeClose($year, $month);
         // ADR-153 decision 6: before anything is read, so the preview and the close see the same position.
         // ADR-083 2026-12-07 addendum, decision 9: a voucher the sweep can't return is a warning here, never a
         // broken page; the close sweeps again and refuses (closeBlocker()).
         $warnings = [];
-        if ($close === null) {
+        if ($close === null && $returnExpired) {
             try {
                 $this->vouchers->sweepExpired();
             } catch (ValidationException $e) {
                 $warnings[] = collect($e->errors())->flatten()->first() ?? $e->getMessage();
                 Log::warning('Month close preview: expired voucher sweep failed', ['period' => sprintf('%04d-%02d', $year, $month), 'error' => $e->getMessage()]);
             }
+        }
+        // A reader that can't try the return still says what would stop it.
+        if ($close === null && ! $returnExpired && ($uncharged = $this->vouchers->marketing->unchargedBefore(MonthlyAccountingSummaryService::monthBounds($year, $month)[1])) !== null) {
+            $warnings[] = $uncharged;
+        }
+        if ($close === null) {
+            array_push($warnings, ...$this->coverage->lateWarnings($year, $month));
         }
         $lines = $this->summary->forPeriod($year, $month);
         // Decision 3 of the 2026-11-25 Monthly Summary speed addendum: stored figures, not a recompute per earlier month.
@@ -73,7 +84,7 @@ final class MonthCloseService
         $expenses = $this->summary->envelopeExpensesByCategory($year, $month);
         // ADR-083 2026-11-25 addendum, decision 5: listed for a closed month too, where late proof is still welcome.
         $proofGaps = $this->evidence->gapsFor($year, $month);
-        $afterProfit = array_sum($expenses) + $lines['kol_fees_accrued_sen'] + $lines['clip_fees_accrued_sen'];
+        $net = MonthlyAccountingSummaryService::netProfit($lines);
 
         return [
             'period' => sprintf('%04d-%02d', $year, $month),
@@ -101,11 +112,14 @@ final class MonthCloseService
             // ADR-148 S17: PekanClip credits are an advertising cost of their month, like KOL fees.
             'clip_fees_accrued_sen' => $lines['clip_fees_accrued_sen'],
             // W9: the one total of costs after operating profit, so the panel shows it rather than adding its own.
-            'expenses_after_profit_sen' => $afterProfit,
-            'net_sen' => $lines['operating_profit_sen'] - $afterProfit,
+            'expenses_after_profit_sen' => $lines['operating_profit_sen'] - $net,
+            'net_sen' => $net,
             'position' => $position = $close?->equation ?? $this->position->asOf($year, $month, $allocate),
+            // ADR-083 2026-12-29 addendum, decision 2: the part of the gap that is new is what reaches the profit and loss.
+            'previous_gap_sen' => $previousGap = $this->previousGapSen($year, $month),
             // ADR-022 2026-12-04 addendum, decision 24: the Cash Equation table renders whatever assets the position has, with these labels.
             'asset_labels' => collect(array_keys($position['assets'] ?? []))->mapWithKeys(fn (string $key) => [$key => MonthEndPackLabels::position($key)]),
+            'figures_key' => $close === null ? self::figuresKey($lines, $position, $allocate, $previousGap) : null,
             'close' => $close === null ? null : [
                 'id' => $close->id,
                 'operating_profit_sen' => $close->operating_profit_sen,
@@ -127,8 +141,10 @@ final class MonthCloseService
     /**
      * @param  list<array{budget_envelope_id: int, amount_sen: int}>  $allocationLines  must sum to the amount to allocate
      * @param  list<array{cash_account_id: int, balance_sen: int}>  $cashBalances  one per active cash account
+     * @param  ?string  $figuresKey  the `figures_key` of the preview this close was decided on
+     * @param  ?callable(AccountingPeriodClose): void  $last  runs last in the transaction; what it throws undoes the close
      */
-    public function close(int $year, int $month, array $allocationLines, array $cashBalances, ?string $gapNote, int $adminUserId): AccountingPeriodClose
+    public function close(int $year, int $month, array $allocationLines, array $cashBalances, ?string $gapNote, int $adminUserId, ?string $figuresKey = null, ?callable $last = null): AccountingPeriodClose
     {
         // ADR-153 decision 6: outside the close's envelope lock, which must never be held while a voucher is locked.
         $this->vouchers->sweepExpired();
@@ -142,7 +158,9 @@ final class MonthCloseService
             $this->reject('period', 'The gateway payouts could not be read, so the month cannot close yet: '.$e->getMessage());
         }
 
-        return DB::transaction(function () use ($year, $month, $allocationLines, $cashBalances, $gapNote, $adminUserId) {
+        return DB::transaction(function () use ($year, $month, $allocationLines, $cashBalances, $gapNote, $adminUserId, $figuresKey, $last) {
+            // ADR-083 2026-12-29 addendum, decision 3: every write dated in a month waits for this, or this for it.
+            AccountingPeriod::lockForClose();
             // Serialises with every envelope posting, so a double-clicked close can't pass the checks twice.
             BudgetEnvelope::query()->lockForUpdate()->get();
 
@@ -150,9 +168,8 @@ final class MonthCloseService
                 $this->reject('period', $reason);
             }
 
-            $lines = $this->summary->forPeriod($year, $month);
             // Always recomputed: the allocation must total the live figure to the sen.
-            [$prior] = $this->priorAdjustment($year, $month, live: true);
+            [$lines, [$prior]] = $this->summary->together(fn () => [$this->summary->forPeriod($year, $month), $this->priorAdjustment($year, $month, live: true)]);
             $allocate = $lines['operating_profit_sen'] + $prior;
 
             $allocated = array_sum(array_map(fn (array $l) => (int) $l['amount_sen'], $allocationLines));
@@ -162,12 +179,22 @@ final class MonthCloseService
 
             $balances = $this->cashBalances($cashBalances);
             $position = $this->position->asOf($year, $month, $allocate);
+            $previousGap = $this->previousGapSen($year, $month);
+            // ADR-083 2026-12-29 addendum, decision 16: what is closed is what was shown, also after a wait in the queue.
+            if ($figuresKey !== null && ! hash_equals(self::figuresKey($lines, $position, $allocate, $previousGap), $figuresKey)) {
+                $this->reject('period', 'The figures changed after this page was read, so nothing was closed. Check them again, then close.');
+            }
             $cashTotal = array_sum(array_column($balances, 'balance_sen'));
             $gap = CashPositionService::gapSen($position, $cashTotal);
             $gapNote = $gapNote !== null && trim($gapNote) !== '' ? trim($gapNote) : null;
 
             if (abs($gap) > self::GAP_NOTE_THRESHOLD_SEN && $gapNote === null) {
                 $this->reject('gap_note', sprintf('Assets and claims differ by RM%s. Write down why before closing.', self::rm($gap)));
+            }
+            // ADR-083 2026-12-29 addendum, decision 2: a new difference can cancel an old one and still move the profit.
+            $newGap = $gap - $previousGap;
+            if (abs($newGap) > self::GAP_NOTE_THRESHOLD_SEN && $gapNote === null) {
+                $this->reject('gap_note', sprintf('The gap moved by RM%s since the last close, and that goes into this month\'s profit. Write down why before closing.', self::rm($newGap)));
             }
 
             $posting = $allocate === 0 ? null : $this->envelopes->post(
@@ -212,6 +239,10 @@ final class MonthCloseService
             // ADR-083 2026-11-25 addendum, decision 1: the accountant's pack, built once this commits.
             $this->packs->request($close, 'Month closed');
 
+            if ($last !== null) {
+                $last($close);
+            }
+
             return $close;
         });
     }
@@ -220,6 +251,7 @@ final class MonthCloseService
     public function reopen(AccountingPeriodClose $close, string $reason, int $adminUserId): AccountingPeriodClose
     {
         return DB::transaction(function () use ($close, $reason, $adminUserId) {
+            AccountingPeriod::lockForClose();
             BudgetEnvelope::query()->lockForUpdate()->get();
             $locked = AccountingPeriodClose::query()->whereKey($close->id)->lockForUpdate()->firstOrFail();
 
@@ -296,6 +328,11 @@ final class MonthCloseService
             return sprintf('%d gateway payout%s created by the end of %s %s not recorded yet: %s. Confirm the bank date of each near the month end, or see why it is waiting, in the list below.', count($payouts), count($payouts) === 1 ? '' : 's', self::label($year, $month), count($payouts) === 1 ? 'is' : 'are', implode(', ', array_map(fn (array $p) => $p['label'], $payouts)));
         }
 
+        // ADR-083 2026-12-29 addendum, decision 1: nor over days whose settlement file was never uploaded.
+        if (($uncovered = $this->coverage->closeBlocker($year, $month)) !== null) {
+            return $uncovered;
+        }
+
         // Decision 4b: a settlement dated in the month that doesn't reconcile is accepted, with a note, first.
         $monthStart = Carbon::create($year, $month, 1)->toDateString();
         $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
@@ -310,9 +347,9 @@ final class MonthCloseService
         if ($gaps === []) {
             return null;
         }
-        $names = implode(', ', array_map(fn (array $g) => sprintf('%s #%d (%s)', $g['subject_label'], $g['subject_id'], $g['problem'] === 'file_missing' ? 'file missing' : 'no proof'), $gaps));
+        $names = implode(', ', array_map(fn (array $g) => sprintf('%s %s (%s)', $g['subject_label'], $g['subject_type'] === EvidenceSubject::BankStatement->value ? 'of '.$g['description'] : "#{$g['subject_id']}", $g['problem'] === 'file_missing' ? 'file missing' : 'no proof'), $gaps));
 
-        return sprintf('%d money record%s in %s %s no proof: %s. Attach the receipt, or write why there is none, in the list below.', count($gaps), count($gaps) === 1 ? '' : 's', self::label($year, $month), count($gaps) === 1 ? 'has' : 'have', $names);
+        return sprintf('%d money record%s in %s %s no proof: %s. Attach the receipt or statement, or write why there is none, under Proof for every money record.', count($gaps), count($gaps) === 1 ? '' : 's', self::label($year, $month), count($gaps) === 1 ? 'has' : 'have', $names);
     }
 
     /**
@@ -352,7 +389,8 @@ final class MonthCloseService
         $closes = AccountingPeriodClose::query()
             ->active()
             ->where('period_month', '<', Carbon::create($year, $month, 1)->toDateString())
-            ->get();
+            // Not the whole row: a close also keeps every line behind its position, megabytes each.
+            ->get(['id', 'period_month', 'allocated_sen', 'live_operating_profit_sen', 'live_checked_at']);
         $computed = $live || $closes->contains(fn (AccountingPeriodClose $c) => $c->live_operating_profit_sen === null);
         $sum = (int) $closes->sum(fn (AccountingPeriodClose $c) => (! $live && $c->live_operating_profit_sen !== null
             ? $c->live_operating_profit_sen
@@ -371,10 +409,12 @@ final class MonthCloseService
     public function checkClosedMonths(): int
     {
         $moved = [];
-        $closes = AccountingPeriodClose::query()->active()->orderBy('period_month')->get();
+        $closes = AccountingPeriodClose::query()->active()->orderBy('period_month')->get(['id', 'period_month', 'operating_profit_sen', 'live_operating_profit_sen']);
+
+        $figures = $this->summary->together(fn () => $closes->mapWithKeys(fn (AccountingPeriodClose $c) => [$c->id => $this->liveOperatingProfit($c)]));
 
         foreach ($closes as $close) {
-            $live = $this->liveOperatingProfit($close);
+            $live = $figures[$close->id];
             $before = $close->live_operating_profit_sen ?? $close->operating_profit_sen;
             AccountingPeriodClose::query()->whereKey($close->id)->whereNull('voided_at')
                 ->update(['live_operating_profit_sen' => $live, 'live_checked_at' => now()]);
@@ -397,7 +437,7 @@ final class MonthCloseService
 
     private function liveOperatingProfit(AccountingPeriodClose $close): int
     {
-        return $this->summary->forPeriod($close->period_month->year, $close->period_month->month)['operating_profit_sen'];
+        return $this->summary->profitLines(...MonthlyAccountingSummaryService::monthBounds($close->period_month->year, $close->period_month->month))['operating_profit_sen'];
     }
 
     /**
@@ -418,6 +458,35 @@ final class MonthCloseService
             'name' => $a->name,
             'balance_sen' => (int) $given[$a->id]['balance_sen'],
         ])->all();
+    }
+
+    /** The gap the latest earlier close carries; 0 before the first. The accountant's journal posts the change from it. */
+    private function previousGapSen(int $year, int $month): int
+    {
+        return (int) AccountingPeriodClose::query()->active()->where('period_month', '<', Carbon::create($year, $month, 1)->toDateString())->orderByDesc('period_month')->value('gap_sen');
+    }
+
+    /**
+     * One mark for every figure a close stands on: the profit terms, the
+     * position and the gap it carries on from. Not the drift of earlier months:
+     * the preview reads the nightly figure, and the allocation check compares
+     * the live one to the sen.
+     *
+     * @param  array<string, int>  $lines
+     * @param  array{assets: array<string, int>, claims: array<string, int>}  $position
+     */
+    private static function figuresKey(array $lines, array $position, int $allocate, int $previousGap): string
+    {
+        $terms = array_intersect_key($lines, ['operating_profit_sen' => 0] + MonthlyAccountingSummaryService::PROFIT_TERMS + MonthlyAccountingSummaryService::AFTER_PROFIT_TERMS);
+        $claims = $position['claims'];
+        // The position counts the allocation as posted; its drift part is checked apart.
+        $claims['envelopes_sen'] -= $allocate;
+        $assets = $position['assets'];
+        ksort($terms);
+        ksort($assets);
+        ksort($claims);
+
+        return sha1((string) json_encode([$terms, $assets, $claims, $previousGap]));
     }
 
     private function activeClose(int $year, int $month): ?AccountingPeriodClose

@@ -1,4 +1,5 @@
-import { apiDownload, apiFetch, apiUpload } from "@/lib/api-client";
+import { ApiError, apiDownload, apiFetch, apiUpload } from "@/lib/api-client";
+import { fetchOrWait, type WaitOptions } from "@/lib/accounting-task";
 
 /** ADR-083 decision 8, fills ADR-110 PR-B — Monthly Accounting Summary journal lines, one period at a time. */
 export interface MonthlyAccountingSummary {
@@ -118,10 +119,16 @@ export interface MonthClose {
   kol_fees_accrued_sen: number;
   /** ADR-148 S17: PekanClip clip fees in their month (credits net of reversals). */
   clip_fees_accrued_sen: number;
-  /** W9: envelope expenses + KOL accrued + clip accrued, the one total `net_sen` subtracts. */
+  /** Envelope expenses, marketing vouchers net of returns, KOL and clip fees accrued: the one total `net_sen` subtracts. */
   expenses_after_profit_sen: number;
   net_sen: number;
+  /** The gap the previous close carries. Only the change from it reaches the profit and loss (ADR-083 2026-12-29 addendum, decision 2). */
+  previous_gap_sen: number;
   position: CashPosition;
+  /** Marks the figures on this page; sent back with the close. Null once closed. */
+  figures_key: string | null;
+  /** Why the last try to close this month failed, also when nobody was watching. */
+  last_close_error: string | null;
   /** The label of each key in position.assets, from the backend. */
   asset_labels: Record<string, string>;
   close: {
@@ -157,7 +164,7 @@ export interface PayoutToRecord {
   label: string;
 }
 
-export type EvidenceSubjectType = "envelope_posting" | "supplier_transfer" | "wallet_manual_credit" | "wallet_closure_refund" | "voucher_cash_refund" | "withdrawal";
+export type EvidenceSubjectType = "envelope_posting" | "supplier_transfer" | "wallet_manual_credit" | "wallet_closure_refund" | "voucher_cash_refund" | "withdrawal" | "bank_statement";
 
 export interface ProofGap {
   subject_type: EvidenceSubjectType;
@@ -165,6 +172,7 @@ export interface ProofGap {
   subject_id: number;
   /** Malaysia day of the money movement. */
   date: string;
+  /** 0 for a bank statement of an open month: its balance is typed at the close. */
   amount_sen: number;
   description: string;
   /** `file_missing`: a proof is recorded but its file is not in storage. */
@@ -187,14 +195,25 @@ export interface CloseMonthValues {
   lines: { budget_envelope_id: number; amount_sen: number }[];
   cash_balances: { cash_account_id: number; balance_sen: number }[];
   gap_note: string | null;
+  /** From the MonthClose on screen: the backend refuses a close when its figures have changed since. */
+  figures_key: string;
 }
 
-export function getMonthClose(year: number, month: number) {
-  return apiFetch<MonthClose>(`/api/accounting/month-close?year=${year}&month=${month}`);
+export async function getMonthClose(year: number, month: number, wait?: WaitOptions): Promise<MonthClose> {
+  const path = `/api/accounting/month-close?year=${year}&month=${month}`;
+  try {
+    const answer = await fetchOrWait<MonthClose | { close: { id: number } }>(path, {}, wait);
+    if ("period" in answer) return answer;
+  } catch (err) {
+    // The close under way failed: the month itself says why (`last_close_error`).
+    if (!(err instanceof ApiError && err.payload?.kind === "close")) throw err;
+  }
+  // What was under way was the month's own close, and it has ended: now read the month.
+  return fetchOrWait<MonthClose>(path, {}, wait);
 }
 
-export function closeMonth(values: CloseMonthValues) {
-  return apiFetch<{ close: { id: number } }>("/api/accounting/month-close", { method: "POST", body: values });
+export function closeMonth(values: CloseMonthValues, wait?: WaitOptions) {
+  return fetchOrWait<{ close: { id: number } }>("/api/accounting/month-close", { method: "POST", body: values }, wait);
 }
 
 export function reopenMonthClose(closeId: number, reason: string) {
@@ -239,6 +258,8 @@ export interface AccountingOverview {
   days_in_month: number;
   revenue_sen: number | null;
   operating_profit_sen: number | null;
+  /** Operating profit less what the envelopes bore: the Monthly Summary's "After envelope spending". */
+  net_sen: number;
   /** The closed month before, only when this month is closed too (decision 6). */
   previous: OverviewTrendMonth | null;
   trend: OverviewTrendMonth[];
@@ -259,7 +280,7 @@ export interface AccountingOverview {
   warnings: string[];
   envelopes: { id: number; name: string; balance_sen: number; month_change_sen: number }[];
   loan_balances: { counterparty: string; label: string; balance_sen: number }[];
-  settlements: Record<string, { name: string; matched: number; variance: number; pending: number; latest_to: string | null }>;
+  settlements: Record<string, { name: string; matched: number; variance: number; unrecorded_payouts: number; latest_to: string | null }>;
 }
 
 export interface OverviewTrendMonth {
@@ -270,6 +291,6 @@ export interface OverviewTrendMonth {
   operating_profit_sen: number | null;
 }
 
-export function getAccountingOverview(year: number, month: number) {
-  return apiFetch<AccountingOverview>(`/api/accounting/overview?year=${year}&month=${month}`);
+export function getAccountingOverview(year: number, month: number, wait?: WaitOptions) {
+  return fetchOrWait<AccountingOverview>(`/api/accounting/overview?year=${year}&month=${month}`, {}, wait);
 }

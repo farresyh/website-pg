@@ -157,7 +157,7 @@ final class GatewayPayoutSyncService
             if ($g['settlement_source'] !== 'sync' || in_array($g['key'], $readable, true)) {
                 continue;
             }
-            $count = count($this->settlements->paidButNotSettledBefore($toExclusive, $g['key']));
+            $count = $this->settlements->paidButNotSettledBefore($toExclusive, $g['key'])->count();
             if ($count > 0) {
                 $unreadable[$g['key']] = $count;
             }

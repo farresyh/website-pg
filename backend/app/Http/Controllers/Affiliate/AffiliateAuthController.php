@@ -110,8 +110,8 @@ class AffiliateAuthController extends Controller
             'ip' => $request->ip(),
         ]);
 
-        // ADR-159 decisions 1 and 2: the portal gets a reseller's sign-in as a cookie, never as text.
-        $cookie = $reseller !== null && UsePortalCookie::fromPortal($request) ? PortalSignIn::start($user, $request->isSecure()) : null;
+        // ADR-159 decisions 1 and 2: the portal gets the sign-in as a cookie, never as text.
+        $cookie = UsePortalCookie::fromPortal($request) ? PortalSignIn::start($user, $request->isSecure()) : null;
 
         $response = response()->json([
             'token' => $cookie === null ? $user->createToken('affiliate')->plainTextToken : null,
@@ -173,7 +173,7 @@ class AffiliateAuthController extends Controller
                 // ADR-058 2026-11-12 addendum, decision 5: a session opened with the old password ends.
                 $user->tokens()->delete();
                 // ADR-159 decision 8: a first password (an accepted invite) starts no wait.
-                if ($isReset && $user->owner_type === AccountOwnerType::Reseller) {
+                if ($isReset && $user->owner_type !== AccountOwnerType::Clipper) {
                     $check->holdAfterReset($user);
                 }
             }

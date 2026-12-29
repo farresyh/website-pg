@@ -5780,3 +5780,120 @@ Approved by the founder. API first, so the new sign-in page never met the old AP
 **Built.** A test key on the live API: play money that refills itself, eight player IDs that choose the outcome, its own limits and its own webhook endpoint. The portal's API keys page has a Live and a Test tab on the same two panels. The order object gains `is_test`. **Partner docs v1.8.0:** a new Testing page. A Test mode page in the portal was built and removed: test mode belongs to the API.
 
 **Found while tracing.** Live and test orders share one unique index on the idempotency key, so a key first used in a test would have made the same live order fail. The admin sandbox's "Delete all" would have deleted partners' test orders.
+
+## 2026-12-29: The MLBB example ID in Important Notes is now a made-up one (production data)
+
+**Why.** The "User ID | Server ID" example in Important Notes was a real account, shown to the public on ten order pages. The text is admin content (`games.important_notes`), not code.
+
+**Ran on production, with the founder's go-ahead.** One transaction that replaced that single line on the ten `mobile-legends-*` games (Malaysia, Philippines, Global, Vietnam, Brazil, Indonesia, Russia, Singapore, Thailand, Turkey) with `User ID : 123456789 | Server ID : 1234`, the same numbers as the order form's placeholders, then cleared the catalog cache through `GameController`'s own methods. It stops unless exactly ten games match. No price, package or other note changed.
+
+**Checked.** Before: ten games, one line each. After: a second run finds nothing to change, and all ten live pages show the new example and not the old one, without a login.
+
+## 2026-12-29: Audit fixes: checkout without a player ID, four packages, the agents' order list
+
+**Trigger.** The founder asked for a full check of code, docs and production (read-only) before the next backlog item.
+
+**Fixed.**
+- **Checkout:** a request with no `player_id` key answered 500 ("Undefined array key", three times on production, 2026-12-28 04:56 MYT). It now answers 422 and names the field. The request stopped before an order or payment existed.
+- **Packages:** `egulias/email-validator` 4.0.7 (two high advisories), `league/commonmark` 2.12.0, `masterminds/html5` 2.14.0, `nesbot/carbon` 3.17.0. `composer audit` is clean.
+- **Admin MCP server:** `orders-needing-attention` listed every failed order for ever: 81 on production, all of them already made good. It now leaves out compensated orders by the panel's own rule, `Order::scopeCompensated()`.
+- **Docs:** the Philippine checkout is open again; the seller optimizer's run record is current.
+
+**Not done.** `docs-site` has two high advisories (`css-select`, `domutils`) whose fix is a major Astro upgrade: its own PR.
+
+## 2026-12-29: Backlog decisions: 213, 219 and 231 closed, 203 updated (docs only)
+
+The founder's decisions, passed on by the founder's OpenBot assistant.
+
+- **219, seller optimizer:** closed without the week of complete runs. On production, runs #132 to #149 completed except #142, #144 and #146, which stopped with "Chrome stopped answering for 120 seconds"; the run after each one completed. Accepted limit: the Mac must be awake and Chrome open at the run times. Idea not built: the extension holds `chrome.power.requestKeepAwake` while it serves a run.
+- **231, Plunk:** closed; no monthly spend cap ([ADR-027](./adr/ADR-027-vip-membership.md) 2026-12-29 addendum).
+- **213, cancel or change method:** closed, not built ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-29 addendum). Read in the code while writing it: a held promo code can come back before the window ends when the same customer checks out again with it and CHIP confirms the cancel (ADR-118 V8).
+- **203, PekanClip:** stays open. Google did not approve `youtube.readonly` on 2026-12-28, citing YouTube Developer Policies III.F.3 (Playback Integrity). The founder is preparing the answer. The YouTube switch stays off; TikTok is not affected.
+
+## 2026-12-29: Affiliates: the portal cookie sign-in and a code for payout bank changes (PRD §16 items 239 and 236)
+
+**Trigger.** Step 5 of [ADR-159](./adr/ADR-159-portal-ordering-and-mfa.md), asked for by the founder; the decisions are in its 2026-12-29 addendum.
+
+**What.**
+- An affiliate signs in like a reseller: one cookie for every tab, 2 days idle, 30 days at most.
+- `PUT /api/affiliate/profile/bank` is the only route to the payout bank details, behind `portal.code:each`; `PUT /api/affiliate/profile` keeps the contact fields and refuses bank ones. The Profile page has two forms.
+- `portal.own` (`RefuseImpersonation`) closes that route and the two email-code routes to an impersonating admin.
+- A password reset holds an affiliate's bank changes for 24 hours and tells its login, its contact email and the admins. The affiliate's Manage dialog shows the wait and ends it, behind step-up.
+- `PortalEmailCodeController` serves both account types. No migration.
+
+**Checked.** In a browser on a throwaway database with a fake mail server: sign-in, a bank change with the code, a cancelled code, a contact save without one, impersonation (form locked, direct call refused), the reset hold and its emails, ending the hold from the admin, and the Profile page at phone width.
+
+**During a release** the portal can be up a few minutes before the API; a bank save in that gap fails and changes nothing.
+
+## 2026-12-29: Accounting phase 1: a close needs complete settlement files, and holds its month (PRD §16 item 241)
+
+**Trigger.** The founder's audit of the Accounting pages, then "stress test the decisions and proceed with the fix". Design and the attempts tried: [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 1 to 3.
+
+**Built.** `SettlementCoverage` (the block and the late-payment warning); `previous_gap_sen` and the note on a new gap in `MonthCloseService` and the close panel; the `accounting_period_locks` row, taken by `AccountingPeriod::assertOpen()`, `closedDays()` and the close. Every caller now checks inside the transaction that writes.
+
+**Verified.** `ClosedMonthWriteConcurrencyTest` with two MySQL processes: 6 of its 7 cases failed on the old writers, all pass now. `MonthCloseGuardsTest`: 9 cases. The coverage rule run read-only on production: October and November pass, December stops on 16 to 31 December.
+
+**Gotcha.** `MonthCloseServiceTest`'s balanced month had three CHIP payments and no file, the very case now refused; its fixture has a file.
+
+**Not done.** No production data changed. December still waits for Fiuu's settlements (item 232), CHIP's files to the end of the month and three HitPay payouts.
+
+## 2026-12-29: Accounting phase 2: one net profit for the page and the accountant (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decision 4: `netProfit()` and its one list of terms; the journal refuses a close that earns a different profit; the Overview shows the figure beside operating profit. On production's December so far the page showed RM7,623.65 and the accountant's profit was RM7,451.62: the RM172.03 is the month's marketing vouchers. No allocation, journal or closed month changes.
+
+**Verified.** `NetProfitTest` (3, red first), including a voucher whose balance comes back the next month. Two hand-written copies of the sum in `FinancialScenarioTest` now call the shared one.
+
+## 2026-12-29: Accounting phase 3: one payment is one record, and a statement for each account (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 5 to 8: `PaymentRecordGuard` (the form's key and the question about a second payment) in `BudgetEnvelopeService::post()` and `SupplierFundingService::recordTransfer()`; a repayment split over envelopes, in the posting form as well; `EvidenceSubject::BankStatement` in the close's proof list and the pack.
+
+**Verified.** `PaymentRecordGuardsTest` (11, 9 of the first 10 red first), `BankStatementEvidenceTest` (5) and `PaymentRecordConcurrencyTest` with two MySQL processes (4; the two transfer cases fail without the supplier lock). Browser, on a throwaway database: a RM638.34 repayment from two envelopes, the question on a second RM50 expense, and November waiting for one account's statement.
+
+**Gotcha.** The first rule asked about any two payments of the same day and amount. Production's own rows showed three real KOL fees of RM100 on one day, so two different bank references now settle it.
+
+**After release.** Closed months list their missing statements as late proof; nothing in them changes and nothing blocks. December's close asks for a statement of each of the two active cash accounts.
+
+## 2026-12-29: Accounting phase 4: lists that can grow, and pages that only read (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 9 to 11: unsettled payments by `NOT EXISTS`; order ids as integers in the accounting and report readers; an id tie-break on three settlement lists; the Overview and the agents' tool no longer write; the Overview counts unrecorded payouts; the Register opens on the current month and says what it leaves to the Envelope Ledger.
+
+**Verified.** `AccountingScaleTest` (4) and the read-only Overview case, all red first. Read-only on production, the new query matched the old one in payments and ringgit for CHIP, HitPay and Fiuu at four dates. A throwaway MySQL run with 70,000 settled orders: 0.1 s.
+
+**Not done.** A database-level page for the Register (the ADR's known limit has the numbers). The September to November journals are not frozen: that needs the founder's decision.
+
+## 2026-12-29: Accounting phase 5: a month of any size in the server's memory (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decision 12: `Keyset`, `RegisterSource`, and every reader that loaded a range's orders now walks it in batches: the Monthly Summary and its costing, the moving-average pool, the cash position, settlement coverage, the KOL share, the Reports bridges, the Register, its CSV and the month-end pack. One migration, an index on `ledger_entries` (type, created_at).
+
+**Verified.** Old and new code on the same throwaway MySQL data (6,000 and 210,000 orders): every figure identical; the same closes, journals, KOL statements and pack CSVs for September and October. `AccountingBoundedMemoryTest` (4): totals known without the code under test, pages against the export, rows in one second, both month edges, a memory ceiling the old code breaks. Figures and times are in the ADR.
+
+**Gotcha.** The scale run caught a fault in the new code that no small test did: `yield from` restarts its keys for each batch, so `collect()` kept only the last rows of each thousand and a KOL's share came out short. The pack's own recomputation refused to build. The rows are now yielded one by one, and a test covers more than two batches.
+
+**Not done.** Production was not read for this phase: the server did not answer SSH from here. No production data changed.
+
+## 2026-12-29: Accounting phase 6: complete statements and settlement files of any size (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 13 and 14: `LongPdf` behind the KOL and affiliate statements, the pack built from files with a free name for each statement, settlement matching in batches, the waiting list in pages, one pool replay per close, and an index on `orders` (gateway, status, paid date).
+
+**Verified.** On throwaway MySQL data (70,000 orders a month, 46 KOLs, and a year of 840,000 orders): every line of three months' statements read back from the PDFs against the frozen rows; old and new code gave the same closes, journals, position and pack CSVs; the same settlement rows from a 20,000-payment file. Tests cover a long statement (every line once, replaced and void labels), same names, a failed build leaving no file, a settlement file over one batch and the waiting list's pages. Figures and times are in the ADR.
+
+**Gotchas.**
+- The old pack lost statements: two KOLs with one name wrote the same file name, and the ZIP kept the last.
+- The affiliate statement printed the word `@endif`: Blade does not read a directive that touches a letter.
+- MySQL sorts a KOL's whole frozen `lines` along with the row and stops with error 1038 at a few thousand lines. The campaign page now sorts its statements in PHP.
+
+**Not done.** The KOL scorecard still loads every KOL order (111,000 of them took 1,044 MB; the code before this phase fails the same way). The settlement files were made up, with fewer columns than CHIP's own: reading one of 70,000 payments took 3 s and 204 MB. Production was not read: the server did not answer SSH from here. No production data changed.
+
+## 2026-12-29: Accounting phase 7: long work leaves the web request (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 15 and 16: `AccountingTaskService` and `RunAccountingTaskJob` on the existing `backups` lane, the `accounting_tasks` table, `figures_key` on the preview and the close, and an hourly `app:prune-accounting-tasks`. Small months still run in the request.
+
+**Verified.** `AccountingTaskTest` (15) and a MySQL two-process case for a write that waits too long. A throwaway year of 840,000 orders through a real Redis worker with production's limits: twelve closes, a double click, a killed worker, a job out of time, figures that changed while it waited. Browser: preview, refusal after a change, close, reopen and export. Figures and times are in the ADR.
+
+**Gotchas.**
+- The size check first counted orders only up to the month asked for. The preview of the first month still took 24 s on a long history, because the later months count too.
+- A row's month was worked out three times per order in the Register; once per row took a year's export from 162 s (estimated) to 131 s.
+
+**After release.** One migration. The backend and the admin panel go out together: an admin tab opened before the release is asked to reload before it can close a month.
+
+**Not done.** Horizon itself was not run, only `queue:work` with the same options. Production's speed was not measured. No production data changed.

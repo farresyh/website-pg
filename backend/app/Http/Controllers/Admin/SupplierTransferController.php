@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\VoidSupplierTransferRequest;
 use App\Models\Supplier;
 use App\Models\SupplierTransfer;
 use App\Services\Accounting\PaidFrom;
+use App\Services\Accounting\PaymentRecordGuard;
 use App\Services\Accounting\SupplierFundingService;
 use App\Services\Accounting\TransferSpread;
 use App\Services\Report\ReportService;
@@ -85,6 +86,8 @@ class SupplierTransferController extends Controller
             $request->file('receipt'),
             $request->user()->id,
             isset($data['paid_by']) ? PaidFrom::from($data['paid_by']) : null,
+            PaymentRecordGuard::formKey($data['idempotency_key'] ?? null),
+            $data['duplicate_reason'] ?? null,
         );
 
         Log::info('Supplier transfer recorded', [

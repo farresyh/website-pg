@@ -36,6 +36,9 @@ A test key refuses **every other player ID** with `422 VALIDATION_FAILED`, so a
 test key left in a live shop can never look as if it delivers. The first six
 work with most packages. If one does not fit the package, the answer says so.
 
+The codes and prices in these examples can change, so take a code from your own
+`GET /v1/catalog`.
+
 If the game needs a `server_id`, send one that meets its `checkout_input`, as
 for a live order.
 
@@ -44,7 +47,7 @@ curl https://api.pekangame.space/api/reseller/v1/orders \
   -H "Authorization: Bearer pgrk_test_XXXXXXXX" \
   -H "Content-Type: application/json" \
   -d '{
-    "product_code": "MLMY-86",
+    "product_code": "MLMY-70",
     "player_id": "999000000000001",
     "server_id": "2201",
     "idempotency_key": "8f2b8c4e-1d3a-4a9c-9b1e-2f6a7c0d5e11"

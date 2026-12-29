@@ -7,6 +7,7 @@ use App\Models\BudgetEnvelope;
 use App\Models\BudgetEnvelopePosting;
 use App\Models\PlatformSettings;
 use App\Models\Voucher;
+use App\Services\Accounting\AccountingOverviewService;
 use App\Services\Accounting\BudgetEnvelopeService;
 use App\Services\Accounting\CashPositionService;
 use App\Services\Accounting\EnvelopePostingType;
@@ -17,6 +18,7 @@ use App\Services\Voucher\MarketingVoucherCost;
 use App\Services\Voucher\VoucherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -122,6 +124,24 @@ class MarketingVoucherAccountingTest extends TestCase
 
         $this->assertNull(app(MarketingVoucherCost::class)->closeBlocker(2026, 12));
         $this->assertSame('2026-12-31', BudgetEnvelopePosting::query()->where('voucher_id', $voucher->id)->where('amount_sen', '>', 0)->sole()->transaction_date->toDateString());
+    }
+
+    /** The Overview and the agents' accounting tool are read-only: the daily task and the month close do the returning. */
+    public function test_the_overview_reads_without_returning_an_expired_voucher(): void
+    {
+        $this->issue(expiresAt: '2026-12-31');
+        $this->travelTo(Carbon::create(2027, 1, 1, 0, 1, 0, 'Asia/Kuala_Lumpur'));
+        $writes = [];
+        DB::listen(function ($q) use (&$writes) {
+            if (preg_match('/^\s*(insert|update|delete)/i', $q->sql) === 1) {
+                $writes[] = $q->sql;
+            }
+        });
+
+        app(AccountingOverviewService::class)->forMonth(2026, 12);
+        $this->assertSame([], $writes);
+        app(MonthCloseService::class)->preview(2026, 12);
+        $this->assertNotSame([], $writes);
     }
 
     public function test_an_envelope_with_an_open_marketing_voucher_cannot_be_archived(): void

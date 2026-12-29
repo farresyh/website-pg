@@ -1,11 +1,11 @@
 # ADR-083: Internal Accounting & Financial Reconciliation — Supplier Funding Ledger, CHIP Settlement Reconciliation, and a Monthly Accounting Summary for an external SaaS
 
-> **Standing (2026-12-10):** In force; decision 7's payment-processing gain/loss is dated by each settled row's `settled_on` ([ADR-022](./ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addendum, decision 13); revised by [ADR-127](./ADR-127-financial-truth-dated-facts.md), [ADR-134](./ADR-134-landed-cost-rate.md) and [ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) (marketing vouchers leave operating profit for the Marketing Budget envelope, 2026-12-07 addendum). The 2026-12-09 addendum adds the accountant's books to the month-end pack: one frozen summary journal per close, with the profit and loss, balance sheet and cash flow drawn from it, and revises decision 11's "no journal, trial balance or balance sheet". The current decisions, each with the addendum that set it, are listed just below. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-29):** In force; decision 7's payment-processing gain/loss is dated by each settled row's `settled_on` ([ADR-022](./ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addendum, decision 13); revised by [ADR-127](./ADR-127-financial-truth-dated-facts.md), [ADR-134](./ADR-134-landed-cost-rate.md) and [ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) (marketing vouchers leave operating profit for the Marketing Budget envelope, 2026-12-07 addendum). The 2026-12-09 addendum adds the accountant's books to the month-end pack: one frozen summary journal per close, with the profit and loss, balance sheet and cash flow drawn from it, and revises decision 11's "no journal, trial balance or balance sheet". The current decisions, each with the addendum that set it, are listed just below. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Current decisions** (a reading aid compiled from the addenda on 2026-12-06; the addenda themselves win where this list is shorter):
 - **Supplier balance** is only what the balance call returned: each call is a stored reading beside the ledger at that instant, and drift is compared only there (2026-12-04 addendum). The drift check emails and waits while orders are in flight (2026-11-15).
 - **Accountant's books:** one frozen summary journal per close on a chart of accounts set from the panel; profit and loss, balance sheet and cash flow drawn from it; the close refuses when the journal's residual differs from the gap (2026-12-09).
-- **Month close:** a month-end pack for the outside accountant, withdrawal payout proof, one evidence store for late proof, and a closed month refuses a CHIP upload (2026-11-25). Proof files found once are remembered; Close and the pack always ask R2; a nightly check stores each closed month's live figure and emails when one moves (second 2026-11-25 addendum).
+- **Month close:** complete settlement files, a note for any new gap, and one period lock (2026-12-29); a month-end pack for the outside accountant, withdrawal payout proof, one evidence store for late proof, and a closed month refuses a CHIP upload (2026-11-25). Proof files found once are remembered; Close and the pack always ask R2; a nightly check stores each closed month's live figure and emails when one moves (second 2026-11-25 addendum).
 - **Revenue:** every order is sales revenue (no test-order flag); the affiliate tier fee stays RM0 (third 2026-11-01). Revenue month, the role of drift and the reseller wallet line follow ADR-127 (2026-10-24 addenda).
 - **Gateway in transit:** the CHIP-in-transit asset nets the customer-paid fee, and the bridge measures ledger against orders (second 2026-11-01); per gateway since ADR-022's 2026-12-04 addendum.
 - **Cost:** per-order cost at the landed rate, a prepaid transfer fee as unit cost from 2026-10-01 (ADR-134, 2026-11-01); a foreign-currency deposit is costed at a moving weighted average from 1 October 2026 (2026-10-25, resolves H1); COGS at funded cost (2026-10-17); pay-after supplier payments are split from the prepaid top-up line (ADR-127 PR E notes).
@@ -719,3 +719,129 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
 **Rejected.** An in-house general ledger (again, decision 11's reasons). A journal line per transaction (thousands a month, past SQL Account's import limit, and the Register already holds it). Statements computed separately from each other (three sources that could disagree). Building the journal on read for new months (an old pack could change). A close-guard override (the patch path). Debits = credits as the guard (always true with a suspense account). Separate accounts per gateway (a code change for every gateway). Recording the RM10.94 as a funding (adds a loan, keeps the gap). A December "loan to capital" posting type (new code for a one-off, and October to November would stay wrong).
 
 **Consequence to track.** Tests: every key mapped once or listed as information-only; a fixture month with every key non-zero balances, its residual equals the gap, and the cash flow's total equals the Bank movement; a close with an unmapped key is refused; renaming an account leaves a frozen journal's amounts unchanged; the retro builds of September to November reproduce the dry run (November net profit RM2,374.00, Bank RM53,395.46, retained earnings RM2,057.67 at 30 November). Founder: the share-capital fix and the RM10.94 transfer before the December close; the secretary's answers on the year end, the pre-incorporation resolution and the share issue date; whether the Digiflazz deposit can be withdrawn as cash.
+
+### 2026-12-29 addendum — a close stands on complete evidence, and nothing slips in while it runs (PRD §16 item 241)
+
+**Context.** The founder asked for an audit of every Accounting page, then for the decisions to be stress tested and the faults fixed. The audit reproduced four faults that no test covered: (a) CHIP money already in the bank, whose file nobody had uploaded, closed as RM14.90 of profit that did not exist (RM2.27 became RM17.17); (b) a posting dated in September went in after September closed, because the open-month check ran before the wait for the close (reproduced with two MySQL processes); (c) "After envelope spending" left out marketing vouchers, so it differed from the accountant's profit; (d) the same request sent twice was recorded twice. Each phase below ships on its own.
+
+**Decision.**
+
+*Phase 1: the close*
+1. **A gateway read by upload blocks the close while a day is uncovered and it matters.** For each such gateway (CHIP), take the payments not settled by the month's end, from the day the oldest was paid (or the month's first day, if later) to the month's last day. Every one of those days must be inside an uploaded file, and a file covers its last day only when it was taken after that day ended. Covered and in no file: in transit. Uncovered: nobody can say, so the close stops and names the days, the payments and the amount. A day no unsettled payment touches needs no file, so a quiet day never blocks. A payment the files cover and that is still unpaid after the gateway's own alert days is a warning, not a block. Synced gateways are read by the close itself; the block on a gateway nothing can read yet (Fiuu) is unchanged.
+2. **The change in the gap needs a note, not only the gap.** Decision 28 posts the change since the last close to the profit and loss, but the RM1 note looked at the total, so a new difference that cancelled an old one moved the profit in silence. The same RM1 now applies to both, and the page says how much of the gap is new. Where an unexplained gap is posted (decision 28) and the rule that a gap never blocks (2026-10-10, Q14) are unchanged.
+3. **One period lock.** A write dated in a month holds `accounting_period_locks` shared until it commits; a close or a reopen takes it alone, before the envelopes. `AccountingPeriod::assertOpen()` takes it, reads the latest close with a locking read (a plain read under REPEATABLE READ shows the months as they were before the wait) and refuses to run outside a transaction. An order's payment does not take it: `paidFacts()` only picks a date, and a customer's payment must never wait for a close.
+
+*Phase 2: one net profit*
+4. **One list says what a month earned after everything it spent.** `MonthlyAccountingSummaryService::AFTER_PROFIT_TERMS` (envelope expenses, marketing vouchers net of the balances given back, KOL and clip fees accrued) sits beside `PROFIT_TERMS`, and `netProfit()` sums both. The Monthly Summary, the Overview, the agents' accounting tool and the tests read it; a CI test holds each term to the journal's own account and sign; and `CloseJournal::freeze()` refuses a close whose journal earns a different profit. It is the accountant's profit before tax, before any change in the gap. A voucher's returned balance lifts the month it comes back in, as the envelope posting is dated. Operating profit and what the close shares out are unchanged, and so is the label "After envelope spending".
+
+*Phase 3: payments and proof*
+5. **One form, one record.** The posting form and the supplier transfer form carry their own key (a UUID, stored as `form:…` in a unique `idempotency_key`, apart from the keys marketing vouchers write). The same key with the same details answers with the record it already wrote, and drops the second copy of the file; with other details it is refused and names the record. Both writers check it after the lock that serialises them (every envelope; the one supplier).
+6. **A record that looks like an earlier one needs a written reason.** For real-money postings: same type, day, amount and director. For transfers: same supplier, day and amount. Either way, also the same bank reference. Two bank references that differ are two payments, so nothing is asked. The reason (10 characters or more, `duplicate_reason`) is kept on the record, on its row and in the CSV. It is a question, never a block: two such payments can be real. A voided record, a move between envelopes and a payout (once per withdrawal) are left out.
+7. **One bank debit can repay a director from several envelopes.** A repayment takes one line or more, all out, each envelope once; the header is their exact total, checked against what is owed. One debit, one posting, one proof. Expenses and dividends keep one envelope.
+8. **Each cash account's balance stands on a statement.** `EvidenceSubject::BankStatement` asks for one per cash account per ended month: a file, or a written reason, like every other proof, in the same append-only table. An open month asks for the accounts its close will ask a balance for; a closed month for those it closed with, as late proof. The month-end pack carries them. The system does not read the statement: whoever closes compares it with the typed balance.
+
+*Phase 4: growth and reading*
+9. **No query lists every record we ever had.** Unsettled payments ask, per payment, whether a settlement exists (`NOT EXISTS`, on the index settlements already have); the old list of every settled reference grew for ever, and MySQL refuses a query past 65,535 values, which would have stopped every close. Lists of order ids in the accounting and report readers are written as integers, not as placeholders.
+10. **A list pages each row once.** Settlements and settled transactions sort by day, then id. The Transaction Register opens on the current month.
+11. **The Overview and the agents' accounting tool only read.** They no longer return an expired marketing voucher's balance on the way; the daily task, the Monthly Summary and the close still do ([ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) decision 6 names those). They still warn of a voucher never charged to an envelope. The Overview's "still matching" line could never show, as a settlement is matched while it is recorded; it now counts gateway payouts nobody has recorded.
+
+*Phase 5: memory*
+12. **A month is read a batch at a time, by the same formulas.** `Keyset` walks a long list by its date and then its id, 1,000 records at once; costing, the pool, the cash position, the KOL share, voucher breakage, the Reports bridges, the CSV and the pack add up as they walk. No formula has a SQL copy: a figure with rows is still the sum of those rows.
+    - **The Register is ordered by the database.** Each kind of money movement is a `RegisterSource`: which records are rows, the instant they are dated by, how one reads as a row. A page is a `UNION ALL` of dates and ids; only its own records are loaded. The export merges the same sources batch by batch. Newest first, then by source, then by newest id: the order is total, so an unchanged range pages without a repeat or a gap. Before, rows of one second had no fixed order. A page holds 200 rows at most.
+    - **The export is written to disk, then sent,** inside one database transaction: every batch reads the same moment, and a failure is an error, never a short file that looks complete. It is sent in small pieces: `fpassthru` handed PHP the whole file at once (293 MB for a year).
+    - **The pool keeps its averages, not a cost per drawdown.** Only a deposit, a refund or an adjustment sets the average, so a row's cost is looked up from the average in force when it happened. Same roundings, same order.
+    - **Units outside the pool add up as whole ten-thousandths,** the ledger's own precision, so the total no longer depends on the order the rows are read in.
+    - `ledger_entries` gets an index on type and date.
+
+*Phase 6: documents and settlement lists of any size*
+13. **A statement stays one complete PDF, however many lines it has** ([ADR-118](./ADR-118-marketing-campaigns.md) V30 is unchanged: every frozen line is in it). `LongPdf` lays the lines out 200 at a time on one shared set of pages, and the next batch carries on where the last page stopped, so the reader sees one document with one total. The campaign page's download and the month-end pack use the same renderer; the affiliate statement uses it for its adjustments. No CSV replaces a line of the PDF.
+    - **The pack is put together from files on disk,** one document in memory at a time. A build that fails leaves no temporary file and no half ZIP.
+    - **Two partners with the same name keep two files.** The second is named `-2`, ignoring case, and INDEX.csv names the campaign and its number. Before, the later one replaced the earlier in the ZIP without a word.
+14. **A settlement file and its lists are read in batches.** Payments are matched 1,000 at a time and written together; if two uploads cross, that batch is written row by row, as before. The page shows 100 waiting payments at a time with the full count, and the late-payment email names the first 100 and says how many more there are. `orders` gets an index on gateway, status and paid date. One close replays the supplier pool once and shares it, instead of once per figure.
+
+*Phase 7: time*
+15. **Work too long for a web request is done by the queue, and is otherwise the same work.** The Monthly Summary's preview, the Overview, the close, a Transaction Register export and a KOL statement run in the request as before while they are small. Above a size (`config/accounting.php`: 60,000 paid orders in all, 25,000 export rows, 5,000 statement lines) the same address answers 202 with an `accounting_tasks` row, and the page waits for it. No limit was raised and no new lane was added: the job runs on `backups`, beside the month-end pack, with its 300 s.
+    - **`AccountingTaskService` holds no figure, check or lock of its own.** It calls the same preview, close, export and PDF as the request does.
+    - **A preview never closes.** A close runs only from the Close button, once (`tries` 1), and never more than 15 minutes after it was asked for: a queue that was down must not close a month hours later.
+    - **One close of a month at a time.** A unique `active_key` makes a double click one task; a second close with other figures is refused. The task is marked done inside the close's own transaction, so either both are saved or neither, and a task given up on can no longer commit.
+    - **A stopped worker is told, not guessed.** A task not started in 15 minutes, or not finished in 6, reads "failed" with what to do next, and the month can be asked for again. The month's page says why its last close failed, also to someone who had left.
+    - **Files stay private and short-lived.** They go to the accounting bucket under a random name, are served only through the Super Admin route, and are deleted after a day by `app:prune-accounting-tasks`, also when their worker died. Records of a close stay 30 days.
+    - **A dated write that waits longer than MySQL allows (50 s) is told a month is being closed,** instead of a server error.
+16. **What is closed is what was shown.** The preview carries `figures_key`, one mark over every profit term, the month-end position and the gap it carries on from. The close adds everything up again under its locks and refuses when the mark differs: the figures changed while the page was open or the close waited. The key is only compared, never used as a figure. Earlier months' drift is left out of it: the preview shows the nightly figure, and the allocation is still checked to the sen against the live one.
+
+**Stress test.**
+
+| Attempt | Before | After |
+| --- | --- | --- |
+| Money in the bank, its file missing | closed, false profit | refused, days named |
+| Paid on the last evening, settled the next day, file uploaded | closed | closed, in transit, no profit |
+| A quiet day with no file | closed | closed |
+| A file taken at noon on the last day | counted as covered | that day is still open |
+| A hole between two files | closed | refused |
+| A payment stuck since a closed month | closed | needs only this month's files; warned |
+| The old gap carried unchanged | note asked | note asked, RM0.00 to profit |
+| The old gap cleared, or hidden by a new one | silent | note asked |
+| A posting, a transfer or a KOL fee during a close (two MySQL processes) | written into the closed month | waits, then refused; goes in if the close fails |
+| A marketing voucher in the month | page RM43.00 above the accountant's profit | the same |
+| Its balance returned the next month | page unmoved, journal up | both up, that month |
+| A new cost mapped on one side only | unnoticed | CI fails, and the close refuses |
+| The same form sent twice, also by two MySQL processes at once | two records | one record, both answered with it |
+| Two forms for one payment, at once | two records | one, and the other is asked why |
+| A used form key with another amount | second record | refused, record named |
+| RM605.34 and RM33.00 from two envelopes in one debit | two records, RM605.34 and RM33.00 | one of RM638.34; a void gives both back |
+| Each line under the loan, the total over it | passed line by line | refused on the total |
+| A close with a balance and no statement | closed | refused, the account named |
+| September's statement for October, an unknown account, a month still running | no such record | proves nothing, refused, not asked |
+| An account archived or opened after the close | no such record | the closed month keeps its own accounts |
+
+On production, read-only, the 52 real-money postings and 14 live transfers would have raised no question by day and amount (four pairs match, each with its own bank reference) and two by a shared reference (one share capital deposit of three shareholders).
+
+On production, read-only, decision 1 passes October and November as they closed (13 and 49 payments, all paid on the last day) and stops December on 16 to 31 December. All 1,688 matched CHIP orders were settled the day after payment.
+
+Decision 9 gave the same payments and the same ringgit as the old query on production for three gateways at four dates (12 of 12). On MySQL with 70,000 settled orders it takes 0.1 s.
+
+**Rejected.** A hard block on a second record that looks the same (two KOL fees of RM100 on one day are real). One key from the content instead of the form (the same two fees would be one). A new table for statements (the evidence table already keeps files and reasons, append-only). A block on any uncovered day (a quiet day would need a file CHIP has no rows for). A tick box for "no activity" (an unproven claim where our own payment records already answer). A lock on `accounting_period_closes` alone (no row to lock before the first close). A limit in ringgit on the gap (a hard block invites a fake entry, Q14).
+
+Decision 12 was measured on a throwaway MySQL database with every kind of row, both edges of a Kuala Lumpur month and many rows in one second, under the server's 512 MB. Old and new code read the same data; every figure was identical to the sen, and the CSVs held the same rows in the same time order.
+
+| 70,000 orders a month | Old peak | New peak | Old time | New time |
+| --- | --- | --- | --- | --- |
+| Monthly Summary | 2,038 MB | 72 MB | 28 s | 12 s |
+| Register, any page | 1,425 MB | 44 MB | 23 s | under 1 s |
+| Register export, one month (74,257 lines) | 1,442 MB | 68 MB | 24 s | 17 s |
+| Cash position | 836 MB | 70 MB | 6 s | 3 s |
+| Reports bridge | 1,246 MB | 48 MB | 5 s | 1 s |
+| Profit lines, three months | 4,705 MB | 72 MB | 136 s | 31 s |
+
+A year of history (840,000 orders), new code only: the last month's Summary 31 s and 72 MB, the Register's page 40,000 7 s and 44 MB, a whole year's export (889,560 lines) 204 s and 72 MB, with its order totals equal to a direct SQL sum and no line repeated.
+
+Decisions 13 and 14, same method (70,000 orders a month, 46 KOLs, 512 MB). All 102,572 lines of three months' KOL statements were read back from the PDFs and matched the frozen rows: order, date, player, sen, count and total.
+
+| 70,000 orders a month | Old | New |
+| --- | --- | --- |
+| Pack, one month (32,000 to 35,000 statement lines) | out of memory | 86 to 93 s, 213 MB |
+| One statement of 6,434 lines (166 pages) | out of memory | 7 s, 116 MB |
+| One statement of 20,000 lines | out of memory | 27 s, 135 MB |
+| Settlement file of 20,000 payments | 30 s, 40,007 queries | 2.6 s, 106 queries |
+| Settlement file of 70,000 payments | refused by MySQL (65,535 values) | 9 s, 364 MB |
+| Third month's close | 47 s | 38 s |
+| Cash position with 840,000 orders | 22 s | 18 s |
+
+Decisions 15 and 16, on the same kind of data: one queue worker with production's options (512 MB, 300 s), PHP's web limit set to 30 s, a year of 840,000 paid orders closed month by month. The journal and the envelope posting of every close agreed to the sen, twelve allocations added up to twelve operating profits, and old and new code gave the same closes, statements and pack files.
+
+| 70,000 orders a month | In the request, 30 s | In the background |
+| --- | --- | --- |
+| Preview, 840,000 orders of history | stopped, no answer | 44 s |
+| Close with 280,000 / 350,000 orders | stopped, nothing saved | 68 s / 82 s |
+| Close with 840,000 orders | stopped, nothing saved | 182 s, 228 MB |
+| Register export, a year (889,574 lines) | stopped, no file | 131 s, 72 MB, the same bytes as a direct run |
+| Close pressed twice at once | not tested | one task, one close |
+| Figures change while the page is open or the close waits | closed on the new figures if the total was the same | refused, the page shows the new ones |
+| Worker killed in the middle of a close | not possible | nothing saved, the page says so, a second Close works |
+| The job runs out of its time | not possible | nothing saved, the page says so |
+| A delivery during a long close | not tested | 0.06 s, not held up |
+| A supplier transfer during a long close | server error after 50 s | after 50 s, "a month is being closed", nothing saved |
+
+**Known limit.** The background job's own 300 s is now the limit. A close checks every earlier closed month again, about 14 s for each month of 70,000 orders on the test machine, so it would reach 300 s at about 20 such months (1.4 million orders), sooner on a slower server. It fails cleanly: nothing is saved and the page says why. The step then is to split the check of earlier months, which needs its own decision. An export reaches the same limit at roughly two years of such months, and the message asks for a shorter range. The lane has one worker, so a preview asked for while a pack or the nightly backup is being made waits for it. While a long close runs, dated entries by an admin wait and may be refused; customers' orders are not. Production's own timing is not measured.
+
+**Open, not decided here.** Where an unexplained gap belongs (profit and loss today, or a suspense account); the accountant's view on an adjustment inside the same financial year.

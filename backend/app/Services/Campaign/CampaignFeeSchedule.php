@@ -43,7 +43,7 @@ final class CampaignFeeSchedule
     /** @var array<int, array<string, int>>|null campaign_id => 'Y-m' => frozen payable */
     private ?array $frozen = null;
 
-    /** @var array<string, Collection<int, array{campaign_id: int, order: Order, sales_sen: int, profit_sen: int}>> 'Y-m' => attributed sales */
+    /** @var array<string, array<int, array{sales_sen: int, profit_sen: int}>> 'Y-m' => campaign_id => its attributed totals */
     private array $sales = [];
 
     public function __construct(private readonly RecognisedRevenue $revenue) {}
@@ -54,9 +54,9 @@ final class CampaignFeeSchedule
         $from = self::month($fromMonth);
         $to = $toMonth === null ? null : self::month($toMonth);
         $this->assertRow($monthlyFeeSen, $revenueShareBp, $revenueShareCapSen, $from, $to);
-        AccountingPeriod::assertOpen($from, 'from_month');
 
         return DB::transaction(function () use ($name, $monthlyFeeSen, $revenueShareBp, $revenueShareCapSen, $from, $to, $adminUserId) {
+            AccountingPeriod::assertOpen($from, 'from_month');
             $campaign = Campaign::query()->create([
                 'affiliate_id' => Affiliate::primary()->id,
                 'name' => $name,
@@ -78,9 +78,9 @@ final class CampaignFeeSchedule
         $from = self::month($fromMonth);
         $to = $toMonth === null ? null : self::month($toMonth);
         $this->assertRow($monthlyFeeSen, $revenueShareBp, $revenueShareCapSen, $from, $to);
-        AccountingPeriod::assertOpen($from, 'from_month');
 
         return DB::transaction(function () use ($campaign, $monthlyFeeSen, $revenueShareBp, $revenueShareCapSen, $from, $to, $adminUserId) {
+            AccountingPeriod::assertOpen($from, 'from_month');
             $latest = CampaignFee::query()->where('campaign_id', $campaign->id)->lockForUpdate()->max('from_month');
 
             if ($latest !== null && $from->toDateString() <= Carbon::parse($latest)->toDateString()) {
@@ -112,13 +112,14 @@ final class CampaignFeeSchedule
             default => $old->min($new)->copy()->addMonthNoOverflow(),
         };
 
-        if ($firstChanged !== null) {
-            AccountingPeriod::assertOpen($firstChanged, 'to_month');
-        }
+        return DB::transaction(function () use ($fee, $new, $firstChanged) {
+            if ($firstChanged !== null) {
+                AccountingPeriod::assertOpen($firstChanged, 'to_month');
+            }
+            $fee->update(['to_month' => $new]);
 
-        $fee->update(['to_month' => $new]);
-
-        return $fee;
+            return $fee;
+        });
     }
 
     /**
@@ -149,24 +150,49 @@ final class CampaignFeeSchedule
         return match (true) {
             $row === null => 0,
             $row->revenue_share_bp === 0 => $row->monthly_fee_sen,
-            default => $this->monthFigures($campaign, $m)['payable_sen'],
+            default => self::figures($row, $this->salesIn($m)[$campaign->id] ?? ['sales_sen' => 0, 'profit_sen' => 0])['payable_sen'],
         };
     }
 
     /**
      * V27 + V28, computed live: payable = fixed + max(0, min(⌊sales × bp ÷
      * 10 000⌋, profit, cap)). The limit is on the share only; the fixed fee
-     * is the agreed deal.
+     * is the agreed deal. `lines` are as a statement freezes them.
      *
-     * @return array{monthly_fee_sen: int, revenue_share_bp: int, revenue_share_cap_sen: ?int, sales_sen: int, profit_sen: int, share_before_limits_sen: int, share_sen: int, limited_by: ?string, payable_sen: int, lines: Collection<int, array{campaign_id: int, order: Order, sales_sen: int, profit_sen: int}>}
+     * @return array{monthly_fee_sen: int, revenue_share_bp: int, revenue_share_cap_sen: ?int, sales_sen: int, profit_sen: int, share_before_limits_sen: int, share_sen: int, limited_by: ?string, payable_sen: int, lines: list<array{order: string, date: string, game: ?string, package: ?string, player: ?string, sales_sen: int}>}
      */
     public function monthFigures(Campaign $campaign, string|Carbon $month): array
     {
         $m = self::month($month);
         $row = $this->rowFor($campaign->fees, $m);
-        $lines = $row === null ? collect() : $this->salesIn($m)->where('campaign_id', $campaign->id)->sortBy(fn (array $l) => $l['order']->recognised_at)->values();
-        $sales = (int) $lines->sum('sales_sen');
-        $profit = (int) $lines->sum('profit_sen');
+        $totals = ['sales_sen' => 0, 'profit_sen' => 0];
+        $lines = [];
+        foreach ($row === null ? [] : $this->revenue->attributedSales(...[...MonthlyAccountingSummaryService::monthBounds($m->year, $m->month), $campaign->id]) as $l) {
+            $totals['sales_sen'] += $l['sales_sen'];
+            $totals['profit_sen'] += $l['profit_sen'];
+            // Q14: a shortened order number and a masked player ID; sales only, never cost or profit.
+            $lines[] = [
+                'order' => '…'.substr($l['order']->order_number, -6),
+                'date' => $l['order']->recognised_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString(),
+                'game' => $l['order']->game?->name,
+                'package' => $l['order']->package?->name,
+                'player' => ContactMask::identifier($l['order']->player_id),
+                'sales_sen' => $l['sales_sen'],
+            ];
+        }
+
+        return [...self::figures($row, $totals), 'lines' => $lines];
+    }
+
+    /**
+     * What one month owes from its totals: the one formula for a statement and for a figure.
+     *
+     * @param  array{sales_sen: int, profit_sen: int}  $totals
+     * @return array{monthly_fee_sen: int, revenue_share_bp: int, revenue_share_cap_sen: ?int, sales_sen: int, profit_sen: int, share_before_limits_sen: int, share_sen: int, limited_by: ?string, payable_sen: int}
+     */
+    private static function figures(?CampaignFee $row, array $totals): array
+    {
+        ['sales_sen' => $sales, 'profit_sen' => $profit] = $totals;
         $bp = $row?->revenue_share_bp ?? 0;
         $cap = $row?->revenue_share_cap_sen;
 
@@ -181,7 +207,7 @@ final class CampaignFeeSchedule
         return [
             'monthly_fee_sen' => $row?->monthly_fee_sen ?? 0, 'revenue_share_bp' => $bp, 'revenue_share_cap_sen' => $cap,
             'sales_sen' => $sales, 'profit_sen' => $profit, 'share_before_limits_sen' => $before, 'share_sen' => $share,
-            'limited_by' => $limitedBy, 'payable_sen' => ($row?->monthly_fee_sen ?? 0) + $share, 'lines' => $lines,
+            'limited_by' => $limitedBy, 'payable_sen' => ($row?->monthly_fee_sen ?? 0) + $share,
         ];
     }
 
@@ -197,22 +223,11 @@ final class CampaignFeeSchedule
         Campaign::query()->with('fees')->orderBy('id')->get()
             ->filter(fn (Campaign $c) => $this->rowFor($c->fees, $month) !== null)
             ->each(function (Campaign $campaign) use ($close, $month) {
-                $figures = $this->monthFigures($campaign, $month);
-
                 CampaignMonthStatement::query()->create([
-                    ...collect($figures)->except('lines')->all(),
+                    ...$this->monthFigures($campaign, $month),
                     'campaign_id' => $campaign->id,
                     'accounting_period_close_id' => $close->id,
                     'period_month' => $month->toDateString(),
-                    'lines' => $figures['lines']->map(fn (array $l) => [
-                        // Q14: a shortened order number and a masked player ID; sales only, never cost or profit.
-                        'order' => '…'.substr($l['order']->order_number, -6),
-                        'date' => $l['order']->recognised_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString(),
-                        'game' => $l['order']->game?->name,
-                        'package' => $l['order']->package?->name,
-                        'player' => ContactMask::identifier($l['order']->player_id),
-                        'sales_sen' => $l['sales_sen'],
-                    ])->all(),
                 ]);
             });
 
@@ -222,7 +237,7 @@ final class CampaignFeeSchedule
     /** V30 (Q17): a reopen voids the month's statements with its close; the re-close freezes new ones. */
     public function voidMonth(AccountingPeriodClose $close): void
     {
-        CampaignMonthStatement::query()->active()->where('accounting_period_close_id', $close->id)->get()
+        CampaignMonthStatement::query()->active()->where('accounting_period_close_id', $close->id)->get(['id', 'voided_at'])
             ->each(fn (CampaignMonthStatement $s) => $s->update(['voided_at' => now()]));
 
         $this->frozen = null;
@@ -332,10 +347,21 @@ final class CampaignFeeSchedule
             ->all();
     }
 
-    /** The month's attributed sales for every campaign, one read per month per instance. */
-    private function salesIn(Carbon $month): Collection
+    /** The month's attributed totals for every campaign, one read per month per instance. */
+    private function salesIn(Carbon $month): array
     {
-        return $this->sales[$month->format('Y-m')] ??= $this->revenue->attributedSales(...MonthlyAccountingSummaryService::monthBounds($month->year, $month->month));
+        $key = $month->format('Y-m');
+        if (! isset($this->sales[$key])) {
+            $totals = [];
+            foreach ($this->revenue->attributedSales(...MonthlyAccountingSummaryService::monthBounds($month->year, $month->month)) as $line) {
+                $totals[$line['campaign_id']] ??= ['sales_sen' => 0, 'profit_sen' => 0];
+                $totals[$line['campaign_id']]['sales_sen'] += $line['sales_sen'];
+                $totals[$line['campaign_id']]['profit_sen'] += $line['profit_sen'];
+            }
+            $this->sales[$key] = $totals;
+        }
+
+        return $this->sales[$key];
     }
 
     private function assertRow(int $monthlyFeeSen, int $revenueShareBp, ?int $revenueShareCapSen, Carbon $from, ?Carbon $to): void

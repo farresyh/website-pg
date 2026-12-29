@@ -60,6 +60,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -69,6 +70,7 @@ use Tests\TestCase;
  */
 class FinancialScenarioTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private FinancialScenario $scenario;
@@ -186,7 +188,7 @@ class FinancialScenarioTest extends TestCase
             $s->at("{$day} 12:00")->settleChip();
         }
         $this->septemberClose = $s->at('2026-10-10 10:00')->closeMonth(2026, 9);
-        $this->septemberRegisterAtClose = app(TransactionRegisterService::class)->rows(...MonthlyAccountingSummaryService::monthBounds(2026, 9));
+        $this->septemberRegisterAtClose = app(TransactionRegisterService::class)->rows(...MonthlyAccountingSummaryService::monthBounds(2026, 9))->all();
 
         // After the close: the September order is delivered, the wallet moves, a failure is compensated.
         $s->at('2026-10-12 09:00')->supplierDelivers($lateSeptember);
@@ -434,7 +436,7 @@ class FinancialScenarioTest extends TestCase
             $this->assertSame($close->gap_sen - $previousGap, $net(fn (string $a) => $a === 'reconciliation_difference'));
 
             $p = $close->profit_lines;
-            $netResult = $p['operating_profit_sen'] - $p['envelope_manual_expenses_sen'] - $p['kol_fees_accrued_sen'] - $p['clip_fees_accrued_sen'] - $p['marketing_vouchers_envelope_sen'];
+            $netResult = MonthlyAccountingSummaryService::netProfit($p);
             $this->assertSame($netResult, $net(fn (string $a) => ! ChartOfAccounts::isBalanceSheet($a) && $a !== 'reconciliation_difference'));
 
             foreach ($journal as $r) {
@@ -500,7 +502,7 @@ class FinancialScenarioTest extends TestCase
         $s->at('2026-10-22 09:00')->postEnvelope(EnvelopePostingType::Expense, 3_000, category: ExpenseCategory::Software);
         $s->at('2026-10-27 12:00')->settleChip();
         $october = $s->at('2026-11-05 10:00')->closeMonth(2026, 10);
-        $netResult = fn (AccountingPeriodClose $c) => $c->profit_lines['operating_profit_sen'] - $c->profit_lines['envelope_manual_expenses_sen'] - $c->profit_lines['kol_fees_accrued_sen'] - $c->profit_lines['clip_fees_accrued_sen'] - $c->profit_lines['marketing_vouchers_envelope_sen'];
+        $netResult = fn (AccountingPeriodClose $c) => MonthlyAccountingSummaryService::netProfit($c->profit_lines);
         $september = $this->septemberClose;
 
         $books = app(AccountantStatements::class)->for($october);
@@ -733,7 +735,7 @@ class FinancialScenarioTest extends TestCase
         $this->assertSame($gapBefore, $gap(), 'the claim and the cash both fell by the refund');
 
         $closureRows = array_values(array_filter(
-            app(TransactionRegisterService::class)->rows(CarbonImmutable::parse('2026-10-01', 'Asia/Kuala_Lumpur'), CarbonImmutable::parse('2026-11-01', 'Asia/Kuala_Lumpur')),
+            app(TransactionRegisterService::class)->rows(CarbonImmutable::parse('2026-10-01', 'Asia/Kuala_Lumpur'), CarbonImmutable::parse('2026-11-01', 'Asia/Kuala_Lumpur'))->all(),
             fn (array $row) => $row['type'] === 'reseller_wallet_closure',
         ));
         $this->assertCount(1, $closureRows);
@@ -840,7 +842,7 @@ class FinancialScenarioTest extends TestCase
             $this->assertSame($this->septemberClose->equation[$side], $position[$side], $side);
         }
 
-        $this->assertSame($this->septemberRegisterAtClose, app(TransactionRegisterService::class)->rows(...MonthlyAccountingSummaryService::monthBounds(2026, 9)));
+        $this->assertSame($this->septemberRegisterAtClose, app(TransactionRegisterService::class)->rows(...MonthlyAccountingSummaryService::monthBounds(2026, 9))->all());
     }
 
     /** ADR-127 P1: an order recognised after its paid month gets its own Register row in the month it was recognised. */
@@ -935,7 +937,7 @@ class FinancialScenarioTest extends TestCase
             app(CashPositionService::class)->asOf(2026, 10),
             app(ReportService::class)->summary(...[...self::month(2026, 10), ReportScope::all()]),
             app(ReportService::class)->outstandingStoreCredit(ReportScope::all()),
-            app(TransactionRegisterService::class)->rows(null, null),
+            app(TransactionRegisterService::class)->rows(null, null)->all(),
         ];
         $before = $figures();
 
@@ -1008,6 +1010,7 @@ class FinancialScenarioTest extends TestCase
     public function test_the_rebate_moves_no_gap_and_the_bridge_explains_it(): void
     {
         $s = $this->scenario;
+        $this->proveBankStatements(2026, 10);
         $gap = fn (): int => CashPositionService::gapSen(app(MonthCloseService::class)->preview(2026, 10)['position'], $s->bankAsOf('2026-10-31'));
         $rebate = fn (): array => array_intersect_key(app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 10), array_flip(['reseller_rebates_sen', 'reseller_rebate_breakage_sen']));
         $gapBefore = $gap();

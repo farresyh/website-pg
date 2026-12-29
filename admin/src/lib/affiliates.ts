@@ -57,6 +57,8 @@ export interface AffiliateUserRow {
   is_active: boolean;
   last_login_at: string | null;
   invite_pending: boolean;
+  /** ADR-159: bank changes wait until then after a password reset; null when nothing is held. */
+  actions_held_until: string | null;
 }
 
 export interface AffiliateTierChangeRow {
@@ -224,6 +226,11 @@ export function resendAffiliateInvite(id: number, userId: number) {
   return apiFetch<{ message: string }>(`/api/affiliates/${id}/users/${userId}/resend-invite`, {
     method: "POST",
   });
+}
+
+/** ADR-159 decision 8: end the 24-hour wait after a password reset. Super Admin, behind step-up. */
+export function releaseAffiliateUserHold(id: number, userId: number) {
+  return apiFetch<{ message: string }>(`/api/affiliates/${id}/users/${userId}/release-hold`, { method: "POST" });
 }
 
 export function impersonateAffiliate(id: number, reason: string | null) {

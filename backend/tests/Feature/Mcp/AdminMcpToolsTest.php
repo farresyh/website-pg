@@ -15,6 +15,7 @@ use App\Models\AdminUser;
 use App\Models\McpAdmin;
 use App\Models\McpCall;
 use App\Models\Order;
+use App\Models\Voucher;
 use App\Services\Order\DeliveryStatus;
 use App\Services\ReportAssistant\SqlGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +82,20 @@ class AdminMcpToolsTest extends TestCase
         AdminServer::actingAs($this->admin, 'mcp')->tool(GetOrder::class, ['order_number' => 'PG-NOPE'])
             ->assertHasErrors(['No order PG-NOPE.']);
         $this->assertSame('No order PG-NOPE.', McpCall::query()->latest('id')->first()->error);
+    }
+
+    /** The panel's rule (Order::scopeCompensated()): a failed order already made good needs nothing. */
+    public function test_a_compensated_order_does_not_need_attention(): void
+    {
+        $failed = ['paid_at' => now(), 'payment_status' => 'paid', 'delivery_status' => DeliveryStatus::Failed];
+        Order::factory()->create([...$failed, 'order_number' => 'PG-STILLOPEN']);
+        $settled = Order::factory()->create([...$failed, 'order_number' => 'PG-MADEGOOD']);
+        Voucher::query()->create(['order_id' => $settled->id, 'affiliate_id' => $settled->affiliate_id, 'code' => 'VC-MCP', 'customer_email' => 'a@example.com', 'amount' => 1000, 'remaining' => 1000, 'status' => 'active', 'reason' => 'failed']);
+
+        foreach ([[], ['status' => 'failed']] as $arguments) {
+            AdminServer::actingAs($this->admin, 'mcp')->tool(OrdersNeedingAttention::class, $arguments)
+                ->assertOk()->assertSee('PG-STILLOPEN')->assertDontSee('PG-MADEGOOD');
+        }
     }
 
     public function test_the_sql_tool_takes_only_a_select_over_the_views(): void

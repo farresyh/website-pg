@@ -141,6 +141,15 @@ final class CloseJournal
                 number_format(abs($built['mismatch_sen']) / 100, 2),
             )]]);
         }
+        // ADR-083 2026-12-29 addendum, decision 4: the profit the accountant reads is the one the page shows.
+        $journalNet = array_sum(array_map(fn (array $r) => ChartOfAccounts::isBalanceSheet($r['account']) || $r['account'] === 'reconciliation_difference' ? 0 : $r['credit_sen'] - $r['debit_sen'], $built['lines']));
+        $net = MonthlyAccountingSummaryService::netProfit($close->profit_lines);
+        if ($journalNet !== $net) {
+            throw ValidationException::withMessages(['journal' => [sprintf(
+                'The accountant\'s journal and the Monthly Summary disagree on the month\'s profit by RM%s. This is a system fault, not a figure to fix: tell the developer. Nothing was closed.',
+                number_format(abs($journalNet - $net) / 100, 2),
+            )]]);
+        }
         $close->update(['journal' => $built['lines']]);
         $this->built[$close->id] = ['lines' => $built['lines'], 'retro' => false, 'warning' => null];
     }

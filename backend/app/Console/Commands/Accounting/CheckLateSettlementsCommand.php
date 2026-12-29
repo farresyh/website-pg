@@ -22,8 +22,14 @@ class CheckLateSettlementsCommand extends Command
     {
         $lines = [];
         foreach ($settlements->overdueByGateway() as $gateway => $payments) {
-            if ($payments !== []) {
-                $lines[] = sprintf('%s: %d payment(s) not settled: %s', MonthEndPackLabels::gatewayName($gateway), count($payments), implode(', ', array_column($payments, 'reference')));
+            [$count, $named] = [0, []];
+            foreach ($payments as $payment) {
+                if (++$count <= SettlementReconciliationService::LISTED) {
+                    $named[] = $payment['reference'];
+                }
+            }
+            if ($count > 0) {
+                $lines[] = sprintf('%s: %d payment(s) not settled: %s%s', MonthEndPackLabels::gatewayName($gateway), $count, implode(', ', $named), $count > count($named) ? ' and '.($count - count($named)).' more, listed on the settlement\'s page in Accounting' : '');
             }
         }
 

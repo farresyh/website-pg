@@ -20,8 +20,10 @@ use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Rebate\RebateLiability;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\LazyCollection;
 
 /**
  * ADR-083 decision 8, fills ADR-110 PR-B — the read-only journal lines
@@ -80,9 +82,10 @@ final class MonthlyAccountingSummaryService
      * ADR-083 2026-11-25 addendum, decision 2: the rows behind the month's
      * profit lines that no other export lists (orders, membership, CHIP and
      * supplier transfers are in the Register and the CHIP report). Each set
-     * sums to its line in `forPeriod()` exactly.
+     * sums to its line in `forPeriod()` exactly. A set with a row per order is
+     * read as it is walked.
      *
-     * @return array<string, list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>>
+     * @return array<string, iterable<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>>
      */
     public function detailLines(int $year, int $month): array
     {
@@ -114,8 +117,27 @@ final class MonthlyAccountingSummaryService
         return [...$lines, 'operating_profit_sen' => self::operatingProfit($lines)];
     }
 
+    /**
+     * Several months' figures in one read-only piece of work: see FundedCostOfSales::sharingPools().
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    public function together(Closure $work): mixed
+    {
+        return $this->costOfSales->sharingPools($work);
+    }
+
     /** @return array<string, int> */
     private function profitLinesBefore(Carbon $from, Carbon $toExclusive): array
+    {
+        return $this->together(fn () => $this->computeProfitLines($from, $toExclusive));
+    }
+
+    /** @return array<string, int> */
+    private function computeProfitLines(Carbon $from, Carbon $toExclusive): array
     {
         // Resolved here, like kolFeeLines()'s schedule: the constructor's defaults let tests build this service with `new`.
         $rebates = app(RebateLiability::class);
@@ -192,6 +214,36 @@ final class MonthlyAccountingSummaryService
     ];
 
     /**
+     * ADR-083 2026-12-29 addendum, decision 4: what the month spent from its
+     * envelopes or owes from them, after operating profit. Never part of the
+     * allocation (each already left its envelope), always part of the profit.
+     */
+    public const AFTER_PROFIT_TERMS = [
+        'envelope_manual_expenses_sen' => -1,
+        // Net of the balances expired and revoked vouchers gave back this month.
+        'marketing_vouchers_envelope_sen' => -1,
+        'kol_fees_accrued_sen' => -1,
+        'clip_fees_accrued_sen' => -1,
+    ];
+
+    /**
+     * What the month earned after all of it: the accountant's profit before
+     * tax, less any change in the unexplained gap (`CloseJournal::freeze()`
+     * refuses a close where the two differ).
+     *
+     * @param  array<string, int>  $lines  a month's lines, live or a close's stored `profit_lines` (an old close may lack a later line)
+     */
+    public static function netProfit(array $lines): int
+    {
+        $sum = $lines['operating_profit_sen'];
+        foreach (self::AFTER_PROFIT_TERMS as $key => $sign) {
+            $sum += $sign * (int) ($lines[$key] ?? 0);
+        }
+
+        return $sum;
+    }
+
+    /**
      * The same decision: every line the Summary shows, in display order, by
      * section. Only `profit` lines can be profit terms; a new line above
      * must be placed here too (MonthlySummarySectionsTest).
@@ -266,9 +318,11 @@ final class MonthlyAccountingSummaryService
             ->whereNull('withdrawal_id')
             ->whereDate('transaction_date', '>=', $first)
             ->whereDate('transaction_date', '<=', $last)
-            ->get(['expense_category', 'amount_sen'])
-            ->groupBy(fn (BudgetEnvelopePosting $p) => $p->expense_category->value)
-            ->map(fn ($postings) => (int) $postings->sum('amount_sen'))
+            ->toBase()
+            ->groupBy('expense_category')
+            ->selectRaw('expense_category, SUM(amount_sen) as total')
+            ->pluck('total', 'expense_category')
+            ->map(fn ($sen) => (int) $sen)
             ->filter()
             ->sortKeys()
             ->all();
@@ -367,7 +421,7 @@ final class MonthlyAccountingSummaryService
     }
 
     /** One row per voucher that expired or was revoked with a balance, and per restore after expiry. */
-    private function voucherBreakageLines(Carbon $from, Carbon $toExclusive): array
+    private function voucherBreakageLines(Carbon $from, Carbon $toExclusive): LazyCollection
     {
         $notSandbox = fn ($q) => $q->whereNull('order_id')->orWhereHas('sourceOrder', fn ($o) => $o->where('is_test', false));
         // ADR-153 decision 9, ADR-158 decision 20: an admin-issued voucher's unspent part goes back to its
@@ -380,7 +434,7 @@ final class MonthlyAccountingSummaryService
             ->where($notSandbox)
             ->where($notAdminIssued)
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
-            ->get()
+            ->lazyById()
             ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code} expired", "voucher:{$v->id}", $v->balanceAsOf($v->expires_at)));
 
         $restoredAfterExpiry = VoucherRedemption::query()
@@ -389,7 +443,7 @@ final class MonthlyAccountingSummaryService
             ->where('restored_at', '<', $toExclusive)
             ->whereHas('voucher', fn ($v) => $v->whereColumn('vouchers.expires_at', '<', 'voucher_redemptions.restored_at')->where($notSandbox)->where($notAdminIssued))
             ->with('voucher:id,code')
-            ->get()
+            ->lazyById()
             ->map(fn (VoucherRedemption $r) => AccountingLine::make("Voucher {$r->voucher->code}: restored after it expired", "voucher_redemption:{$r->id}", (int) $r->restored_amount));
 
         // A revoked voucher's unspent balance, in the month it was revoked.
@@ -399,10 +453,10 @@ final class MonthlyAccountingSummaryService
             ->where($notSandbox)
             ->where($notAdminIssued)
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
-            ->get()
+            ->lazyById()
             ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code} revoked", "voucher:{$v->id}", $v->balanceAsOf($v->revoked_at)));
 
-        return $atExpiry->concat($restoredAfterExpiry)->concat($revoked)->filter(fn (array $l) => $l['amount_sen'] !== 0)->values()->all();
+        return $atExpiry->concat($restoredAfterExpiry)->concat($revoked)->filter(fn (array $l) => $l['amount_sen'] !== 0)->values();
     }
 
     /**
@@ -431,14 +485,16 @@ final class MonthlyAccountingSummaryService
      */
     private function supplierManualAdjustments(Carbon $from, Carbon $toExclusive): int
     {
-        $rows = SupplierLedgerEntry::query()
+        $valuer = $this->costOfSales->valuer(self::klLastDay($toExclusive));
+        SupplierLedgerEntry::query()
             ->where('type', SupplierLedgerEntryType::ManualAdjustment->value)
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $toExclusive)
             ->whereIn('reference_id', SupplierTransfer::query()->whereNull('voided_at')->select('id'))
-            ->get(['id', 'supplier_id', 'amount', 'created_at']);
+            ->get(['id', 'supplier_id', 'amount', 'created_at'])
+            ->each(fn (SupplierLedgerEntry $row) => $valuer->add($row));
 
-        return $this->costOfSales->valuer($rows, self::klLastDay($toExclusive))->value($rows);
+        return $valuer->sen();
     }
 
     /** The KL calendar date of the last day before an exclusive UTC bound. */
@@ -618,7 +674,7 @@ final class MonthlyAccountingSummaryService
     }
 
     /** One row per affiliate earnings credit recognised in the range. */
-    private function affiliateCommissionLines(Carbon $from, Carbon $toExclusive): array
+    private function affiliateCommissionLines(Carbon $from, Carbon $toExclusive): LazyCollection
     {
         return LedgerEntry::query()
             ->join('orders', function ($join) {
@@ -630,10 +686,9 @@ final class MonthlyAccountingSummaryService
             ->where('orders.is_test', false)
             ->whereRaw(LedgerEntry::orderProfitDateSql().' >= ?', [$from])
             ->whereRaw(LedgerEntry::orderProfitDateSql().' < ?', [$toExclusive])
-            ->orderBy('ledger_entries.id')
-            ->get(['ledger_entries.id', 'ledger_entries.owner_id', 'ledger_entries.amount', 'orders.order_number'])
-            ->map(fn ($e) => AccountingLine::make("Order {$e->order_number}, affiliate #{$e->owner_id}", "ledger_entry:{$e->id}", (int) $e->amount))
-            ->all();
+            ->select(['ledger_entries.id', 'ledger_entries.owner_id', 'ledger_entries.amount', 'orders.order_number'])
+            ->lazyById(1000, 'ledger_entries.id', 'id')
+            ->map(fn ($e) => AccountingLine::make("Order {$e->order_number}, affiliate #{$e->owner_id}", "ledger_entry:{$e->id}", (int) $e->amount));
     }
 
     /**

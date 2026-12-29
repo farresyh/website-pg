@@ -46,9 +46,9 @@ export class ApiError extends Error {
 }
 
 /**
- * How a call proves who is asking. A token: an affiliate's bearer. An empty
- * token: a reseller, whose cookie the browser adds; the header is what the API
- * asks for with it (ADR-159 decision 2). None: a public call, sent without
+ * How a call proves who is asking. A token: an impersonating admin's bearer. An
+ * empty token: a normal sign-in, whose cookie the browser adds; the header is what
+ * the API asks for with it (ADR-159 decision 2). None: a public call, sent without
  * cookies because the sign-up pages' own host may not send them.
  */
 function auth(token: string | undefined): { headers: Record<string, string>; credentials?: RequestCredentials } {

@@ -17,6 +17,8 @@ enum EvidenceSubject: string
     case WalletClosureRefund = 'wallet_closure_refund';
     case VoucherCashRefund = 'voucher_cash_refund';
     case Withdrawal = 'withdrawal';
+    /** ADR-083 2026-12-29 addendum, decision 8: not one movement but a cash account's balance at a month end. */
+    case BankStatement = 'bank_statement';
 
     public function label(): string
     {
@@ -27,6 +29,7 @@ enum EvidenceSubject: string
             self::WalletClosureRefund => 'Closed account refund',
             self::VoucherCashRefund => 'Voucher cash refund',
             self::Withdrawal => 'Payout',
+            self::BankStatement => 'Bank statement',
         };
     }
 }

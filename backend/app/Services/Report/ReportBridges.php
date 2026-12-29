@@ -87,9 +87,8 @@ final class ReportBridges
     public function accountingBridge(?CarbonImmutable $from, ?CarbonImmutable $toExclusive): array
     {
         $revenue = app(RecognisedRevenue::class);
-        $recognisedIds = $revenue->recognisedOrders($from, $toExclusive)->pluck('id')->all();
-        $settledPartials = $revenue->settledPartialOrders($from, $toExclusive)
-            ->filter(fn (Order $o) => $o->payment_status === PaymentStatus::Paid);
+        // Asked in SQL, never as a list of ids: a list grows with the range.
+        $recognisedIds = $revenue->recognised($from, $toExclusive)->select('orders.id');
 
         // selling_price net of wallet refunds, from the shared Net Sales seam.
         $netSelling = 'selling_price - '.Order::walletRefundSql();
@@ -102,16 +101,17 @@ final class ReportBridges
             ->whereNotIn('id', $recognisedIds)
             ->sum(DB::raw($netSelling));
 
-        $paidInRange = $this->query->scopedOrders($from, $toExclusive, ReportScope::all())->pluck('id')->all();
+        $paidInRange = $this->query->scopedOrders($from, $toExclusive, ReportScope::all())->select('orders.id');
         $fromOtherPeriods = (int) $this->query->scopedOrders(null, null, ReportScope::all())
             ->whereIn('id', $recognisedIds)
             ->whereNotIn('id', $paidInRange)
             ->sum(DB::raw($netSelling));
 
-        $settledNetSelling = (int) Order::query()
-            ->whereIn('id', $settledPartials->pluck('id'))
-            ->sum(DB::raw($netSelling));
-        $partialCompensation = $settledNetSelling - (int) $settledPartials->sum(fn (Order $o) => $revenue->keptSen($o));
+        $partialCompensation = 0;
+        foreach ($revenue->settledPartialOrders($from, $toExclusive, fn ($q) => $q->where('payment_status', PaymentStatus::Paid->value)) as $order) {
+            // Its selling price net of wallet refunds, less what it kept.
+            $partialCompensation += $order->selling_price - $order->walletRefundSen() - $revenue->keptSen($order);
+        }
 
         $recognised = $revenue->revenueSen($from, $toExclusive);
         $walked = (int) $totals->paid_sales - (int) $totals->fees + (int) $totals->discounts - $notRecognised + $fromOtherPeriods - $partialCompensation;

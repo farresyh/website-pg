@@ -44,7 +44,7 @@ class PaymentSettlementController extends Controller
             ...PaymentSettlement::query()
                 ->tap($gateway)
                 ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
-                ->orderByDesc('date_from')
+                ->orderByDesc('date_from')->orderByDesc('id')
                 ->paginate($perPage)
                 ->withQueryString()
                 ->toArray(),
@@ -63,14 +63,17 @@ class PaymentSettlementController extends Controller
     public function show(Request $request, PaymentSettlement $settlement): JsonResponse
     {
         $perPage = (int) $request->query('per_page', 25);
+        $waiting = $this->reconciliation->paidButNotSettled($settlement->date_from, $settlement->date_to, $settlement->gateway, max(1, (int) $request->query('waiting_page', 1)));
 
         return response()->json([
             'settlement' => $settlement,
             'gateway_name' => app(PaymentGatewayFactory::class)->displayName($settlement->gateway),
             // ADR-022 2026-12-10 addendum: an uploaded file, or a payout read from the gateway (no file to attach).
             'settlement_source' => collect(app(PaymentGatewayFactory::class)->settlementGateways())->firstWhere('key', $settlement->gateway)['settlement_source'] ?? 'upload',
-            'transactions' => $settlement->transactions()->orderByDesc('settled_on')->paginate($perPage)->withQueryString(),
-            'paid_but_not_settled' => $this->reconciliation->paidButNotSettled($settlement->date_from, $settlement->date_to, $settlement->gateway),
+            'transactions' => $settlement->transactions()->orderByDesc('settled_on')->orderByDesc('id')->paginate($perPage)->withQueryString(),
+            'paid_but_not_settled' => $waiting['rows'],
+            'paid_but_not_settled_total' => $waiting['total'],
+            'paid_but_not_settled_last_page' => $waiting['last_page'],
             'settled_but_unpaid' => $this->reconciliation->settledButUnpaid($settlement),
         ]);
     }
@@ -106,7 +109,7 @@ class PaymentSettlementController extends Controller
                 ->when($request->filled('gateway'), fn ($q) => $q->where('gateway', $request->query('gateway')))
                 ->when($from, fn ($q) => $q->where('settled_on', '>=', $from))
                 ->when($to, fn ($q) => $q->where('settled_on', '<=', $to))
-                ->orderByDesc('settled_on')
+                ->orderByDesc('settled_on')->orderByDesc('id')
                 ->paginate($perPage)
                 ->withQueryString(),
         );
@@ -123,6 +126,7 @@ class PaymentSettlementController extends Controller
             'already_reconciled_skipped_count' => $result->alreadyReconciledSkippedCount,
             'unmatched_transaction_ids' => $result->unmatchedTransactionIds,
             'paid_but_not_settled' => $result->paidButNotSettled,
+            'paid_but_not_settled_total' => $result->paidButNotSettledTotal,
         ], 201);
     }
 

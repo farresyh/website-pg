@@ -23,6 +23,7 @@ import { useRange } from "@/components/campaigns/RangeFilter";
 import ClipTermsCard from "@/components/campaigns/ClipTermsCard";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
+import { waitingText } from "@/lib/accounting-task";
 import {
   addFee,
   createCode,
@@ -76,6 +77,9 @@ export default function CampaignDetailPage() {
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
+
+  /** A very long statement is made in the background. */
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   const load = useCallback(() => {
     getCampaign(id, range).then(
@@ -148,7 +152,7 @@ export default function CampaignDetailPage() {
       header: "",
       align: "right",
       render: (s) => (
-        <Button size="small" variant="text" onClick={() => void act(() => downloadStatement(s, campaign.name), "Statement downloaded")}>
+        <Button size="small" variant="text" onClick={() => void act(() => downloadStatement(s, campaign.name, { onWait: (task) => setWaiting(waitingText(task)) }).finally(() => setWaiting(null)), "Statement downloaded")}>
           PDF
         </Button>
       ),
@@ -330,6 +334,7 @@ export default function CampaignDetailPage() {
           subtitle="Frozen when a month is closed in Monthly Summary. Send the PDF to the KOL: it lists every order's sales, never cost or profit."
           flush
         >
+          {waiting && <p role="status" className="px-4 py-3 text-theme-sm text-info-ink">{waiting}</p>}
           <ReportTable columns={statementColumns} rows={campaign.statements} rowKey={(s) => s.id} empty="No closed month yet." />
         </ReportCard>
 

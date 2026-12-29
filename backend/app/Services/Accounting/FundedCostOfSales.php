@@ -10,6 +10,7 @@ use App\Models\SupplierTransfer;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\OrderCost;
 use App\Support\MalaysiaTime;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -34,7 +35,47 @@ final class FundedCostOfSales
      */
     private const UNIT_COST_TYPES = [SupplierLedgerEntryType::OrderDrawdown->value, SupplierLedgerEntryType::Refund->value];
 
+    /** @var ?array<int, ?MovingAveragePool> supplier_id => its pool, only inside sharingPools() */
+    private ?array $pools = null;
+
     public function __construct(private readonly RecognisedRevenue $revenue = new RecognisedRevenue) {}
+
+    /**
+     * Replays each supplier's pool once for everything `$work` values. A
+     * replay reads every drawdown since the pool opened, and a close values
+     * each earlier month. Only for work that writes no supplier row.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    public function sharingPools(Closure $work): mixed
+    {
+        if ($this->pools !== null) {
+            return $work();
+        }
+        $this->pools = [];
+        try {
+            return $work();
+        } finally {
+            $this->pools = null;
+        }
+    }
+
+    /** A prepaid supplier's pool as it stands now; null for any other supplier. */
+    public function pool(int $supplierId): ?MovingAveragePool
+    {
+        if ($this->pools !== null && array_key_exists($supplierId, $this->pools)) {
+            return $this->pools[$supplierId];
+        }
+        $pool = Supplier::query()->whereKey($supplierId)->pooled()->exists() ? MovingAveragePool::replay($supplierId, $this) : null;
+        if ($this->pools !== null) {
+            $this->pools[$supplierId] = $pool;
+        }
+
+        return $pool;
+    }
 
     /**
      * @return array{cogs_sen: int, cogs_at_order_cost_sen: int, cogs_funding_difference_sen: int, cogs_fallback_order_count: int, drawdowns_not_in_cogs_sen: int}
@@ -42,50 +83,49 @@ final class FundedCostOfSales
     public function forPeriod(Carbon $from, Carbon $toExclusive): array
     {
         $lastDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->subDay()->toDateString();
-        $orders = $this->revenue->recognisedOrders($from, $toExclusive);
-
-        /** @var array<string, Order|OrderDeliveryLeg> $units  "order:7" / "order_delivery_leg:12" => model */
-        $units = [];
-        foreach ($orders as $order) {
-            $legs = $order->deliveryLegs->where('status', DeliveryStatus::Delivered);
-            if ($order->deliveryLegs->isEmpty()) {
-                $units["order:{$order->id}"] = $order;
-            }
-            foreach ($legs as $leg) {
-                $units["order_delivery_leg:{$leg->id}"] = $leg;
-            }
-        }
-
-        $drawdowns = $this->drawdownsFor(array_keys($units));
-        $valuer = $this->valuer($drawdowns->collapse(), $lastDay);
-
-        $funded = collect();
+        $valuer = $this->valuer($lastDay);
         $fallbackSen = 0;
-        $fallbackOrders = [];
-        foreach ($units as $key => $unit) {
-            $rows = $drawdowns->get($key, collect());
+        $fallbackOrders = 0;
+        $atOrderCost = 0;
 
-            if ($rows->isNotEmpty() && $rows->every(fn ($row) => $valuer->canValue($row))) {
-                $funded = $funded->concat($rows);
+        // One batch of orders at a time: a month's orders never sit in memory together (2026-12-29 addendum, decision 12).
+        foreach ($this->revenue->recognisedOrders($from, $toExclusive)->chunk(1000) as $orders) {
+            $drawdowns = $this->drawdownsFor(
+                $orders->filter(fn (Order $o) => $o->deliveryLegs->isEmpty())->pluck('id')->all(),
+                $orders->flatMap(fn (Order $o) => self::deliveredLegs($o)->pluck('id'))->all(),
+            );
 
-                continue;
+            foreach ($orders as $order) {
+                $atOrderCost += OrderCost::sen($order);
+                $fellBack = false;
+                /** @var array<string, Order|OrderDeliveryLeg> $units  "order:7" / "order_delivery_leg:12" => model */
+                $units = $order->deliveryLegs->isEmpty() ? ["order:{$order->id}" => $order] : self::deliveredLegs($order)->keyBy(fn (OrderDeliveryLeg $leg) => "order_delivery_leg:{$leg->id}")->all();
+                foreach ($units as $key => $unit) {
+                    $rows = $drawdowns->get($key, collect());
+
+                    if ($rows->isNotEmpty() && $rows->every(fn ($row) => $valuer->canValue($row))) {
+                        $rows->each(fn ($row) => $valuer->add($row));
+
+                        continue;
+                    }
+
+                    $fallbackSen += $unit instanceof Order
+                        ? OrderCost::sen($unit)
+                        : (int) ($unit->real_cost_price_sen ?? $unit->componentPackage?->cost_price ?? 0);
+                    $fellBack = true;
+                }
+                $fallbackOrders += (int) $fellBack;
             }
-
-            $fallbackSen += $unit instanceof Order
-                ? OrderCost::sen($unit)
-                : (int) ($unit->real_cost_price_sen ?? $unit->componentPackage?->cost_price ?? 0);
-            $fallbackOrders[$unit instanceof Order ? $unit->id : $unit->order_id] = true;
         }
 
-        $cogs = -$valuer->value($funded) + $fallbackSen;
-        $atOrderCost = (int) $orders->sum(fn (Order $o) => OrderCost::sen($o));
+        $cogs = -$valuer->sen() + $fallbackSen;
 
         return [
             'cogs_sen' => $cogs,
             'cogs_at_order_cost_sen' => $atOrderCost,
             'cogs_funding_difference_sen' => $cogs - $atOrderCost,
-            'cogs_fallback_order_count' => count($fallbackOrders),
-            'drawdowns_not_in_cogs_sen' => $this->drawdownsNotInCogs($from, $toExclusive, array_keys($units), $lastDay),
+            'cogs_fallback_order_count' => $fallbackOrders,
+            'drawdowns_not_in_cogs_sen' => $this->drawdownsNotInCogs($from, $toExclusive, $valuer),
         ];
     }
 
@@ -133,39 +173,49 @@ final class FundedCostOfSales
      * COGS: an unsettled partial combo, an order recognised in another
      * month, or a row tied to no recognised order. Shown so a drawdown
      * can't leave the books unseen.
-     *
-     * @param  list<string>  $recognisedKeys
      */
-    private function drawdownsNotInCogs(Carbon $from, Carbon $toExclusive, array $recognisedKeys, string $lastDay): int
+    private function drawdownsNotInCogs(Carbon $from, Carbon $toExclusive, SupplierRowValuer $valuer): int
     {
-        $outside = SupplierLedgerEntry::query()
+        // ponytail: an IDR supplier with no transfer yet has no rate, so its rows here value at 0; its recognised orders still fall back to their own cost.
+        $rows = SupplierLedgerEntry::query()
             ->whereIn('type', self::UNIT_COST_TYPES)
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $toExclusive)
-            ->get(['id', 'supplier_id', 'amount', 'created_at', 'reference_type', 'reference_id'])
-            ->reject(fn ($row) => in_array("{$row->reference_type}:{$row->reference_id}", $recognisedKeys, true));
+            ->select(['id', 'supplier_id', 'amount', 'created_at', 'reference_type', 'reference_id'])
+            ->lazyById();
 
-        // ponytail: an IDR supplier with no transfer yet has no rate, so its rows here value at 0; its recognised orders still fall back to their own cost.
-        return -$this->valuer($outside, $lastDay)->value($outside);
+        foreach ($rows->chunk(1000) as $batch) {
+            $ids = fn (string $type) => $batch->where('reference_type', $type)->pluck('reference_id');
+            $orders = $this->revenue->recognised($from, $toExclusive);
+            $recognised = [
+                'order' => (clone $orders)->whereIntegerInRaw('id', $ids('order'))->doesntHave('deliveryLegs')->pluck('id')->flip(),
+                'order_delivery_leg' => OrderDeliveryLeg::query()->whereIntegerInRaw('id', $ids('order_delivery_leg'))
+                    ->where('status', DeliveryStatus::Delivered->value)->whereIn('order_id', $orders->select('id'))->pluck('id')->flip(),
+            ];
+            $batch->reject(fn ($row) => isset($recognised[$row->reference_type][$row->reference_id]))->each(fn ($row) => $valuer->add($row));
+        }
+
+        return -$valuer->sen();
+    }
+
+    /** @return Collection<int, OrderDeliveryLeg> */
+    private static function deliveredLegs(Order $order): Collection
+    {
+        return $order->deliveryLegs->where('status', DeliveryStatus::Delivered);
     }
 
     /**
-     * @param  list<string>  $keys  "reference_type:reference_id"
-     * @return Collection<string, Collection<int, SupplierLedgerEntry>>
+     * @param  list<int>  $orderIds
+     * @param  list<int>  $legIds
+     * @return Collection<string, Collection<int, SupplierLedgerEntry>> by "reference_type:reference_id"
      */
-    private function drawdownsFor(array $keys): Collection
+    private function drawdownsFor(array $orderIds, array $legIds): Collection
     {
-        if ($keys === []) {
-            return collect();
-        }
-
-        $ids = fn (string $type) => collect($keys)->filter(fn ($k) => str_starts_with($k, "{$type}:"))->map(fn ($k) => (int) substr($k, strlen($type) + 1))->values()->all();
-
         return SupplierLedgerEntry::query()
             ->whereIn('type', self::UNIT_COST_TYPES)
             ->where(fn ($q) => $q
-                ->where(fn ($q) => $q->where('reference_type', 'order')->whereIn('reference_id', $ids('order')))
-                ->orWhere(fn ($q) => $q->where('reference_type', 'order_delivery_leg')->whereIn('reference_id', $ids('order_delivery_leg'))))
+                ->where(fn ($q) => $q->where('reference_type', 'order')->whereIntegerInRaw('reference_id', $orderIds))
+                ->orWhere(fn ($q) => $q->where('reference_type', 'order_delivery_leg')->whereIntegerInRaw('reference_id', $legIds)))
             ->get(['id', 'supplier_id', 'amount', 'created_at', 'reference_type', 'reference_id'])
             ->groupBy(fn ($row) => "{$row->reference_type}:{$row->reference_id}");
     }
@@ -173,20 +223,13 @@ final class FundedCostOfSales
     /**
      * What supplier ledger rows cost in sen, signed like their amounts (a
      * drawdown is negative). The month close's supplier corrections line
-     * values its rows here too, so every reader costs a row the same way.
-     *
-     * @param  Collection<int, SupplierLedgerEntry>  $rows  with id, supplier_id, amount, created_at
+     * values its rows here too, so every reader costs a row the same way:
+     * up to the day before the pool opens at the cumulative average, from it
+     * at the pool (2026-10-25 addendum), for every prepaid supplier (ADR-134
+     * decision 3).
      */
-    public function valuer(Collection $rows, string $lastDay): SupplierRowValuer
+    public function valuer(string $lastDay): SupplierRowValuer
     {
-        $supplierIds = $rows->pluck('supplier_id')->map(fn ($id) => (int) $id)->unique()->values();
-        // Up to the day before the pool opens, the cumulative average; from it, the pool (2026-10-25 addendum), for every prepaid supplier (ADR-134 decision 3).
-        $rateDay = min($lastDay, MovingAveragePool::OPENING_DAY);
-        $pooled = Supplier::query()->whereIn('id', $supplierIds)->pooled()->pluck('id')->all();
-
-        return new SupplierRowValuer(
-            rates: $supplierIds->mapWithKeys(fn (int $id) => [$id => $this->weightedAverageRate($id, $rateDay)])->all(),
-            pools: collect($pooled)->mapWithKeys(fn (int $id) => [$id => MovingAveragePool::replay($id, $this)])->all(),
-        );
+        return new SupplierRowValuer($this, min($lastDay, MovingAveragePool::OPENING_DAY));
     }
 }
