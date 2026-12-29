@@ -51,7 +51,7 @@ final class AccountingTaskService
     /** Whether a month's figures are too much work for a web request. Every paid order counts, whatever the month: the readers pass over them all. */
     public static function longHistory(): bool
     {
-        return Order::query()->whereNotNull('paid_at')->offset((int) config('accounting.request_limits.orders'))->value('id') !== null;
+        return Order::query()->paidAndReal()->offset((int) config('accounting.request_limits.orders'))->value('id') !== null;
     }
 
     /**
@@ -209,10 +209,12 @@ final class AccountingTaskService
         }
     }
 
-    /** The worker died or ran out of time. */
-    public function stopped(int $taskId): void
+    /** The worker died, or ran out of the lane's time: then trying again would only end the same way. */
+    public function stopped(int $taskId, bool $outOfTime = false): void
     {
-        $this->fail($taskId, [AccountingTask::PENDING, AccountingTask::RUNNING], 'The server stopped before this finished. Nothing was saved. Try again.');
+        $this->fail($taskId, [AccountingTask::PENDING, AccountingTask::RUNNING], $outOfTime
+            ? 'This took longer than the server allows, and nothing was saved. For an export, choose a shorter range; for anything else, tell the developer.'
+            : 'The server stopped before this finished. Nothing was saved. Try again.');
     }
 
     /** Files go after a day; records after a month (kept that long for a close). */

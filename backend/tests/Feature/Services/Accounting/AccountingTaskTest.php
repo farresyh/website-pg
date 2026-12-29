@@ -18,6 +18,7 @@ use App\Services\Accounting\MonthCloseService;
 use App\Services\Campaign\CampaignFeeSchedule;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -175,6 +176,17 @@ class AccountingTaskTest extends TestCase
         $this->assertNotSame($task->id, $again);
         $this->assertSame('ready', $this->work(AccountingTask::query()->findOrFail($again))->status);
         $this->assertSame(1, AccountingPeriodClose::query()->count());
+    }
+
+    public function test_running_out_of_time_says_so(): void
+    {
+        $task = $this->queuedClose();
+        $task->update(['status' => 'running', 'started_at' => now()]);
+
+        (new RunAccountingTaskJob($task->id))->failed(new TimeoutExceededException);
+
+        $this->assertStringContainsString('took longer than the server allows, and nothing was saved', (string) $task->refresh()->error);
+        $this->assertNull($task->active_key);
     }
 
     public function test_a_close_never_runs_long_after_it_was_asked_for(): void

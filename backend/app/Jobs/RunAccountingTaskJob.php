@@ -7,6 +7,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\TimeoutExceededException;
 use Throwable;
 
 /**
@@ -35,6 +36,6 @@ final class RunAccountingTaskJob implements ShouldQueue
     /** Timed out, or handed out again after its worker died. */
     public function failed(?Throwable $e): void
     {
-        app(AccountingTaskService::class)->stopped($this->taskId);
+        app(AccountingTaskService::class)->stopped($this->taskId, $e instanceof TimeoutExceededException);
     }
 }
