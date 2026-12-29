@@ -27,6 +27,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
@@ -53,6 +54,7 @@ class RebateAccountingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake(config('filesystems.accounting_disk'));
         $this->proveBankStatements(2026, 9);
         $this->proveBankStatements(2026, 10);
         $this->proveBankStatements(2026, 11);

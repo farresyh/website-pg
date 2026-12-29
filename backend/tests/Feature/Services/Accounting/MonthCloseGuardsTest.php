@@ -71,7 +71,7 @@ class MonthCloseGuardsTest extends TestCase
 
         return $closes->close($year, $month,
             $p['allocate_sen'] === 0 ? [] : [['budget_envelope_id' => BudgetEnvelope::query()->where('is_active', true)->value('id'), 'amount_sen' => $p['allocate_sen']]],
-            CashAccount::query()->where('is_active', true)->get()->map(fn (CashAccount $a) => ['cash_account_id' => $a->id, 'balance_sen' => $a->id === $bank->id ? $balance : 0])->all(),
+            CashAccount::query()->where('is_active', true)->get()->map(fn (CashAccount $a) => $this->statement($a->id, $a->id === $bank->id ? $balance : 0))->all(),
             $note, $this->s->admin->id);
     }
 

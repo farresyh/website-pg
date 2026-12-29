@@ -46,10 +46,10 @@ class AccountingEvidenceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->proveBankStatements(2026, 9);
-        $this->proveBankStatements(2026, 10);
         Storage::fake(config('filesystems.accounting_disk'));
         Storage::fake(config('filesystems.wallet_receipts_disk'));
+        $this->proveBankStatements(2026, 9);
+        $this->proveBankStatements(2026, 10);
         Carbon::setTestNow('2026-11-05 10:00:00');
         $this->admin = AdminUser::factory()->create();
         $this->operations = BudgetEnvelope::query()->firstOrCreate(['name' => 'Operations']);

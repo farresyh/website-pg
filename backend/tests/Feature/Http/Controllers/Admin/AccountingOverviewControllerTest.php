@@ -12,6 +12,7 @@ use App\Services\Accounting\MonthCloseService;
 use App\Services\Voucher\MarketingVoucherCost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
@@ -34,6 +35,7 @@ class AccountingOverviewControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake(config('filesystems.accounting_disk'));
         $this->proveBankStatements(2026, 9);
         $this->proveBankStatements(2026, 10);
         $this->proveBankStatements(2026, 11);
@@ -53,7 +55,7 @@ class AccountingOverviewControllerTest extends TestCase
 
     private function close(int $month, int $allocate, int $cash): void
     {
-        app(MonthCloseService::class)->close(2026, $month, $allocate === 0 ? [] : [['budget_envelope_id' => $this->capital->id, 'amount_sen' => $allocate]], [['cash_account_id' => CashAccount::query()->value('id'), 'balance_sen' => $cash]], 'test', $this->admin->id);
+        app(MonthCloseService::class)->close(2026, $month, $allocate === 0 ? [] : [['budget_envelope_id' => $this->capital->id, 'amount_sen' => $allocate]], [$this->statement(CashAccount::query()->value('id'), $cash)], 'test', $this->admin->id);
     }
 
     /** September–November closed, December open with one order so far. */
