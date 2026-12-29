@@ -75,7 +75,7 @@ final class MonthCloseService
         $expenses = $this->summary->envelopeExpensesByCategory($year, $month);
         // ADR-083 2026-11-25 addendum, decision 5: listed for a closed month too, where late proof is still welcome.
         $proofGaps = $this->evidence->gapsFor($year, $month);
-        $afterProfit = array_sum($expenses) + $lines['kol_fees_accrued_sen'] + $lines['clip_fees_accrued_sen'];
+        $net = MonthlyAccountingSummaryService::netProfit($lines);
 
         return [
             'period' => sprintf('%04d-%02d', $year, $month),
@@ -103,8 +103,8 @@ final class MonthCloseService
             // ADR-148 S17: PekanClip credits are an advertising cost of their month, like KOL fees.
             'clip_fees_accrued_sen' => $lines['clip_fees_accrued_sen'],
             // W9: the one total of costs after operating profit, so the panel shows it rather than adding its own.
-            'expenses_after_profit_sen' => $afterProfit,
-            'net_sen' => $lines['operating_profit_sen'] - $afterProfit,
+            'expenses_after_profit_sen' => $lines['operating_profit_sen'] - $net,
+            'net_sen' => $net,
             'position' => $position = $close?->equation ?? $this->position->asOf($year, $month, $allocate),
             // ADR-083 2026-12-29 addendum, decision 2: the part of the gap that is new is what reaches the profit and loss.
             'previous_gap_sen' => $this->previousGapSen($year, $month),

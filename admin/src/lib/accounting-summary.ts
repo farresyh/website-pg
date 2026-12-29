@@ -118,7 +118,7 @@ export interface MonthClose {
   kol_fees_accrued_sen: number;
   /** ADR-148 S17: PekanClip clip fees in their month (credits net of reversals). */
   clip_fees_accrued_sen: number;
-  /** W9: envelope expenses + KOL accrued + clip accrued, the one total `net_sen` subtracts. */
+  /** Envelope expenses, marketing vouchers net of returns, KOL and clip fees accrued: the one total `net_sen` subtracts. */
   expenses_after_profit_sen: number;
   net_sen: number;
   /** The gap the previous close carries. Only the change from it reaches the profit and loss (ADR-083 2026-12-29 addendum, decision 2). */
@@ -241,6 +241,8 @@ export interface AccountingOverview {
   days_in_month: number;
   revenue_sen: number | null;
   operating_profit_sen: number | null;
+  /** Operating profit less what the envelopes bore: the Monthly Summary's "After envelope spending". */
+  net_sen: number;
   /** The closed month before, only when this month is closed too (decision 6). */
   previous: OverviewTrendMonth | null;
   trend: OverviewTrendMonth[];

@@ -89,7 +89,7 @@ export default function AccountingOverviewPage() {
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <KpiCard lead label="Revenue" value={rmAccounting(data.revenue_sen ?? 0)} sub={scope ?? "Orders delivered + membership"} change={changeOf(data.revenue_sen, data.previous?.revenue_sen)} previousLabel={previousLabel} />
-            <KpiCard lead label="Operating profit" value={rmAccounting(data.operating_profit_sen ?? 0)} sub={margin ? `${margin} · what the close shares out` : "What the close shares out"} change={changeOf(data.operating_profit_sen, data.previous?.operating_profit_sen)} previousLabel={previousLabel} />
+            <KpiCard lead label="Operating profit" value={rmAccounting(data.operating_profit_sen ?? 0)} sub={`${margin ? `${margin} · what` : "What"} the close shares out. After envelope spending: ${rmAccounting(data.net_sen)}`} change={changeOf(data.operating_profit_sen, data.previous?.operating_profit_sen)} previousLabel={previousLabel} />
             <KpiCard
               label="Money the company holds"
               value={data.position ? rmAccounting(data.position.holds_sen) : "—"}
