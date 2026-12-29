@@ -66,13 +66,8 @@ final class MarketingVoucherCost extends VoucherCost
     {
         $end = Carbon::create($year, $month, 1, 0, 0, 0, MalaysiaTime::TIMEZONE)->addMonthNoOverflow()->utc();
 
-        $uncharged = Voucher::query()->marketing()
-            ->where('created_at', '<', $end)
-            ->whereDoesntHave('mergesAsTarget')
-            ->whereDoesntHave('envelopePostings')
-            ->pluck('code');
-        if ($uncharged->isNotEmpty()) {
-            return 'Charge the marketing voucher'.($uncharged->count() > 1 ? 's' : '').' '.$uncharged->implode(', ').' to an envelope first (php artisan app:charge-marketing-vouchers).';
+        if (($uncharged = $this->unchargedBefore($end)) !== null) {
+            return $uncharged;
         }
 
         $unreturned = $this->withoutCloseOut($this->vouchers())
@@ -85,6 +80,19 @@ final class MarketingVoucherCost extends VoucherCost
 
         return $unreturned->isEmpty() ? null
             : 'Return the unspent part of the expired marketing voucher'.($unreturned->count() > 1 ? 's' : '').' '.$unreturned->implode(', ').' first (php artisan app:return-expired-vouchers).';
+    }
+
+    /** Why the marketing vouchers issued before `$end` can't be settled in the books, or null. Reads only. */
+    public function unchargedBefore(Carbon $end): ?string
+    {
+        $uncharged = Voucher::query()->marketing()
+            ->where('created_at', '<', $end)
+            ->whereDoesntHave('mergesAsTarget')
+            ->whereDoesntHave('envelopePostings')
+            ->pluck('code');
+
+        return $uncharged->isEmpty() ? null
+            : 'Charge the marketing voucher'.($uncharged->count() > 1 ? 's' : '').' '.$uncharged->implode(', ').' to an envelope first (php artisan app:charge-marketing-vouchers).';
     }
 
     /**

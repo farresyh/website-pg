@@ -38,12 +38,14 @@ import { OptionSelect } from "@/components/ui/option-select";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
+import { todayInKL } from "@/lib/date-range";
 import {
   getTransactionRegister,
   exportTransactionRegister,
   type TransactionRegisterRow,
   type TransactionRegisterFilters,
 } from "@/lib/transaction-register";
+import { waitingText } from "@/lib/accounting-task";
 import type { Paginated } from "@/lib/payment-settlements";
 
 const typeSeverity: Record<TransactionRegisterRow["type"], "info" | "success" | "warn" | "secondary"> = {
@@ -102,8 +104,10 @@ export default function TransactionRegisterPage() {
   const [page, setPage] = useState<Paginated<TransactionRegisterRow> | null>(null);
   const [pageNo, setPageNo] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const [filters, setFilters] = useState<TransactionRegisterFilters>({});
+  // One month first: every page is built from all the rows in the range. Clear From to read it all.
+  const [filters, setFilters] = useState<TransactionRegisterFilters>(() => ({ from: `${todayInKL().slice(0, 7)}-01` }));
   const [exporting, setExporting] = useState(false);
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   function refresh(f: TransactionRegisterFilters, p: number) {
     return getTransactionRegister({ ...f, page: p })
@@ -117,7 +121,7 @@ export default function TransactionRegisterPage() {
       router.replace("/login");
       return;
     }
-    refresh({}, 1);
+    refresh(filters, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -138,11 +142,12 @@ export default function TransactionRegisterPage() {
     setExporting(true);
     setError(null);
     try {
-      await exportTransactionRegister(filters);
+      await exportTransactionRegister(filters, { onWait: (task) => setWaiting(waitingText(task)) });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Export failed.");
     } finally {
       setExporting(false);
+      setWaiting(null);
     }
   }
 
@@ -165,9 +170,10 @@ export default function TransactionRegisterPage() {
           </Button>
         }
       >
-        Every money-moving event (paid orders, supplier top-ups, supplier refunds, corrections and compensation vouchers)
-        in one place. What the year-end accountant works from.
+        Sales, supplier top-ups and refunds, membership, wallet and payout money, corrections and compensation vouchers.
+        Expenses, director loans and share capital are in the Envelope Ledger; the accountant needs both.
       </PageHeader>
+      {waiting && <p role="status" className="mb-4 rounded-lg bg-info-surface px-4 py-3 text-theme-sm text-info-ink">{waiting} Keep this page open for the download.</p>}
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
         <div>

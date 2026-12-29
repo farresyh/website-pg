@@ -32,6 +32,8 @@ class SupplierTransfer extends Model
         'effective_rate',
         'receipt_path',
         'reference_no',
+        'idempotency_key',
+        'duplicate_reason',
         'voided_at',
         'void_reason',
         'created_by',

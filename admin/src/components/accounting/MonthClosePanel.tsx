@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tag } from "@/components/ui/tag";
 import { ApiError } from "@/lib/api-client";
+import { waitingText } from "@/lib/accounting-task";
 import { notify } from "@/components/ui/toast";
 import { rmAccounting as formatRm } from "@/components/accounting/summaryLines";
 import { closeMonth, createCashAccount, reopenMonthClose, updateCashAccount, type MonthClose, type MonthEndPack } from "@/lib/accounting-summary";
@@ -48,6 +49,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
   const [reopenReason, setReopenReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   async function run(action: () => Promise<unknown>, success?: string) {
     setBusy(true);
@@ -67,7 +69,8 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
   const cashSen = close ? close.cash_balances.reduce((s, b) => s + b.balance_sen, 0) : sumSen(balances);
   // While the bank balances are typed this is a preview; a closed month shows its stored gap.
   const gap = close ? close.gap_sen : cashGapSen(data.position, cashSen);
-  const gapOk = Math.abs(gap) <= 100;
+  const newGap = gap - data.previous_gap_sen;
+  const gapOk = Math.abs(gap) <= 100 && Math.abs(newGap) <= 100;
   const gaps = data.proof_gaps.length;
   const allBalancesTyped = data.cash_accounts.every((a) => (balances[a.id] ?? "").trim() !== "");
 
@@ -82,11 +85,23 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
       setError("Enter every amount as RM, e.g. 120.50 (a loss allocation can be negative).");
       return;
     }
-    void run(() => closeMonth({ year, month, lines, cash_balances: cash, gap_note: gapNote.trim() || null }), "Month closed");
+    if (data.figures_key === null) return;
+    const values = { year, month, lines, cash_balances: cash, gap_note: gapNote.trim() || null, figures_key: data.figures_key };
+    void run(
+      () =>
+        closeMonth(values, { onWait: (task) => setWaiting(waitingText(task)) })
+          .catch(async (err: unknown) => {
+            // Refused figures are read again; what was typed stays.
+            void onChanged();
+            throw err;
+          })
+          .finally(() => setWaiting(null)),
+      "Month closed",
+    );
   }
 
   const proofStep = (
-    <Step n={1} title="Proof for every money record" sub="A receipt or a written reason for each transfer and payout." status={gaps === 0 ? done("Done") : todo(`${gaps} missing`)} open={gaps > 0}>
+    <Step n={1} title="Proof for every money record" sub="A receipt or a written reason for each transfer and payout, and the month's statement for each cash account." status={gaps === 0 ? done("Done") : todo(`${gaps} missing`)} open={gaps > 0}>
       {gaps === 0 ? <p className="text-theme-sm text-ink-muted">Every money record this month has its proof.</p> : <ProofGapsList gaps={data.proof_gaps} onAdded={onChanged} />}
     </Step>
   );
@@ -106,6 +121,9 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
       </div>
 
       {error && <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>}
+      {data.last_close_error && !busy && (
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-theme-sm text-danger-ink">The last try to close this month did not go through: {data.last_close_error}</p>
+      )}
       {data.prior_adjustment_sen !== 0 && (
         <p className="rounded-lg bg-info-surface px-3 py-2 text-theme-sm text-info-ink">
           Prior-month adjustment: <span className="tabular-nums">{formatRm(data.prior_adjustment_sen)}</span>. An earlier closed month&apos;s figure has moved since its close, so this close carries the difference.
@@ -145,6 +163,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
           </Step>
           <Step n={4} title="Do the records agree?" sub="What the company holds against what it owes or has set aside. Near zero means they agree." status={gapOk ? done("Agrees") : todo(`${formatRm(gap)} gap`)}>
             <CashEquationTable position={data.position} assetLabels={data.asset_labels} cashAccountsSen={cashSen} />
+            <NewGap newGap={newGap} previous={data.previous_gap_sen} />
             {close.gap_note && <p className="mt-3 text-theme-sm text-ink-muted">Gap note: {close.gap_note}</p>}
           </Step>
           <Step n={5} title="Pack for the accountant" sub="Summary, register, ledgers, settlements, supplier balances, director accounts, KOL statements and every proof, in one ZIP." status={packStatus(close.pack)} open={close.pack?.status !== "ready"}>
@@ -233,19 +252,32 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
 
           <Step n={4} title="Do the records agree?" sub="What the company holds against what it owes or has set aside. Near zero means they agree." status={!allBalancesTyped ? todo("After step 2") : gapOk ? done("Agrees") : todo(`${formatRm(gap)} gap`)} open>
             <CashEquationTable position={data.position} assetLabels={data.asset_labels} cashAccountsSen={cashSen} />
+            {allBalancesTyped && <NewGap newGap={newGap} previous={data.previous_gap_sen} />}
             <div className="mt-4">
-              <Label htmlFor="gap_note">Gap note {gapOk ? "(optional)" : "(required — the gap is above RM1)"}</Label>
+              <Label htmlFor="gap_note">Gap note {gapOk ? "(optional)" : "(required: the gap, or its change since the last close, is above RM1)"}</Label>
               <Textarea id="gap_note" value={gapNote} onChange={(e) => setGapNote(e.target.value)} rows={2} placeholder="e.g. RM20 transfer to Digiflazz left the bank on 30 Sep, credited 1 Oct" />
             </div>
           </Step>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3">
-            <p className="text-theme-sm text-ink-muted">Step 5, the pack for the accountant, is built after the close.</p>
+            <p role="status" className="text-theme-sm text-ink-muted">
+              {waiting ? `${waiting} You can leave this page and come back.` : "Step 5, the pack for the accountant, is built after the close."}
+            </p>
             <Button type="submit" disabled={busy}>{busy ? "Closing…" : `Close ${data.label}`}</Button>
           </div>
         </form>
       )}
     </section>
+  );
+}
+
+/** The gap itself carries over; only its change since the last close reaches this month's profit and loss. */
+function NewGap({ newGap, previous }: { newGap: number; previous: number }) {
+  if (newGap === 0) return previous === 0 ? null : <p className="mt-3 text-theme-sm text-ink-muted">All of this gap was carried from the last close ({formatRm(previous)}). Nothing new goes into the profit and loss.</p>;
+  return (
+    <p className={`mt-3 text-theme-sm ${Math.abs(newGap) > 100 ? "text-warning-ink" : "text-ink-muted"}`}>
+      The gap moved by {formatRm(newGap)} since the last close ({formatRm(previous)}). The accountant&apos;s profit and loss takes that change as a reconciliation difference, so find its cause first.
+    </p>
   );
 }
 

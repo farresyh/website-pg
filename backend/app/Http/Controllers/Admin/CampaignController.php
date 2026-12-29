@@ -11,12 +11,14 @@ use App\Http\Requests\Campaign\UpdateCampaignFeeRequest;
 use App\Http\Requests\Campaign\UpdateCampaignRequest;
 use App\Http\Requests\Campaign\UpdateCampaignSettingsRequest;
 use App\Http\Requests\Campaign\UpdatePromoCodeRequest;
+use App\Models\AccountingTask;
 use App\Models\Affiliate;
 use App\Models\Campaign;
 use App\Models\CampaignFee;
 use App\Models\CampaignMonthStatement;
 use App\Models\PlatformSettings;
 use App\Models\PromoCode;
+use App\Services\Accounting\AccountingTaskService;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\CampaignStatementPdf;
@@ -114,7 +116,10 @@ class CampaignController extends Controller
                 'this_month' => collect($this->fees->monthFigures($campaign, $month))->only(['sales_sen', 'share_sen', 'limited_by', 'payable_sen']),
             ],
             // V30: one per closed month; a voided one was replaced by a re-close and stays for audit.
-            'statements' => CampaignMonthStatement::query()->where('campaign_id', $campaign->id)->orderByDesc('period_month')->orderByDesc('id')->get()
+            'statements' => CampaignMonthStatement::query()->where('campaign_id', $campaign->id)
+                ->get(['id', 'period_month', 'sales_sen', 'share_sen', 'payable_sen', 'limited_by', 'voided_at', DB::raw((DB::connection()->getDriverName() === 'sqlite' ? 'json_array_length' : 'JSON_LENGTH').'(`lines`) as orders')])
+                // Sorted here: MySQL sorts the whole `lines` along and a big KOL's runs out of sort memory (1038).
+                ->sortByDesc(fn (CampaignMonthStatement $s) => [$s->period_month->format('Y-m'), $s->id])->values()
                 ->map(fn (CampaignMonthStatement $s) => [
                     'id' => $s->id,
                     'month' => $s->period_month->format('Y-m'),
@@ -122,7 +127,7 @@ class CampaignController extends Controller
                     'share_sen' => $s->share_sen,
                     'payable_sen' => $s->payable_sen,
                     'limited_by' => $s->limited_by,
-                    'orders' => count($s->lines),
+                    'orders' => (int) $s->getAttribute('orders'),
                     'voided' => $s->voided_at !== null,
                 ]),
             'codes' => $campaign->promoCodes->map(fn (PromoCode $p) => [
@@ -183,8 +188,12 @@ class CampaignController extends Controller
     }
 
     /** ADR-118 V30 (Q13–Q15): the Sales Statement PDF of a closed month, rendered from the frozen row. */
-    public function statementPdf(CampaignMonthStatement $statement): Response
+    public function statementPdf(Request $request, CampaignMonthStatement $statement, AccountingTaskService $tasks): Response|JsonResponse
     {
+        // ADR-083 2026-12-29 addendum, decision 15: a very long one is drawn in the background.
+        if (count($statement->lines) > config('accounting.request_limits.statement_lines')) {
+            return AccountingTaskController::accepted($tasks->request(AccountingTask::STATEMENT, ['statement_id' => $statement->id], $request->user()->id));
+        }
         $pdf = CampaignStatementPdf::render($statement);
 
         return response($pdf['bytes'], 200, [

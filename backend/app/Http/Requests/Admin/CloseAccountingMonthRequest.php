@@ -32,6 +32,14 @@ class CloseAccountingMonthRequest extends FormRequest
             'cash_balances.*.cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
             'cash_balances.*.balance_sen' => ['required', 'integer', 'between:-1000000000,1000000000'],
             'gap_note' => ['nullable', 'string', 'max:2000'],
+            // ADR-083 2026-12-29 addendum, decision 16: the figures the admin was shown, compared at the close and never used as figures.
+            'figures_key' => ['required', 'string', 'size:40'],
         ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['figures_key.*' => 'Reload the page and check the figures again before closing.'];
     }
 }

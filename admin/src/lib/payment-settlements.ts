@@ -90,7 +90,9 @@ export interface SettlementIngestResult {
   newly_unmatched_count: number;
   already_reconciled_skipped_count: number;
   unmatched_transaction_ids: string[];
+  /** The first of them; `paid_but_not_settled_total` counts all. */
   paid_but_not_settled: PaidButNotSettledRow[];
+  paid_but_not_settled_total: number;
 }
 
 /** ADR-022 2026-12-05 review, decisions 1 and 7: one tab per gateway; `upload` tabs take a file, `sync` tabs are read from the gateway. */
@@ -112,7 +114,7 @@ export function listPaymentSettlements(gateway: string, page = 1, status?: Payme
   >(`/api/accounting/settlements?gateway=${encodeURIComponent(gateway)}&page=${page}${status ? `&status=${status}` : ""}`);
 }
 
-export function getPaymentSettlement(id: number, transactionsPage = 1) {
+export function getPaymentSettlement(id: number, transactionsPage = 1, waitingPage = 1) {
   return apiFetch<{
     settlement: PaymentSettlement;
     /** ADR-022 2026-12-05 review, decision 7: the gateway's name for people. */
@@ -120,10 +122,13 @@ export function getPaymentSettlement(id: number, transactionsPage = 1) {
     /** ADR-022 2026-12-10 addendum: `sync` payouts are read from the gateway, so there is no file to attach. */
     settlement_source: SettlementGateway["settlement_source"];
     transactions: Paginated<SettledTransaction>;
+    /** One page of them (`waitingPage`). */
     paid_but_not_settled: PaidButNotSettledRow[];
+    paid_but_not_settled_total: number;
+    paid_but_not_settled_last_page: number;
     /** ADR-135 decision 12: ids of this settlement's transactions whose record here is not paid, worked out live. */
     settled_but_unpaid: number[];
-  }>(`/api/accounting/settlements/${id}?page=${transactionsPage}`);
+  }>(`/api/accounting/settlements/${id}?page=${transactionsPage}&waiting_page=${waitingPage}`);
 }
 
 /** ADR-135 decision 13: what Re-check with CHIP did. `applied`, `flagged_for_review` and `already_paid` mean the record is paid now. */

@@ -68,8 +68,8 @@ class MovingAveragePoolTest extends TestCase
 
         $pool = $this->pool();
 
-        $this->assertSame(-11333, $pool->costs[$a->id]);   // 17000 × 100 ÷ 150
-        $this->assertSame(-5667, $pool->costs[$b->id]);    // the rest: the pool is empty
+        $this->assertSame(-11333, $pool->costOf($a));   // 17000 × 100 ÷ 150
+        $this->assertSame(-5667, $pool->costOf($b));    // the rest: the pool is empty
         $this->assertSame(0, $pool->sen);
         $this->assertSame(10000 + 12000, 5000 + 11333 + 5667 + $pool->sen);
     }
@@ -79,7 +79,7 @@ class MovingAveragePoolTest extends TestCase
         $this->row('-150', 'order', 2, '2026-10-10 10:00:00');
         $late = $this->row('-10', 'order', 3, '2026-10-12 10:00:00');
 
-        $this->assertSame(-1133, $this->pool()->costs[$late->id]);   // 10 × 113.33 sen
+        $this->assertSame(-1133, $this->pool()->costOf($late));   // 10 × 113.33 sen
     }
 
     /** The opening is September's close value, and the pool at a month end sees only what happened before it. */
@@ -109,8 +109,8 @@ class MovingAveragePoolTest extends TestCase
 
         $pool = $this->pool();
 
-        $this->assertSame(-1700, $pool->costs[$adjustment->id]);  // 15 × 113.33
-        $this->assertSame(-11333, $pool->costs[$drawdown->id]);   // still 113.33 a unit
+        $this->assertSame(-1700, $pool->costOf($adjustment));  // 15 × 113.33
+        $this->assertSame(-11333, $pool->costOf($drawdown));   // still 113.33 a unit
     }
 
     /** October's COGS is the pool's cost, not the cumulative average's (RM220 ÷ 200 = RM1.10 a unit: RM110). */

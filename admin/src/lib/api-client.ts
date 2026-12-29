@@ -54,6 +54,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The first message a 422 gives for one field, or null. */
+export function fieldError(err: unknown, field: string): string | null {
+  if (!(err instanceof ApiError) || err.status !== 422) return null;
+  const errors = err.payload?.errors as Record<string, string[] | undefined> | undefined;
+  return errors?.[field]?.[0] ?? null;
+}
+
 let csrfToken: string | null = null;
 
 async function getCsrfToken(refresh = false): Promise<string> {
@@ -182,8 +189,12 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
  * can't be used.
  */
 export async function apiDownload(path: string, filename: string): Promise<void> {
-  const response = await apiRequest(path);
-  const url = URL.createObjectURL(await response.blob());
+  saveBlob(await (await apiRequest(path)).blob(), filename);
+}
+
+/** Hands a file already fetched to the browser. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

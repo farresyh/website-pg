@@ -22,6 +22,7 @@ use App\Services\Accounting\MonthCloseService;
 use App\Services\Accounting\MonthEndPackService;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Backup\BackupFailureAlerter;
+use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\PaymentStatus;
@@ -30,7 +31,11 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Mockery;
+use RuntimeException;
+use Tests\Concerns\ProvesBankStatements;
+use Tests\Concerns\ReadsPdfText;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -41,6 +46,8 @@ use ZipArchive;
  */
 class MonthEndPackTest extends TestCase
 {
+    use ProvesBankStatements;
+    use ReadsPdfText;
     use RefreshDatabase;
 
     private AdminUser $admin;
@@ -50,6 +57,7 @@ class MonthEndPackTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 9);
         Storage::fake(config('filesystems.accounting_disk'));
         Storage::fake(config('filesystems.wallet_receipts_disk'));
         Carbon::setTestNow('2026-10-05 10:00:00');
@@ -179,6 +187,39 @@ class MonthEndPackTest extends TestCase
         $this->assertSame(['11-affiliate-commission-statements/commission-statement-acme-store-2026-09.pdf'], $statements);
         $this->assertStringStartsWith('%PDF', $files[$statements[0]]);
         $this->assertStringContainsString('11-affiliate-commission-statements/', $files['INDEX.csv']);
+    }
+
+    /** ADR-083 2026-12-29 addendum, decision 13: one ZIP entry replaces another of the same name, and Windows and macOS ignore case. */
+    public function test_partners_with_one_name_each_keep_their_statement(): void
+    {
+        $this->september();
+        $campaigns = array_map(fn (string $name, int $fee) => app(CampaignFeeSchedule::class)->createCampaign($name, $fee, '2026-09', null, $this->admin->id, 0, null), ['Ali & Co', 'ALI co', 'Ali & Co'], [10_100, 10_200, 10_300]);
+        $this->closeSeptember();
+
+        $files = $this->unzip(MonthEndPack::query()->sole());
+
+        $index = array_column(array_map('str_getcsv', array_filter(explode("\n", $files['INDEX.csv']))), 1, 0);
+        $statements = array_filter($files, fn (string $n) => str_starts_with($n, '09-kol-sales-statements/'), ARRAY_FILTER_USE_KEY);
+        $this->assertSame(['statement-ali-co-2026-09.pdf', 'statement-ali-co-2026-09-2.pdf', 'statement-ali-co-2026-09-3.pdf'], array_map('basename', array_keys($statements)));
+        foreach (array_keys($statements) as $i => $name) {
+            $this->assertContains(['RM 101.00', 'RM 102.00', 'RM 103.00'][$i], self::pdfText($files[$name]));
+            $this->assertStringContainsString("(campaign #{$campaigns[$i]->id})", $index[$name]);
+        }
+        $this->assertCount(count($files), array_unique(array_map('strtolower', array_keys($files))));
+    }
+
+    public function test_a_failed_build_leaves_no_file_behind(): void
+    {
+        $this->september();
+        $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->once();
+        View::composer('accounting.month-end-pack-checklist', fn () => throw new RuntimeException('the last file failed'));
+        $files = fn () => array_values(array_filter(scandir(sys_get_temp_dir()), fn (string $f) => preg_match('/^(pack-|csv-|month-end)/', $f) === 1));
+        $before = $files();
+
+        $this->closeSeptember();
+
+        $this->assertSame(MonthEndPack::FAILED, MonthEndPack::query()->sole()->status);
+        $this->assertSame($before, $files());
     }
 
     /** ADR-152 decision 7: a statement whose closing balance is not the frozen affiliate earnings line is a bug. */

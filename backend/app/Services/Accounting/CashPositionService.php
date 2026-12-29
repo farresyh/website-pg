@@ -21,9 +21,10 @@ use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Rebate\RebateLiability;
 use App\Services\Withdrawal\WithdrawalStatus;
-use App\Support\MalaysiaTime;
+use App\Support\Keyset;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 /**
  * ADR-083 2026-10-10 addendum, decision 13 — "where is the money", as of
@@ -73,7 +74,8 @@ final class CashPositionService
      */
     public function asOf(int $year, int $month, int $pendingAllocationSen = 0): array
     {
-        return $this->lines($year, $month, $pendingAllocationSen)['position'];
+        // Added up as they are read: only a close and its pack keep the rows (2026-12-29 addendum, decision 12).
+        return $this->position(array_map(self::total(...), $this->sources($year, $month, $pendingAllocationSen)), $year, $month, $pendingAllocationSen);
     }
 
     /**
@@ -84,12 +86,21 @@ final class CashPositionService
      */
     public function lines(int $year, int $month, int $pendingAllocationSen = 0): array
     {
+        $lines = array_map(fn (iterable $rows) => is_array($rows) ? $rows : iterator_to_array($rows, false), $this->sources($year, $month, $pendingAllocationSen));
+
+        return ['position' => $this->position(array_map(self::total(...), $lines), $year, $month, $pendingAllocationSen), 'lines' => $lines];
+    }
+
+    /**
+     * Where each figure's rows come from. A set with a row per payment or
+     * order is read as it is walked.
+     *
+     * @return array<string, iterable<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>>
+     */
+    private function sources(int $year, int $month, int $pendingAllocationSen): array
+    {
         [, $toExclusive] = MonthlyAccountingSummaryService::monthBounds($year, $month);
-        $lastDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->subDay()->toDateString();
-        $unsettled = [];
-        foreach ($this->gateways->keys() as $gateway) {
-            $unsettled[$gateway] = $this->settlements->paidButNotSettledBefore($toExclusive, $gateway);
-        }
+        $lastDay = self::lastDay($year, $month);
         $suppliers = $this->supplierLines($toExclusive, $lastDay);
         $envelopes = $this->envelopeLines($lastDay);
 
@@ -97,12 +108,14 @@ final class CashPositionService
             $envelopes[] = AccountingLine::make('Profit allocation of this close (not posted yet)', null, $pendingAllocationSen);
         }
 
-        $lines = ['supplier_prepaid_sen' => $suppliers['prepaid']];
-        foreach ($unsettled as $gateway => $payments) {
+        $sources = ['supplier_prepaid_sen' => $suppliers['prepaid']];
+        foreach ($this->gateways->keys() as $gateway) {
             // Each payment less the processing fee its customer paid: what the books assume the gateway takes until its settlement lands (was a flat RM1 estimate).
-            $lines[self::unsettledKey($gateway)] = array_map(fn (array $p) => AccountingLine::make($p['reference'], $p['reference'], $p['amount_sen'] - $p['fee_sen'], ['gross_sen' => $p['amount_sen'], 'fee_sen' => $p['fee_sen']]), $payments);
+            $sources[self::unsettledKey($gateway)] = $this->settlements->paidButNotSettledBefore($toExclusive, $gateway)
+                ->map(fn (array $p) => AccountingLine::make($p['reference'], $p['reference'], $p['amount_sen'] - $p['fee_sen'], ['gross_sen' => $p['amount_sen'], 'fee_sen' => $p['fee_sen']]));
         }
-        $lines += [
+
+        return $sources + [
             'envelopes_sen' => $envelopes,
             'reseller_wallets_sen' => $this->ledgerLines(LedgerOwnerType::ResellerWallet, $toExclusive),
             'affiliate_earnings_sen' => $this->ledgerLines(LedgerOwnerType::Affiliate, $toExclusive),
@@ -115,21 +128,44 @@ final class CashPositionService
             // ADR-139 decision 21: rebate earned but neither claimed nor expired. A month closed before this key existed reads it as 0.
             'reseller_rebates_payable_sen' => $this->rebates->payableLines($toExclusive),
         ];
+    }
 
-        $sum = fn (string $key) => AccountingLine::sum($lines[$key]);
-        $assetKeys = ['supplier_prepaid_sen', ...array_map(self::unsettledKey(...), array_keys($unsettled))];
+    /** @return array{0: int, 1: int} what the rows add up to, and how many there are */
+    private static function total(iterable $rows): array
+    {
+        [$sen, $count] = [0, 0];
+        foreach ($rows as $row) {
+            $sen += $row['amount_sen'];
+            $count++;
+        }
+
+        return [$sen, $count];
+    }
+
+    /**
+     * @param  array<string, array{0: int, 1: int}>  $totals  total() of every source
+     * @return array{assets: array<string, int>, claims: array<string, int>, envelope_identity_sen: int, chip_unsettled_count: int, unsettled_counts: array<string, int>}
+     */
+    private function position(array $totals, int $year, int $month, int $pendingAllocationSen): array
+    {
+        $sum = fn (string $key) => $totals[$key][0];
+        $gateways = $this->gateways->keys();
+        $assetKeys = ['supplier_prepaid_sen', ...array_map(self::unsettledKey(...), $gateways)];
+        $counts = array_combine($gateways, array_map(fn (string $gateway) => $totals[self::unsettledKey($gateway)][1], $gateways));
 
         return [
-            'position' => [
-                'assets' => array_combine($assetKeys, array_map($sum, $assetKeys)),
-                'claims' => array_combine(self::CLAIM_KEYS, array_map($sum, self::CLAIM_KEYS)),
-                'envelope_identity_sen' => $this->envelopeIdentity($lastDay) + $pendingAllocationSen,
-                // Frozen in every close since ADR-083's 2026-10-10 addendum; `unsettled_counts` has every gateway's.
-                'chip_unsettled_count' => count($unsettled[ChipGateway::KEY] ?? []),
-                'unsettled_counts' => array_map('count', $unsettled),
-            ],
-            'lines' => $lines,
+            'assets' => array_combine($assetKeys, array_map($sum, $assetKeys)),
+            'claims' => array_combine(self::CLAIM_KEYS, array_map($sum, self::CLAIM_KEYS)),
+            'envelope_identity_sen' => $this->envelopeIdentity(self::lastDay($year, $month)) + $pendingAllocationSen,
+            // Frozen in every close since ADR-083's 2026-10-10 addendum; `unsettled_counts` has every gateway's.
+            'chip_unsettled_count' => $counts[ChipGateway::KEY] ?? 0,
+            'unsettled_counts' => $counts,
         ];
+    }
+
+    private static function lastDay(int $year, int $month): string
+    {
+        return Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
     }
 
     /** @param array{assets: array<string, int>, claims: array<string, int>} $position */
@@ -165,7 +201,9 @@ final class CashPositionService
     {
         return (int) BudgetEnvelopePosting::query()
             ->whereDate('transaction_date', '<=', $lastDay)
-            ->get(['type', 'amount_sen'])
+            ->groupBy('type')
+            ->selectRaw('type, SUM(amount_sen) as amount_sen')
+            ->get()
             ->sum(fn (BudgetEnvelopePosting $p) => match ($p->type) {
                 // ADR-153: signed already — a charge is negative, a return positive.
                 EnvelopePostingType::Funding, EnvelopePostingType::ProfitAllocation, EnvelopePostingType::MarketingVoucher => $p->amount_sen,
@@ -285,14 +323,14 @@ final class CashPositionService
      * expired voucher is breakage, no longer a claim; a merged-away source
      * lives on in its merge target.
      */
-    private function vouchersOutstanding(Carbon $toExclusive): array
+    private function vouchersOutstanding(Carbon $toExclusive): LazyCollection
     {
         return Voucher::query()
             ->outstandingAt($toExclusive)
-            ->get()
+            ->lazyById()
             ->map(fn (Voucher $voucher) => AccountingLine::make($voucher->code, "voucher:{$voucher->id}", $voucher->owedAt($toExclusive), ['customer_email' => $voucher->customer_email]))
             ->filter(fn (array $l) => $l['amount_sen'] !== 0)
-            ->values()->all();
+            ->values();
     }
 
     /**
@@ -301,21 +339,20 @@ final class CashPositionService
      * or wallet balance spent on it moved into this claim when it was
      * spent). A partial delivery stays here until it is compensated.
      */
-    private function ordersUndelivered(Carbon $toExclusive): array
+    private function ordersUndelivered(Carbon $toExclusive): LazyCollection
     {
         $orders = Order::query()
             ->where('is_test', false)
             ->where('payment_status', PaymentStatus::Paid->value)
             ->where('paid_at', '<', $toExclusive)
             ->where(fn ($q) => $q->whereNull('recognised_at')->orWhere('recognised_at', '>=', $toExclusive))
-            ->with(['voucher', 'voucherRedemption', 'walletRefunds'])
-            ->get();
+            ->select(['id', 'order_number', 'selling_price', 'delivery_status', 'wallet_reseller_id', 'paid_at']);
 
-        return $orders
+        return Keyset::lazy($orders, 'paid_at', fn ($batch) => $batch->load(['voucher', 'voucherRedemption', 'walletRefunds']))
             ->reject(fn (Order $o) => ($o->voucher !== null && $o->voucher->created_at < $toExclusive)
                 || ($o->voucherRedemption?->status === 'restored' && $o->voucherRedemption->restored_at < $toExclusive)
                 || (($refund = $o->walletRefundLedgerEntry()) !== null && $refund->created_at < $toExclusive))
             ->map(fn (Order $o) => AccountingLine::make($o->order_number, "order:{$o->id}", (int) $o->selling_price, ['delivery_status' => $o->delivery_status?->value ?? $o->delivery_status]))
-            ->values()->all();
+            ->values();
     }
 }

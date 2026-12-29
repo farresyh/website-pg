@@ -13,6 +13,7 @@ use App\Services\Voucher\MarketingVoucherCost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -23,6 +24,7 @@ use Tests\TestCase;
  */
 class AccountingOverviewControllerTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private AdminUser $admin;
@@ -32,6 +34,9 @@ class AccountingOverviewControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 9);
+        $this->proveBankStatements(2026, 10);
+        $this->proveBankStatements(2026, 11);
         $this->travelTo(Carbon::create(2026, 12, 10, 12, 0, 0, 'Asia/Kuala_Lumpur'));
         $this->admin = AdminUser::factory()->superAdmin()->create();
         $this->capital = BudgetEnvelope::query()->firstOrCreate(['name' => 'Capital Rolling']);
@@ -126,7 +131,7 @@ class AccountingOverviewControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('settlements.chip.matched', 2)
             ->assertJsonPath('settlements.chip.variance', 1)
-            ->assertJsonPath('settlements.chip.pending', 0)
+            ->assertJsonPath('settlements.chip.unrecorded_payouts', 0)
             ->assertJsonPath('settlements.chip.latest_to', '2026-11-05');
     }
 

@@ -487,7 +487,7 @@ final class ReportService
         $profitByOrder = LedgerEntry::query()
             ->where('type', 'order_profit')
             ->where('reference_type', 'order')
-            ->whereIn('reference_id', $orders->pluck('id'))
+            ->whereIntegerInRaw('reference_id', $orders->pluck('id'))
             ->get(['reference_id', 'owner_type', 'amount'])
             ->groupBy('reference_id');
 

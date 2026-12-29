@@ -23,4 +23,19 @@ final class MalaysiaTime
             default => "DATE(CONVERT_TZ({$column}, '+00:00', '+08:00'))",
         };
     }
+
+    /** SQL for the Malaysia month (Y-m) of a UTC timestamp column. */
+    public static function monthSql(string $column): string
+    {
+        return 'SUBSTR('.self::dateSql($column).', 1, 7)';
+    }
+
+    /** SQL for the UTC instant a Malaysia calendar date (a date column) begins. */
+    public static function dayStartSql(string $column): string
+    {
+        return match (DB::connection()->getDriverName()) {
+            'sqlite' => "datetime({$column}, '-8 hours')",
+            default => "TIMESTAMPADD(HOUR, -8, {$column})",
+        };
+    }
 }

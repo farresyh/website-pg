@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AccountingEvidenceController;
 use App\Http\Controllers\Admin\AccountingOverviewController;
+use App\Http\Controllers\Admin\AccountingTaskController;
 use App\Http\Controllers\Admin\BudgetEnvelopeController;
 use App\Http\Controllers\Admin\ChartOfAccountsController;
 use App\Http\Controllers\Admin\GatewayPayoutController;
@@ -93,6 +94,9 @@ Route::middleware('admin.role:super_admin')->prefix('accounting')->group(functio
     Route::post('/evidence', [AccountingEvidenceController::class, 'store']);
     Route::get('/evidence/{evidence}/file', [AccountingEvidenceController::class, 'download']);
     // ADR-083 2026-12-07 addendum: the Accounting Overview, the section's landing page.
+    // Its 2026-12-29 addendum, decision 15: the overview, month-close, export and statement routes answer 202 with one of these when the work is long.
+    Route::get('/tasks/{task}', [AccountingTaskController::class, 'show']);
+    Route::get('/tasks/{task}/file', [AccountingTaskController::class, 'file']);
     Route::get('/overview', [AccountingOverviewController::class, 'show']);
     Route::get('/month-close', [MonthCloseController::class, 'show']);
     Route::post('/month-close', [MonthCloseController::class, 'store']);

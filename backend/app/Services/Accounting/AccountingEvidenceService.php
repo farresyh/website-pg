@@ -3,7 +3,9 @@
 namespace App\Services\Accounting;
 
 use App\Models\AccountingEvidence;
+use App\Models\AccountingPeriodClose;
 use App\Models\BudgetEnvelopePosting;
+use App\Models\CashAccount;
 use App\Models\LedgerEntry;
 use App\Models\SupplierTransfer;
 use App\Models\VoucherCashRefund;
@@ -37,15 +39,6 @@ final class AccountingEvidenceService
 {
     /** A written reason must say something; "n/a" is not a reason. */
     public const MIN_NOTE_LENGTH = 10;
-
-    /** Postings that move money in or out of the company; transfers and allocations stay inside it. */
-    private const POSTING_TYPES = [
-        EnvelopePostingType::Expense,
-        EnvelopePostingType::DirectorPaidExpense,
-        EnvelopePostingType::Funding,
-        EnvelopePostingType::Repayment,
-        EnvelopePostingType::Distribution,
-    ];
 
     /**
      * The month's real-money records with no usable proof: `proofsFor()`
@@ -168,8 +161,11 @@ final class AccountingEvidenceService
         ];
 
         return match ($subject) {
+            EvidenceSubject::BankStatement => $this->bankStatements($year, $month, $id)
+                ->map(fn (array $s) => $row($s['id'], $s['date'], $s['balance_sen'], "{$s['name']}, balance at the end of {$s['label']}", null)),
+
             EvidenceSubject::EnvelopePosting => BudgetEnvelopePosting::query()
-                ->whereIn('type', array_map(fn (EnvelopePostingType $t) => $t->value, self::POSTING_TYPES))
+                ->whereIn('type', EnvelopePostingType::realMoney())
                 ->whereNull('reverses_posting_id')
                 // ADR-148 S18: a payout's posting carries no proof of its own; the proof is on the withdrawal.
                 ->whereNull('withdrawal_id')
@@ -205,6 +201,50 @@ final class AccountingEvidenceService
                 ->get()
                 ->map(fn (Withdrawal $w) => $row($w->id, $w->transferred_on?->toDateString() ?? $klDay($w->processed_at), (int) $w->amount, ucfirst($w->owner_type)." payout #{$w->id} to {$w->bank_account_holder}", $own($w->proof_path))),
         };
+    }
+
+    /** A cash account and a month in one id, so its evidence sits in the same append-only table: account 7, December 2026 is 7202612. */
+    public static function bankStatementId(int $cashAccountId, int $year, int $month): int
+    {
+        return $cashAccountId * 1_000_000 + $year * 100 + $month;
+    }
+
+    /**
+     * ADR-083 2026-12-29 addendum, decision 8: one statement per cash account per
+     * ended month. An open month asks for the accounts its close will ask a
+     * balance for; a closed one for the accounts it closed with.
+     *
+     * @return Collection<int, array{id: int, name: string, balance_sen: int, date: string, label: string}>
+     */
+    private function bankStatements(?int $year, ?int $month, ?int $id): Collection
+    {
+        if ($id !== null) {
+            [$year, $month] = [intdiv($id % 1_000_000, 100), $id % 100];
+        }
+        if ($month < 1 || $month > 12) {
+            return collect();
+        }
+
+        $first = Carbon::create($year, $month, 1);
+        $ended = $first->copy()->addMonthNoOverflow()->toDateString() <= now(MalaysiaTime::TIMEZONE)->toDateString();
+        if (! $ended || $first->toDateString() < MonthCloseService::FIRST_PERIOD) {
+            return collect();
+        }
+
+        $close = AccountingPeriodClose::query()->active()->whereDate('period_month', $first->toDateString())->first();
+        $accounts = $close?->cash_balances ?? CashAccount::query()->where('is_active', true)->orderBy('id')->get()
+            ->map(fn (CashAccount $a) => ['cash_account_id' => $a->id, 'name' => $a->name, 'balance_sen' => 0])->all();
+
+        return collect($accounts)
+            ->map(fn (array $a) => [
+                'id' => self::bankStatementId((int) $a['cash_account_id'], $year, $month),
+                'name' => $a['name'],
+                'balance_sen' => (int) $a['balance_sen'],
+                'date' => $first->copy()->endOfMonth()->toDateString(),
+                'label' => $first->format('F Y'),
+            ])
+            ->when($id !== null, fn (Collection $c) => $c->where('id', $id))
+            ->values();
     }
 
     /** @return Collection<int, LedgerEntry> */

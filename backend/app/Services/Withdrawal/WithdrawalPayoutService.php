@@ -109,11 +109,11 @@ final class WithdrawalPayoutService
      */
     public function recordPayout(Withdrawal $withdrawal, AdminUser $by, string $transferredOn, string $bankReference, UploadedFile $proof, ?int $transferFeeSen = null): Withdrawal
     {
-        AccountingPeriod::assertTransferDate($transferredOn, 'transferred_on', 'The transfer date must be a day this month, not in the future. Record the payout on the day you send it.');
         $isClipper = $withdrawal->owner_type === LedgerOwnerType::Clipper->value;
         $envelopeId = $isClipper ? $this->clipperPayoutEnvelopeId() : null;
 
         $paid = AccountingFileStore::storeThen($proof, config('filesystems.accounting_disk'), 'accounting/withdrawal-payouts', $transferredOn, fn (?string $path) => DB::transaction(function () use ($withdrawal, $by, $transferredOn, $bankReference, $path, $transferFeeSen, $isClipper, $envelopeId) {
+            AccountingPeriod::assertTransferDate($transferredOn, 'transferred_on', 'The transfer date must be a day this month, not in the future. Record the payout on the day you send it.');
             $locked = Withdrawal::query()->lockForUpdate()->findOrFail($withdrawal->id);
             if ($locked->status !== WithdrawalStatus::Approved) {
                 throw ValidationException::withMessages(['status' => ['Only an approved withdrawal can be marked completed.']]);

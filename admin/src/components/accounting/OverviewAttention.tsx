@@ -15,7 +15,7 @@ export interface AttentionItem {
 }
 
 export function attentionItems(data: AccountingOverview, summaryHref: string): AttentionItem[] {
-  const items: AttentionItem[] = data.warnings.map((w) => ({ tone: "danger", title: "A check could not run", detail: w, href: summaryHref }));
+  const items: AttentionItem[] = data.warnings.map((w) => ({ tone: "danger", title: "Look at this before closing", detail: w, href: summaryHref }));
 
   if (data.proof_gap_count > 0) {
     items.push({ tone: "warn", title: `${data.proof_gap_count} money record${data.proof_gap_count === 1 ? "" : "s"} without proof`, detail: "Each needs a receipt or a written reason before the month can close.", href: summaryHref });
@@ -42,8 +42,8 @@ export function attentionItems(data: AccountingOverview, summaryHref: string): A
     } else if (s.matched > 0) {
       items.push({ tone: "success", title: `${name} settlements all matched`, detail: `${s.matched} payout${s.matched === 1 ? "" : "s"}, none with a difference. ${upTo}`, href: "/admin/accounting/settlements" });
     }
-    if (s.pending > 0) {
-      items.push({ tone: "info", title: `${s.pending} ${name} settlement${s.pending === 1 ? "" : "s"} still matching`, detail: "Some payments in the file are not matched yet.", href: "/admin/accounting/settlements" });
+    if (s.unrecorded_payouts > 0) {
+      items.push({ tone: "info", title: `${s.unrecorded_payouts} ${name} payout${s.unrecorded_payouts === 1 ? "" : "s"} not recorded yet`, detail: "A payout close to a month end waits for its bank date. The month can't close without it.", href: "/admin/accounting/settlements" });
     }
   }
 

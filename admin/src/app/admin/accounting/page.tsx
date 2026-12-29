@@ -19,6 +19,7 @@ import { TrendChart } from "@/components/reports/TrendChart";
 import { formatRmTick, formatRmValue } from "@/components/reports/format";
 import type { PercentChange } from "@/lib/reports";
 import { type AccountingOverview, getAccountingOverview } from "@/lib/accounting-summary";
+import { waitingText } from "@/lib/accounting-task";
 import { MonthPicker, useMonthParam } from "@/components/accounting/MonthPicker";
 import { rmAccounting } from "@/components/accounting/summaryLines";
 import { AttentionList, attentionItems } from "@/components/accounting/OverviewAttention";
@@ -37,7 +38,7 @@ const PAGES = [
   { href: "/admin/accounting/envelopes", title: "Envelope Ledger", text: "What the money is set aside for, and what is owed to directors." },
   { href: "/admin/accounting/suppliers", title: "Supplier Funding", text: "Deposits sent to suppliers and their balances." },
   { href: "/admin/accounting/settlements", title: "Payment Settlements", text: "CHIP and HitPay payouts matched to orders." },
-  { href: "/admin/accounting/transactions", title: "Transaction Register", text: "Every money record, for the accountant." },
+  { href: "/admin/accounting/transactions", title: "Transaction Register", text: "Sales, supplier, wallet and payout money, for the accountant." },
   { href: "/admin/accounting/chart-of-accounts", title: "Chart of accounts", text: "The accountant's codes and names, and the financial year end." },
 ];
 
@@ -47,19 +48,28 @@ export default function AccountingOverviewPage() {
   const [{ year, month }, setPeriod] = useMonthParam();
   const [data, setData] = useState<AccountingOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   useEffect(() => {
     if (!getClientSession()) {
       router.replace("/login");
       return;
     }
-    getAccountingOverview(year, month).then(
-      (d) => {
-        setData(d);
-        setError(null);
-      },
-      (err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load the overview."),
-    );
+    const reading = new AbortController();
+    getAccountingOverview(year, month, { signal: reading.signal, onWait: (task) => setWaiting(waitingText(task)) })
+      .then(
+        (d) => {
+          setData(d);
+          setError(null);
+        },
+        (err: unknown) => {
+          if (!reading.signal.aborted) setError(err instanceof ApiError ? err.message : "Could not load the overview.");
+        },
+      )
+      .finally(() => {
+        if (!reading.signal.aborted) setWaiting(null);
+      });
+    return () => reading.abort();
   }, [year, month, router]);
 
   if (!session) {
@@ -81,15 +91,21 @@ export default function AccountingOverviewPage() {
         <MonthPicker year={year} month={month} onChange={setPeriod} />
       </div>
 
+      {waiting && (
+        <p role="status" className="mb-5 rounded-lg bg-info-surface px-4 py-3 text-theme-sm text-info-ink">
+          {waiting}{data ? " Until then this page shows the earlier figures." : ""}
+        </p>
+      )}
+
       {data === null ? (
-        <Pending error={error} />
+        waiting && !error ? null : <Pending error={error} />
       ) : (
         <div className="space-y-5">
           {error && <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <KpiCard lead label="Revenue" value={rmAccounting(data.revenue_sen ?? 0)} sub={scope ?? "Orders delivered + membership"} change={changeOf(data.revenue_sen, data.previous?.revenue_sen)} previousLabel={previousLabel} />
-            <KpiCard lead label="Operating profit" value={rmAccounting(data.operating_profit_sen ?? 0)} sub={margin ? `${margin} · what the close shares out` : "What the close shares out"} change={changeOf(data.operating_profit_sen, data.previous?.operating_profit_sen)} previousLabel={previousLabel} />
+            <KpiCard lead label="Operating profit" value={rmAccounting(data.operating_profit_sen ?? 0)} sub={`${margin ? `${margin} · what` : "What"} the close shares out. After envelope spending: ${rmAccounting(data.net_sen)}`} change={changeOf(data.operating_profit_sen, data.previous?.operating_profit_sen)} previousLabel={previousLabel} />
             <KpiCard
               label="Money the company holds"
               value={data.position ? rmAccounting(data.position.holds_sen) : "—"}

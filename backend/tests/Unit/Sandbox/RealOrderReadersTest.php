@@ -34,7 +34,7 @@ class RealOrderReadersTest extends TestCase
         // A late supplier failure, reported by a real supplier.
         'Services/Fulfillment/LateFailureReopenService.php' => 1,
         // Scoped by the class's own inRange(), which reads is_test.
-        'Services/Accounting/RecognisedRevenue.php' => 7,
+        'Services/Accounting/RecognisedRevenue.php' => 6,
         // "Has any order": a test order's row must keep what it points to.
         'Http/Controllers/GameController.php' => 1,
         'Http/Controllers/PackageController.php' => 1,
@@ -44,7 +44,7 @@ class RealOrderReadersTest extends TestCase
     private const SEARCH = "/(?<![A-Za-z])Order::query\(\)|OrderDeliveryLeg::query\(\)|DB::table\('orders'\)/";
 
     /** Says which orders it means, or names one order by id. */
-    private const ANSWERED = "/is_test|ofResellerApi|partnerTest|real\(\)|paidAndReal|ofRealOrder|find\(|findOrFail\(|whereKey\(|whereIn\('id'|where\('id'|where\('order_id'|create\(/";
+    private const ANSWERED = "/is_test|ofResellerApi|partnerTest|real\(\)|paidAndReal|ofRealOrder|find\(|findOrFail\(|whereKey\(|whereIn\('id'|whereIntegerInRaw\('id'|where\('id'|where\('order_id'|create\(/";
 
     public function test_every_search_for_orders_says_whether_test_orders_count(): void
     {

@@ -334,7 +334,9 @@ final class AccountantStatements
      */
     private function affiliateVouchers(AccountingPeriodClose $close): int
     {
-        return -(int) AffiliateVoucherCost::entriesBetween(...MonthlyAccountingSummaryService::monthBounds($close->period_month->year, $close->period_month->month))->sum('amount');
+        [$from, $toExclusive] = MonthlyAccountingSummaryService::monthBounds($close->period_month->year, $close->period_month->month);
+
+        return -(int) AffiliateVoucherCost::entries()->where('created_at', '>=', $from)->where('created_at', '<', $toExclusive)->sum('amount');
     }
 
     /**

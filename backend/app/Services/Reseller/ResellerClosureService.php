@@ -94,9 +94,8 @@ final class ResellerClosureService
     /** The refunded amount (0 for an empty balance). */
     public function close(Reseller $reseller, int $adminUserId, string $transferredOn, ?string $bankReference): int
     {
-        AccountingPeriod::assertTransferDate($transferredOn, 'transferred_on', 'The transfer date must be a day this month, not in the future. Close the account on the day you send the refund.');
-
         $refunded = DB::transaction(function () use ($reseller, $adminUserId, $transferredOn, $bankReference) {
+            AccountingPeriod::assertTransferDate($transferredOn, 'transferred_on', 'The transfer date must be a day this month, not in the future. Close the account on the day you send the refund.');
             // The mutex first: an order or a payment either commits before this and is then seen
             // below, or waits and finds an empty balance.
             $locked = $this->lock($reseller);

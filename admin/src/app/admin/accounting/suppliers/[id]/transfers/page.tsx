@@ -346,6 +346,14 @@ export default function SupplierFundingHistoryPage() {
                       </td>
                     </tr>
 
+                    {transfer.duplicate_reason && (
+                      <tr>
+                        <td colSpan={7} className="px-4 pb-2 text-theme-xs text-ink-muted">
+                          Second payment: {transfer.duplicate_reason}
+                        </td>
+                      </tr>
+                    )}
+
                     {isVoided && transfer.void_reason && (
                       <tr>
                         <td colSpan={7} className="px-4 pb-2 text-theme-xs text-danger-ink">

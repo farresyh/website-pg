@@ -64,9 +64,9 @@ final class SupplierFundingService
         ?UploadedFile $receipt,
         int $adminUserId,
         ?PaidFrom $paidBy = null,
+        ?string $idempotencyKey = null,
+        ?string $duplicateReason = null,
     ): SupplierTransfer {
-        AccountingPeriod::assertOpen($transferredOn, 'transferred_on');
-
         return AccountingFileStore::storeThen($receipt, config('filesystems.accounting_disk'), 'accounting/supplier-transfers', $transferredOn, fn (?string $receiptPath) => DB::transaction(function () use (
             $supplier,
             $transferredOn,
@@ -80,7 +80,30 @@ final class SupplierFundingService
             $receiptPath,
             $adminUserId,
             $paidBy,
+            $idempotencyKey,
+            $duplicateReason,
         ) {
+            AccountingPeriod::assertOpen($transferredOn, 'transferred_on');
+            // ADR-083 2026-12-29 addendum, decisions 5 and 6: one supplier's transfers are recorded one at a time, so a retry finds the first.
+            Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
+
+            $foreign = fn (?string $amount) => $amount === null ? null : number_format((float) $amount, 4, '.', '');
+            $sent = [$supplier->id, $transferredOn, $sourceChannel, $paidBy, $amountMyrSent, $feeMyr, $currency, $foreign($amountForeignReceived), $foreign($supplierFee), $referenceNo];
+            $existing = PaymentRecordGuard::replay(SupplierTransfer::class, $idempotencyKey, $receiptPath, fn (SupplierTransfer $t) => $sent === [
+                $t->supplier_id, $t->transferred_on->toDateString(), $t->source_channel, $t->paid_by, $t->amount_myr_sent, $t->fee_myr, $t->currency, $t->amount_foreign_received, $t->supplier_fee, $t->reference_no,
+            ], 'transfer');
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $live = fn () => SupplierTransfer::query()->where('supplier_id', $supplier->id)->whereNull('voided_at');
+            $duplicateReason = PaymentRecordGuard::reasonFor(
+                $live()->where(['transferred_on' => $transferredOn, 'amount_myr_sent' => $amountMyrSent]),
+                $live(),
+                $referenceNo,
+                $duplicateReason,
+                'transfer',
+            );
 
             $netForeignReceived = number_format((float) $amountForeignReceived - (float) ($supplierFee ?? 0), 4, '.', '');
 
@@ -97,6 +120,8 @@ final class SupplierFundingService
                 'effective_rate' => $this->effectiveRate($supplier, $transferredOn, $amountMyrSent, $feeMyr, $netForeignReceived),
                 'receipt_path' => $receiptPath,
                 'reference_no' => $referenceNo,
+                'idempotency_key' => $idempotencyKey,
+                'duplicate_reason' => $duplicateReason,
                 'created_by' => $adminUserId,
             ]);
 
@@ -167,11 +192,10 @@ final class SupplierFundingService
      */
     public function voidTransfer(SupplierTransfer $transfer, string $reason, int $adminUserId): SupplierLedgerEntry
     {
-        // Voiding drops the transfer from its own month's funding lines (ADR-127 decision 4).
-        AccountingPeriod::assertOpen($transfer->transferred_on->toDateString(), 'transfer');
-
         return DB::transaction(function () use ($transfer, $reason, $adminUserId) {
             $locked = $this->lockNotVoided($transfer);
+            // Voiding drops the transfer from its own month's funding lines (ADR-127 decision 4).
+            AccountingPeriod::assertOpen($locked->transferred_on->toDateString(), 'transfer');
 
             $priorAdjustments = (float) $locked->adjustments()->sum('amount');
             $cumulativeNet = (float) $locked->netForeignReceived() + $priorAdjustments;
@@ -259,13 +283,13 @@ final class SupplierFundingService
         $changes = array_intersect_key($changes, array_flip($allowed));
 
         $accountingDate = $changes['transferred_on'] ?? $transfer->transferred_on;
-        // A correction rewrites the transfer's own month and, if it moves the date, the new one.
-        AccountingPeriod::assertOpen($transfer->transferred_on->toDateString(), 'transferred_on');
-        AccountingPeriod::assertOpen(Carbon::parse($accountingDate)->toDateString(), 'transferred_on');
 
         return AccountingFileStore::storeThen($receipt, config('filesystems.accounting_disk'), 'accounting/supplier-transfers', $accountingDate,
             fn (?string $newReceiptPath) => DB::transaction(function () use ($transfer, $changes, $reason, $adminUserId, $newReceiptPath) {
                 $locked = $this->lockNotVoided($transfer);
+                // A correction rewrites the transfer's own month and, if it moves the date, the new one.
+                AccountingPeriod::assertOpen($locked->transferred_on->toDateString(), 'transferred_on');
+                AccountingPeriod::assertOpen(Carbon::parse($changes['transferred_on'] ?? $locked->transferred_on)->toDateString(), 'transferred_on');
 
                 $diff = [];
                 foreach ($changes as $field => $newValue) {

@@ -20,7 +20,9 @@ use App\Support\MalaysiaTime;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\LazyCollection;
 use RuntimeException;
+use Throwable;
 use ZipArchive;
 
 /**
@@ -52,8 +54,30 @@ final class MonthEndPackBuilder
         private readonly ChartOfAccounts $chart,
     ) {}
 
+    /** @var list<string> files the ZIP reads when it closes */
+    private array $temporary = [];
+
+    /** @var array<string, true> names taken in the ZIP, lower case: Windows and macOS would unpack two that differ only in case into one */
+    private array $names = [];
+
     /** @return string the path of a temporary ZIP the caller stores and deletes */
     public function build(AccountingPeriodClose $close, int $version): string
+    {
+        $zipPath = tempnam(sys_get_temp_dir(), 'month-end-pack-');
+        try {
+            $this->assemble($zipPath, $close, $version);
+
+            return $zipPath;
+        } catch (Throwable $e) {
+            unlink($zipPath);
+            throw $e;
+        } finally {
+            array_map(unlink(...), $this->temporary);
+            $this->temporary = $this->names = [];
+        }
+    }
+
+    private function assemble(string $zipPath, AccountingPeriodClose $close, int $version): void
     {
         $year = (int) $close->period_month->format('Y');
         $month = (int) $close->period_month->format('n');
@@ -80,16 +104,31 @@ final class MonthEndPackBuilder
         $suppliers = $this->supplierRows($year, $month);
         [$from, $toExclusive] = MonthlyAccountingSummaryService::monthBounds($year, $month);
 
-        $zipPath = tempnam(sys_get_temp_dir(), 'month-end-pack-');
         $zip = new ZipArchive;
         if ($zip->open($zipPath, ZipArchive::OVERWRITE) !== true) {
             throw new RuntimeException('Could not open a temporary ZIP file.');
         }
 
         $index = [];
-        $add = function (string $name, string $bytes, string $what) use ($zip, &$index) {
-            $zip->addFromString($name, $bytes);
+        // Everything goes in from disk: the ZIP holds what it is given in memory until it closes.
+        $addFile = function (string $name, string $path, string $what) use ($zip, &$index): string {
+            $name = $this->freeName($name);
+            $zip->addFile($path, $name);
             $index[] = [$name, $what];
+
+            return $name;
+        };
+        $add = function (string $name, string $bytes, string $what) use ($addFile): string {
+            file_put_contents($path = $this->temporaryFile(), $bytes);
+
+            return $addFile($name, $path, $what);
+        };
+        $addStored = function (string $disk, string $path, string $name, string $what) use ($addFile): string {
+            $from = Storage::disk($disk)->readStream($path) ?? throw new RuntimeException("Could not read {$path}.");
+            file_put_contents($copy = $this->temporaryFile(), $from);
+            fclose($from);
+
+            return $addFile($name, $copy, $what);
         };
 
         // ADR-083 2026-12-09 addendum, decision 1: the accountant's books, all drawn from the closes' journals.
@@ -140,14 +179,18 @@ final class MonthEndPackBuilder
             'suppliers' => $suppliers, 'differences' => $differences, 'lineTotals' => $this->lineTotals($lines),
             'proofCount' => count($proofs), 'proofGaps' => count(array_filter($proofs, fn ($p) => $p['problem'] !== null)),
         ])->output(), 'Monthly Summary, close snapshot, cash equation, director accounts, supplier balances, differences');
-        $add("02-transaction-register-{$prefix}.csv", TransactionRegisterCsv::make($this->register->rows($from, $toExclusive)), 'Every money movement of the month (Kuala Lumpur dates), with a subtotal per type');
+        $register = $this->temporaryFile();
+        $out = fopen($register, 'w');
+        TransactionRegisterCsv::write($out, $this->register->rows($from, $toExclusive));
+        fclose($out);
+        $addFile("02-transaction-register-{$prefix}.csv", $register, 'Every money movement of the month (Kuala Lumpur dates), with a subtotal per type');
         $add("03-envelope-ledger-{$prefix}.csv", EnvelopeLedgerCsv::make($close->period_month->toDateString(), $close->period_month->copy()->endOfMonth()->toDateString()), 'Envelope postings dated in the month, one row per envelope line');
 
         foreach (MonthEndPackLabels::ordered($lines, MonthEndPackLabels::POSITION) as $key => $rows) {
-            $add("04-month-end-balances/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::position($key).($retro ? ' (rebuilt when the pack was made)' : ' (frozen at the close)'));
+            $addFile("04-month-end-balances/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::position($key).($retro ? ' (rebuilt when the pack was made)' : ' (frozen at the close)'));
         }
         foreach ($this->summary->detailLines($year, $month) as $key => $rows) {
-            $add("05-profit-line-details/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::profit($key));
+            $addFile("05-profit-line-details/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::profit($key));
         }
 
         // ADR-022 2026-12-04 addendum, decision 24: one folder per gateway (CHIP's keeps its name, 06-chip).
@@ -156,16 +199,16 @@ final class MonthEndPackBuilder
             $report = $this->chip->forMonth($year, $month, $gateway);
             $name = MonthEndPackLabels::gatewayName($gateway);
             $payouts[$name] = $report['payouts'];
-            $add("06-{$gateway}/transactions-settled-{$prefix}.csv", Csv::toString(
+            $addFile("06-{$gateway}/transactions-settled-{$prefix}.csv", $this->temporary[] = Csv::toFile(
                 ['Transaction', 'Settled on', 'Settlement', 'Matched to', 'Reference', 'Gross (RM)', "{$name} fee (RM)", 'Our fee (RM)', 'Net (RM)', 'Gross mismatch'],
-                array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $report['transactions']),
+                $report['transactions']->map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : '']),
             ), "{$name} transactions settled in the month, from the reconciled rows");
             $add("06-{$gateway}/payouts-{$prefix}.csv", Csv::toString(
                 ['Settlement', 'Period', 'Gateway arrival date', 'Bank date confirmed', 'Transactions', 'Gross (RM)', 'Fee (RM)', 'Adjustment (RM)', 'Net paid out (RM)', 'Status', 'Accept note', 'Bank amount recorded (RM)'],
                 array_map(fn (array $p) => [$p['settlement_id'], $p['period'] ?? '', $p['arrival_date'] ?? '', $p['bank_credited_on'] ?? '', $p['transactions'], Csv::rm($p['gross_sen']), Csv::rm($p['fee_sen']), Csv::rm($p['adjustment_sen']), Csv::rm($p['net_sen']), $p['status'] ?? '', $p['accept_note'] ?? '', Csv::rm($p['bank_amount_recorded_sen'])], $report['payouts']),
             ), "One line per {$name} payout: tick each against the bank statement");
             foreach (PaymentSettlement::query()->whereIn('id', array_column($report['payouts'], 'settlement_id'))->whereNotNull('file_path')->get() as $settlement) {
-                $this->addStoredFile($zip, $index, config('filesystems.accounting_disk'), $settlement->file_path, "06-{$gateway}/original-files/settlement-{$settlement->id}-".($settlement->original_filename ?? basename($settlement->file_path)), "{$name} settlement file as uploaded");
+                $addStored(config('filesystems.accounting_disk'), $settlement->file_path, "06-{$gateway}/original-files/settlement-{$settlement->id}-".($settlement->original_filename ?? basename($settlement->file_path)), "{$name} settlement file as uploaded");
             }
         }
 
@@ -179,13 +222,13 @@ final class MonthEndPackBuilder
             array_map(fn (array $d) => [$d['director'], Csv::rm($d['opening_sen']), Csv::rm($d['loans_in_sen']), Csv::rm($d['paid_on_behalf_sen']), Csv::rm($d['repaid_sen']), Csv::rm($d['closing_sen']), Csv::rm($d['share_capital_sen']), Csv::rm($d['distributions_sen'])], $directors),
         ), "Each director's account with the company");
 
-        foreach (CampaignMonthStatement::query()->where('accounting_period_close_id', $close->id)->whereNull('voided_at')->orderBy('id')->get() as $statement) {
+        foreach (CampaignMonthStatement::query()->where('accounting_period_close_id', $close->id)->whereNull('voided_at')->with('campaign')->lazyById(1) as $statement) {
             $pdf = CampaignStatementPdf::render($statement);
-            $add("09-kol-sales-statements/{$pdf['filename']}", $pdf['bytes'], 'KOL Sales Statement, frozen at the close');
+            $add("09-kol-sales-statements/{$pdf['filename']}", $pdf['bytes'], "KOL Sales Statement, {$statement->campaign->name} (campaign #{$statement->campaign_id}), frozen at the close");
         }
         foreach ($statements as $figures) {
             $pdf = AffiliateStatementService::render($figures);
-            $add("11-affiliate-commission-statements/{$pdf['filename']}", $pdf['bytes'], "Affiliate Commission Statement ({$figures['number']}); its closing balance is the affiliate's month-end earnings line");
+            $add("11-affiliate-commission-statements/{$pdf['filename']}", $pdf['bytes'], "Affiliate Commission Statement, {$figures['affiliate']} ({$figures['number']}); its closing balance is the affiliate's month-end earnings line");
         }
 
         $proofIndex = [];
@@ -194,7 +237,7 @@ final class MonthEndPackBuilder
             foreach ($proof['files'] as $file) {
                 $name = "{$folder}/".preg_replace('/[^A-Za-z0-9._-]+/', '_', $file['name']);
                 if ($file['exists']) {
-                    $this->addStoredFile($zip, $index, $file['disk'], $file['path'], $name, "Proof for {$proof['subject_label']} #{$proof['subject_id']}");
+                    $name = $addStored($file['disk'], $file['path'], $name, "Proof for {$proof['subject_label']} #{$proof['subject_id']}");
                 }
                 $proofIndex[] = [$proof['date'], $proof['subject_label'], $proof['subject_id'], Csv::rm($proof['amount_sen']), $proof['description'], $file['exists'] ? $name : 'FILE MISSING: '.$file['path'], ''];
             }
@@ -213,8 +256,6 @@ final class MonthEndPackBuilder
         if (! $zip->close()) {
             throw new RuntimeException('Could not finish the ZIP file.');
         }
-
-        return $zipPath;
     }
 
     /**
@@ -290,11 +331,11 @@ final class MonthEndPackBuilder
         return array_map(fn (array $rows) => AccountingLine::sum($rows), $lines);
     }
 
-    private function lineCsv(array $rows): string
+    /** @param  iterable<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>  $rows */
+    private function lineCsv(iterable $rows): string
     {
-        return Csv::toString(['Item', 'Reference', 'Amount (RM)', 'Detail'], array_map(
+        return $this->temporary[] = Csv::toFile(['Item', 'Reference', 'Amount (RM)', 'Detail'], LazyCollection::make(fn () => yield from $rows)->map(
             fn (array $r) => [$r['label'], $r['reference'] ?? '', Csv::rm($r['amount_sen']), $r['detail'] === [] ? '' : json_encode($r['detail'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)],
-            $rows,
         ));
     }
 
@@ -358,9 +399,21 @@ final class MonthEndPackBuilder
             ->all();
     }
 
-    private function addStoredFile(ZipArchive $zip, array &$index, string $disk, string $path, string $name, string $what): void
+    private function temporaryFile(): string
     {
-        $zip->addFromString($name, Storage::disk($disk)->get($path));
-        $index[] = [$name, $what];
+        return $this->temporary[] = tempnam(sys_get_temp_dir(), 'pack-');
+    }
+
+    /** Two KOLs, affiliates or proofs can share a file name; the second gets "-2", never the first one's place. */
+    private function freeName(string $name): string
+    {
+        ['dirname' => $folder, 'filename' => $base] = $parts = pathinfo($name);
+        $extension = isset($parts['extension']) ? '.'.$parts['extension'] : '';
+        for ($n = 2, $free = $name; isset($this->names[mb_strtolower($free)]); $n++) {
+            $free = ($folder === '.' ? '' : "{$folder}/")."{$base}-{$n}{$extension}";
+        }
+        $this->names[mb_strtolower($free)] = true;
+
+        return $free;
     }
 }
