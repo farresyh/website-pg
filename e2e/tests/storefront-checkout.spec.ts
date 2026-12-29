@@ -37,6 +37,10 @@ test("guest checkout -> payment -> order status", async ({ page, request }) => {
     (window as unknown as { dataLayer: unknown[] }).dataLayer = layer;
   });
 
+  // Meta's script is blocked here, so the click cookie it writes from ?fbclid= is set by hand, in its real shape.
+  const fbc = "fb.1.1798519249134.IwTEST_probe-1798519236227";
+  await page.context().addCookies([{ name: "_fbc", value: fbc, url: STOREFRONT_URL }]);
+
   await page.goto(`${STOREFRONT_URL}/order/${E2E_GAME_SLUG}`);
 
   await page.locator("#playerId").fill("900000001");
@@ -72,7 +76,9 @@ test("guest checkout -> payment -> order status", async ({ page, request }) => {
   // with it next, then route.fulfill() hands the exact same response
   // back so the app's own flow is untouched.
   let checkoutJson: { order_number: string; final_amount_money: { minor: number; currency: string; display: string } } | undefined;
+  let sentFbc: string | undefined;
   await page.route("**/api/checkout", async (route) => {
+    sentFbc = route.request().postDataJSON()?.tracking?.fbc;
     const response = await route.fetch();
     checkoutJson = await response.json();
     await route.fulfill({ response });
@@ -80,6 +86,8 @@ test("guest checkout -> payment -> order status", async ({ page, request }) => {
   await page.getByRole("button", { name: /Confirm & Pay/ }).click();
   await expect.poll(() => checkoutJson, { timeout: 15_000 }).toBeTruthy();
   if (!checkoutJson) throw new Error("unreachable — asserted truthy above");
+  // ADR-151 decision 12: an ad click reaches the server's purchase only through this field.
+  expect(sentFbc).toBe(fbc);
 
   const orderNumber = checkoutJson.order_number;
   expect(orderNumber).toBeTruthy();
