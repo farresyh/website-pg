@@ -2,7 +2,6 @@
 
 namespace App\Services\Accounting;
 
-use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 
 /**
@@ -25,7 +24,12 @@ final class SupplierRowValuer
     /** @var array<int, int> supplier_id => units not in a pool, in ten-thousandths */
     private array $ratedUnits = [];
 
-    public function __construct(private readonly FundedCostOfSales $rates, private readonly string $rateDay) {}
+    private readonly string $poolOpens;
+
+    public function __construct(private readonly FundedCostOfSales $rates, private readonly string $rateDay)
+    {
+        $this->poolOpens = MovingAveragePool::opensAt()->toDateTimeString();
+    }
 
     public function canValue(SupplierLedgerEntry $row): bool
     {
@@ -62,16 +66,13 @@ final class SupplierRowValuer
         return $sen;
     }
 
-    /** @return array{0: ?float, 1: ?MovingAveragePool} the pool is null for a row before it opened */
+    /** @return array{0: ?float, 1: ?MovingAveragePool} the pool is null for a row before it opened (read as stored text: a date object per row was a quarter of a month's cost) */
     private function supplier(SupplierLedgerEntry $row): array
     {
         $id = (int) $row->supplier_id;
-        $this->suppliers[$id] ??= [
-            $this->rates->weightedAverageRate($id, $this->rateDay),
-            Supplier::query()->whereKey($id)->pooled()->exists() ? MovingAveragePool::replay($id, $this->rates) : null,
-        ];
+        $this->suppliers[$id] ??= [$this->rates->weightedAverageRate($id, $this->rateDay), $this->rates->pool($id)];
         [$rate, $pool] = $this->suppliers[$id];
 
-        return [$rate, $pool !== null && $row->created_at >= MovingAveragePool::opensAt() ? $pool : null];
+        return [$rate, $pool !== null && $row->getRawOriginal('created_at') >= $this->poolOpens ? $pool : null];
     }
 }

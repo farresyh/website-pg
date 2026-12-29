@@ -203,6 +203,7 @@ class EventPromoScreensTest extends TestCase
         $this->assertSame(-(406 + 306), $december['promo_discounts_sen']);
         $this->assertSame(100, $december['commission_sen']);
         $this->assertStringContainsString('Promo discounts you paid for', $service->html($this->brand, '2026-12'));
+        $this->assertStringContainsString('delivered, less the promo discounts your balance paid for. The', $service->html($this->brand, '2026-12'));
         $this->assertStringContainsString(',0.50,4.06,', $service->csv($this->brand, '2026-12'));
 
         // Money returned in January must not rewrite December.
@@ -215,6 +216,9 @@ class EventPromoScreensTest extends TestCase
     {
         Carbon::setTestNow('2027-01-02 04:00:00');
 
-        $this->assertStringNotContainsString('Promo discounts', app(AffiliateStatementService::class)->html($this->brand, '2026-12'));
+        $html = app(AffiliateStatementService::class)->html($this->brand, '2026-12');
+        $this->assertStringNotContainsString('Promo discounts', $html);
+        $this->assertStringContainsString('the order is delivered. The order list', $html);
+        $this->assertStringNotContainsString('@endif', $html);
     }
 }

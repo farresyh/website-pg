@@ -56,6 +56,8 @@ export default function PaymentSettlementDetailPage() {
   const [source, setSource] = useState<"upload" | "sync">("upload");
   const [transactions, setTransactions] = useState<Paginated<SettledTransaction> | null>(null);
   const [paidButNotSettled, setPaidButNotSettled] = useState<PaidButNotSettledRow[]>([]);
+  const [waiting, setWaiting] = useState({ total: 0, lastPage: 1 });
+  const [waitingPage, setWaitingPage] = useState(1);
   const [settledButUnpaid, setSettledButUnpaid] = useState<number[]>([]);
   const [rechecking, setRechecking] = useState<number | null>(null);
   const [reload, setReload] = useState(0);
@@ -70,18 +72,19 @@ export default function PaymentSettlementDetailPage() {
       router.replace("/login");
       return;
     }
-    getPaymentSettlement(settlementId, page)
+    getPaymentSettlement(settlementId, page, waitingPage)
       .then((res) => {
         setSettlement(res.settlement);
         setGatewayName(res.gateway_name);
         setSource(res.settlement_source);
         setTransactions(res.transactions);
         setPaidButNotSettled(res.paid_but_not_settled);
+        setWaiting({ total: res.paid_but_not_settled_total, lastPage: res.paid_but_not_settled_last_page });
         setSettledButUnpaid(res.settled_but_unpaid);
       })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load this settlement."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settlementId, page, reload]);
+  }, [settlementId, page, waitingPage, reload]);
 
   // ADR-135 decision 13: the record's own paid seam decides; the list is re-read after.
   async function recheck(transactionId: number) {
@@ -185,9 +188,9 @@ export default function PaymentSettlementDetailPage() {
       )}
       {fileError && <ErrorNote>{fileError}</ErrorNote>}
 
-      {paidButNotSettled.length > 0 && (
+      {waiting.total > 0 && (
         <div className="rounded-lg bg-warning-surface p-4 text-theme-sm text-warning-ink">
-          <p className="font-medium">{paidButNotSettled.length} paid here, not settled yet: likely why our figure is higher</p>
+          <p className="font-medium">{waiting.total} paid here, not settled yet: likely why our figure is higher</p>
           <p className="mt-1">
             {gatewayName} pays out a few days after a payment. These were charged inside this window but hadn&apos;t yet
             appeared in a settlement when this one was recorded. Not a discrepancy: they should show up in a later
@@ -201,6 +204,7 @@ export default function PaymentSettlementDetailPage() {
               </li>
             ))}
           </ul>
+          <Pager page={waitingPage} lastPage={waiting.lastPage} total={waiting.total} onPage={setWaitingPage} />
         </div>
       )}
 

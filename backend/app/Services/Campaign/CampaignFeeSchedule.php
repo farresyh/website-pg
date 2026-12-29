@@ -157,17 +157,31 @@ final class CampaignFeeSchedule
     /**
      * V27 + V28, computed live: payable = fixed + max(0, min(⌊sales × bp ÷
      * 10 000⌋, profit, cap)). The limit is on the share only; the fixed fee
-     * is the agreed deal.
+     * is the agreed deal. `lines` are as a statement freezes them.
      *
-     * @return array{monthly_fee_sen: int, revenue_share_bp: int, revenue_share_cap_sen: ?int, sales_sen: int, profit_sen: int, share_before_limits_sen: int, share_sen: int, limited_by: ?string, payable_sen: int, lines: Collection<int, array{campaign_id: int, order: Order, sales_sen: int, profit_sen: int}>}
+     * @return array{monthly_fee_sen: int, revenue_share_bp: int, revenue_share_cap_sen: ?int, sales_sen: int, profit_sen: int, share_before_limits_sen: int, share_sen: int, limited_by: ?string, payable_sen: int, lines: list<array{order: string, date: string, game: ?string, package: ?string, player: ?string, sales_sen: int}>}
      */
     public function monthFigures(Campaign $campaign, string|Carbon $month): array
     {
         $m = self::month($month);
         $row = $this->rowFor($campaign->fees, $m);
-        $lines = $row === null ? collect() : $this->revenue->attributedSales(...[...MonthlyAccountingSummaryService::monthBounds($m->year, $m->month), $campaign->id])->collect();
+        $totals = ['sales_sen' => 0, 'profit_sen' => 0];
+        $lines = [];
+        foreach ($row === null ? [] : $this->revenue->attributedSales(...[...MonthlyAccountingSummaryService::monthBounds($m->year, $m->month), $campaign->id]) as $l) {
+            $totals['sales_sen'] += $l['sales_sen'];
+            $totals['profit_sen'] += $l['profit_sen'];
+            // Q14: a shortened order number and a masked player ID; sales only, never cost or profit.
+            $lines[] = [
+                'order' => '…'.substr($l['order']->order_number, -6),
+                'date' => $l['order']->recognised_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString(),
+                'game' => $l['order']->game?->name,
+                'package' => $l['order']->package?->name,
+                'player' => ContactMask::identifier($l['order']->player_id),
+                'sales_sen' => $l['sales_sen'],
+            ];
+        }
 
-        return [...self::figures($row, ['sales_sen' => (int) $lines->sum('sales_sen'), 'profit_sen' => (int) $lines->sum('profit_sen')]), 'lines' => $lines];
+        return [...self::figures($row, $totals), 'lines' => $lines];
     }
 
     /**
@@ -209,22 +223,11 @@ final class CampaignFeeSchedule
         Campaign::query()->with('fees')->orderBy('id')->get()
             ->filter(fn (Campaign $c) => $this->rowFor($c->fees, $month) !== null)
             ->each(function (Campaign $campaign) use ($close, $month) {
-                $figures = $this->monthFigures($campaign, $month);
-
                 CampaignMonthStatement::query()->create([
-                    ...collect($figures)->except('lines')->all(),
+                    ...$this->monthFigures($campaign, $month),
                     'campaign_id' => $campaign->id,
                     'accounting_period_close_id' => $close->id,
                     'period_month' => $month->toDateString(),
-                    'lines' => $figures['lines']->map(fn (array $l) => [
-                        // Q14: a shortened order number and a masked player ID; sales only, never cost or profit.
-                        'order' => '…'.substr($l['order']->order_number, -6),
-                        'date' => $l['order']->recognised_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString(),
-                        'game' => $l['order']->game?->name,
-                        'package' => $l['order']->package?->name,
-                        'player' => ContactMask::identifier($l['order']->player_id),
-                        'sales_sen' => $l['sales_sen'],
-                    ])->all(),
                 ]);
             });
 
@@ -234,7 +237,7 @@ final class CampaignFeeSchedule
     /** V30 (Q17): a reopen voids the month's statements with its close; the re-close freezes new ones. */
     public function voidMonth(AccountingPeriodClose $close): void
     {
-        CampaignMonthStatement::query()->active()->where('accounting_period_close_id', $close->id)->get()
+        CampaignMonthStatement::query()->active()->where('accounting_period_close_id', $close->id)->get(['id', 'voided_at'])
             ->each(fn (CampaignMonthStatement $s) => $s->update(['voided_at' => now()]));
 
         $this->frozen = null;

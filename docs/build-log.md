@@ -5855,3 +5855,16 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Gotcha.** The scale run caught a fault in the new code that no small test did: `yield from` restarts its keys for each batch, so `collect()` kept only the last rows of each thousand and a KOL's share came out short. The pack's own recomputation refused to build. The rows are now yielded one by one, and a test covers more than two batches.
 
 **Not done.** Production was not read for this phase: the server did not answer SSH from here. No production data changed.
+
+## 2026-12-29: Accounting phase 6: complete statements and settlement files of any size (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum, decisions 13 and 14: `LongPdf` behind the KOL and affiliate statements, the pack built from files with a free name for each statement, settlement matching in batches, the waiting list in pages, one pool replay per close, and an index on `orders` (gateway, status, paid date).
+
+**Verified.** On throwaway MySQL data (70,000 orders a month, 46 KOLs, and a year of 840,000 orders): every line of three months' statements read back from the PDFs against the frozen rows; old and new code gave the same closes, journals, position and pack CSVs; the same settlement rows from a 20,000-payment file. Tests cover a long statement (every line once, replaced and void labels), same names, a failed build leaving no file, a settlement file over one batch and the waiting list's pages. Figures and times are in the ADR.
+
+**Gotchas.**
+- The old pack lost statements: two KOLs with one name wrote the same file name, and the ZIP kept the last.
+- The affiliate statement printed the word `@endif`: Blade does not read a directive that touches a letter.
+- MySQL sorts a KOL's whole frozen `lines` along with the row and stops with error 1038 at a few thousand lines. The campaign page now sorts its statements in PHP.
+
+**Not done.** The KOL scorecard still loads every KOL order (111,000 of them took 1,044 MB; the code before this phase fails the same way). The settlement files were made up, with fewer columns than CHIP's own: reading one of 70,000 payments took 3 s and 204 MB. Production was not read: the server did not answer SSH from here. No production data changed.

@@ -32,6 +32,7 @@ use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\LazyCollection;
 
 /**
  * DASH-2 system health (ADR-045) and the Dashboard status strip
@@ -313,7 +314,7 @@ final class DashboardService
             'customer_whatsapp_disconnected' => (int) ($openWaCsSession !== null && $openWaCsSession['status'] !== 'connected'),
             // ADR-022 2026-12-04 addendum, decision 25: the count the daily email lists.
             // ponytail: reads every settled ref per gateway on each load; cache it if the dashboard slows.
-            'payments_not_settled' => array_sum(array_map('count', app(SettlementReconciliationService::class)->overdueByGateway())),
+            'payments_not_settled' => array_sum(array_map(fn (LazyCollection $late) => $late->count(), app(SettlementReconciliationService::class)->overdueByGateway())),
             // ADR-125 decision 21: a manual supplier has no drift check, and
             // recordOrderDrawdown() runs after commit and swallows errors,
             // so a Delivered order with no drawdown is surfaced here.

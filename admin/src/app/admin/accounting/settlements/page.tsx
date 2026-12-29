@@ -275,6 +275,8 @@ function PaymentSettlements() {
           {lastResult.paid_but_not_settled.length > 0 && (
             <p className="text-warning-ink">
               Paid but not yet settled in any file: {lastResult.paid_but_not_settled.map((r) => r.reference).join(", ")}
+              {lastResult.paid_but_not_settled_total > lastResult.paid_but_not_settled.length &&
+                ` and ${lastResult.paid_but_not_settled_total - lastResult.paid_but_not_settled.length} more, on the settlement's page`}
             </p>
           )}
         </div>

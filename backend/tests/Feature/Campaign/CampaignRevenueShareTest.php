@@ -15,12 +15,14 @@ use App\Services\Accounting\MonthCloseService;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Order\DeliveryStatus;
+use App\Support\LongPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\ProvesBankStatements;
+use Tests\Concerns\ReadsPdfText;
 use Tests\TestCase;
 
 /**
@@ -32,6 +34,7 @@ use Tests\TestCase;
 class CampaignRevenueShareTest extends TestCase
 {
     use ProvesBankStatements;
+    use ReadsPdfText;
     use RefreshDatabase;
 
     private AdminUser $admin;
@@ -214,6 +217,43 @@ class CampaignRevenueShareTest extends TestCase
         $this->get("/api/campaign-statements/{$statement->id}/pdf")
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+    }
+
+    /** ADR-083 2026-12-29 addendum, decision 13: laid out in batches, so every line is still there, once and in order. */
+    public function test_a_long_statement_carries_every_frozen_line_and_its_status(): void
+    {
+        $campaign = $this->campaign(fixed: 0, bp: 200);
+        $code = $this->code($campaign);
+        $this->order($code, 30_000, profit: 2_000);
+        $first = $this->closeNovember();
+        app(MonthCloseService::class)->reopen($first, 'late orders', $this->admin->id);
+        Carbon::setTestNow('2026-12-06 02:00:00');
+        $second = $this->closeNovember();
+
+        $lines = array_map(fn (int $i) => [
+            'order' => sprintf('…%06d', $i), 'date' => sprintf('2026-11-%02d', 1 + intdiv($i, 20)),
+            // Rows of different heights, so pages break at different rows.
+            'game' => $i % 7 === 0 ? 'A game with a name long enough to take two lines or three' : 'MLBB', 'package' => "P{$i}", 'player' => '12••'.($i % 90), 'sales_sen' => 1_000 + $i,
+        ], range(0, 2 * LongPdf::BATCH + 37));
+        // Written past the model: a frozen statement refuses it.
+        DB::table('campaign_month_statements')->update(['lines' => json_encode($lines), 'sales_sen' => array_sum(array_column($lines, 'sales_sen'))]);
+
+        Sanctum::actingAs($this->admin);
+        $pdf = fn (AccountingPeriodClose $close) => self::pdfText($this->get('/api/campaign-statements/'.CampaignMonthStatement::query()->where('accounting_period_close_id', $close->id)->value('id').'/pdf')->assertOk()->getContent());
+        $current = $pdf($second);
+
+        // Order, date and sales: one string each, in the order they are drawn.
+        $drawn = array_values(array_filter($current, fn (string $t) => preg_match('/^(…\d{6}|\d{1,2} Nov|P\d+|\d+\.\d{2})$/u', $t) === 1));
+        $this->assertSame(array_merge(...array_map(fn (array $l) => [$l['order'], ((int) substr($l['date'], -2)).' Nov', $l['package'], number_format($l['sales_sen'] / 100, 2)], $lines)), $drawn);
+        $this->assertContains(count($lines).' orders, RM '.number_format(array_sum(array_column($lines, 'sales_sen')) / 100, 2).' in sales', $current);
+        $this->assertCount(1, array_keys($current, 'Sales Statement', true), 'the heading is on the first page only');
+        $this->assertCount(1, array_keys($current, 'Amount for November 2026', true));
+        $this->assertContains('the statement of 5 December 2026, after the month was reopened', $current);
+
+        $replaced = 'This statement was replaced after the month was reopened. It is kept for the record only.';
+        $this->assertNotContains($replaced, $current);
+        $this->assertContains($replaced, $pdf($first));
+        $this->getJson("/api/campaigns/{$campaign->id}")->assertJsonPath('statements.0.orders', count($lines))->assertJsonPath('statements.1.voided', true);
     }
 
     private function schedule(): CampaignFeeSchedule

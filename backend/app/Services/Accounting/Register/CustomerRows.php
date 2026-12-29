@@ -69,7 +69,7 @@ final class CustomerRows
      * `MembershipCheckoutAttempt.total_charged_sen`/`fee_sen` (confusingly
      * named — `fee_sen` there is the *plan* fee, not CHIP's fee; the real
      * CHIP fee is `total_charged_sen - fee_sen`, exactly the computation
-     * `SettlementReconciliationService::resolveMatch()` already does).
+     * `SettlementReconciliationService::resolveMatches()` already does).
      * `MembershipFeeService::recordFeePaid()` writes the attempt's own
      * `subscription_number` into `MembershipFeeRecord.idempotency_key`
      * (see `MembershipSubscriptionService::completePaidAttempt()`) — the

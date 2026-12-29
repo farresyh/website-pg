@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Throwable;
+
 /**
  * One CSV document in memory, so a download and the month-end pack write the same bytes.
  * Every row goes through put(), so no export writes a cell a spreadsheet would run (ADR-152 decision 8).
@@ -32,11 +34,17 @@ final class Csv
     {
         $path = tempnam(sys_get_temp_dir(), 'csv-');
         $out = fopen($path, 'w');
-        self::put($out, $header);
-        foreach ($rows as $row) {
-            self::put($out, $row);
+        try {
+            self::put($out, $header);
+            foreach ($rows as $row) {
+                self::put($out, $row);
+            }
+        } catch (Throwable $e) {
+            unlink($path);
+            throw $e;
+        } finally {
+            fclose($out);
         }
-        fclose($out);
 
         return $path;
     }

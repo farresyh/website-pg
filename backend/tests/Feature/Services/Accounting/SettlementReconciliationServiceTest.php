@@ -25,6 +25,7 @@ use App\Services\Reseller\WalletTopupAttemptStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\SettlementFixture;
@@ -166,6 +167,50 @@ class SettlementReconciliationServiceTest extends TestCase
         ]);
     }
 
+    /** ADR-083 2026-12-29 addendum, decision 14: one file of a busy month, more transactions than a statement takes values. */
+    public function test_a_file_larger_than_one_batch_loses_and_repeats_nothing(): void
+    {
+        $order = $this->hitPayOrder();
+        $topup = $this->paidWalletTopupAttempt(['gateway' => 'hitpay', 'chip_payment_ref' => 'request-2500', 'total_charged_sen' => 700, 'amount_sen' => 650]);
+        $row = fn (int $i, string $id, string $ref, int $sen = 100) => new ParsedSettlementTransaction(transactionId: $id, paymentRef: $ref, referenceCode: null, amountSen: $sen, feeSen: 1, netAmountSen: $sen - 1, acquirer: 'x', settledOn: Carbon::parse('2026-09-09'), charged: Charge::myr($sen));
+        $rows = array_map(fn (int $i) => match ($i) {
+            1 => $row(1, 'charge-1', 'request-1', 1_100),
+            2_500 => $row(2_500, 'charge-2500', 'request-2500', 700),
+            default => $row($i, "charge-{$i}", "nobody-{$i}"),
+        }, range(1, 2_600));
+        // The gateway lists one transaction twice: the unique id keeps one of them and the rest of its batch.
+        $rows[] = $row(0, 'charge-2590', 'nobody-2590');
+        $file = fn (array $rows) => new ParsedSettlementFile(dateFrom: Carbon::parse('2026-09-07'), dateTo: Carbon::parse('2026-09-09'), fileGrossSen: array_sum(array_column($rows, 'amountSen')), fileFeeSen: count($rows), fileNetSen: array_sum(array_column($rows, 'netAmountSen')), transactions: $rows);
+
+        $this->service()->record('hitpay', $file(array_slice($rows, 10, 5)), ['original_filename' => 'early.json'], null);
+        DB::enableQueryLog();
+        $outcome = $this->service()->record('hitpay', $file($rows), ['original_filename' => 'month.json'], null);
+
+        $this->assertSame([2, 2_593, 6], [$outcome['newly_matched'], $outcome['newly_unmatched'], $outcome['already_reconciled_skipped']]);
+        $this->assertSame(2_600, SettledTransaction::query()->count());
+        $this->assertSame([1_100 + 700, 21 + 50], [$outcome['settlement']->matched_gross_sen, $outcome['settlement']->matched_fee_sen]);
+        $this->assertSame([$order->id, $topup->id], SettledTransaction::query()->whereNotNull('matched_id')->orderBy('id')->pluck('matched_id')->all());
+        $this->assertNotNull(SettledTransaction::query()->where('transaction_id', 'charge-2')->sole()->created_at);
+        // Only the last batch, with the repeat in it, is written row by row.
+        $this->assertLessThan(2_600, count(DB::getQueryLog()));
+
+        $this->expectException(ValidationException::class);
+        $this->service()->record('hitpay', $file($rows), ['original_filename' => 'again.json'], null);
+    }
+
+    public function test_the_waiting_list_comes_a_page_at_a_time_with_the_whole_count(): void
+    {
+        foreach (range(1, SettlementReconciliationService::LISTED + 3) as $i) {
+            Order::factory()->create(['order_number' => sprintf('PG-W%04d', $i), 'payment_gateway' => 'chip', 'payment_ref' => "w-{$i}", 'payment_status' => PaymentStatus::Paid, 'paid_at' => '2026-09-07 12:00:00', 'final_amount' => 500]);
+        }
+        $page = fn (int $n) => $this->service()->paidButNotSettled(Carbon::parse('2026-09-07'), Carbon::parse('2026-09-07'), 'chip', $n);
+
+        [$first, $second] = [$page(1), $page(2)];
+
+        $this->assertSame([SettlementReconciliationService::LISTED + 3, 2], [$first['total'], $first['last_page']]);
+        $this->assertSame(array_map(fn (int $i) => sprintf('PG-W%04d', $i), range(1, SettlementReconciliationService::LISTED + 3)), array_column([...$first['rows'], ...$second['rows']], 'reference'));
+    }
+
     /** ADR-022 2026-12-05 review, correction 1: another gateway's row matches on its payment ref, not its own transaction id. */
     public function test_the_core_matches_another_gateways_row_on_its_payment_ref(): void
     {
@@ -177,7 +222,7 @@ class SettlementReconciliationServiceTest extends TestCase
         $row = SettledTransaction::query()->firstOrFail();
         $this->assertSame(['hitpay', 'charge-1', 'request-1', $order->id], [$row->gateway, $row->transaction_id, $row->payment_ref, $row->matched_id]);
         $this->assertSame(['hitpay', 'matched'], [$outcome['settlement']->gateway, $outcome['settlement']->fresh()->status]);
-        $this->assertSame([], $this->service()->paidButNotSettled(Carbon::parse('2026-09-07'), Carbon::parse('2026-09-07'), 'hitpay'));
+        $this->assertSame([], $this->service()->paidButNotSettled(Carbon::parse('2026-09-07'), Carbon::parse('2026-09-07'), 'hitpay')['rows']);
     }
 
     /** ADR-022 2026-12-05 review: a net short of gross less fee (a payout fee, say) is variance, never booked silently. */
@@ -590,7 +635,7 @@ class SettlementReconciliationServiceTest extends TestCase
     {
         Order::factory()->create(['order_number' => 'PG-MISSING', 'payment_gateway' => 'chip', 'payment_ref' => 'tx-never-settled', 'payment_status' => PaymentStatus::Paid, 'paid_at' => '2026-09-07 12:00:00', 'final_amount' => 500]);
 
-        $rows = $this->service()->paidButNotSettled(Carbon::parse('2026-09-07'), Carbon::parse('2026-09-07'), 'chip');
+        $rows = $this->service()->paidButNotSettled(Carbon::parse('2026-09-07'), Carbon::parse('2026-09-07'), 'chip')['rows'];
 
         $this->assertCount(1, $rows);
         $this->assertSame('PG-MISSING', $rows[0]['reference']);

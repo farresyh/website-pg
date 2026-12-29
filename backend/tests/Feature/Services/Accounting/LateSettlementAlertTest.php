@@ -12,6 +12,7 @@ use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Backup\BackupFailureAlerter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\LazyCollection;
 use Tests\TestCase;
 
 /**
@@ -49,7 +50,7 @@ class LateSettlementAlertTest extends TestCase
     /** @return array<string, list<string>> */
     private function overdue(): array
     {
-        return array_map(fn (array $rows) => array_column($rows, 'reference'), app(SettlementReconciliationService::class)->overdueByGateway());
+        return array_map(fn (LazyCollection $rows) => $rows->pluck('reference')->all(), app(SettlementReconciliationService::class)->overdueByGateway());
     }
 
     public function test_a_payment_older_than_n_days_before_the_last_covered_day_is_overdue(): void
@@ -92,6 +93,17 @@ class LateSettlementAlertTest extends TestCase
         $this->settlement('2026-11-10');
         $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->once()
             ->withArgs(fn (string $subject, string $body) => $subject === 'Payments not settled' && str_contains($body, $late->order_number));
+
+        $this->artisan('app:check-late-settlements')->assertSuccessful();
+    }
+
+    /** ADR-083 2026-12-29 addendum, decision 14: an email of every reference of a busy month would not be sent. */
+    public function test_a_long_list_is_counted_in_full_and_named_in_part(): void
+    {
+        $orders = array_map(fn () => $this->order('2026-11-05 10:00:00')->order_number, range(1, SettlementReconciliationService::LISTED + 2));
+        $this->settlement('2026-11-10');
+        $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->once()
+            ->withArgs(fn (string $subject, string $body) => str_contains($body, 'CHIP: 102 payment(s) not settled: '.$orders[0]) && str_contains($body, $orders[99].' and 2 more') && ! str_contains($body, $orders[100]));
 
         $this->artisan('app:check-late-settlements')->assertSuccessful();
     }

@@ -50,7 +50,12 @@ use RuntimeException;
  */
 final class SettlementReconciliationService
 {
-    /** HitPay pays out only from RM5 (HitPay support, 2026-12-05). */
+    /** Transactions read or written in one statement: a busy month's file is tens of thousands of rows, and MySQL takes 65,535 values. */
+    private const BATCH = 1000;
+
+    /** Unsettled payments a screen or an email names at once; the count is always of all of them. */
+    public const LISTED = 100;
+
     public function __construct(private readonly SettlementFileParser $parser) {}
 
     /**
@@ -83,13 +88,16 @@ final class SettlementReconciliationService
             $this->refuseNothingNew(ChipGateway::KEY, $this->transactionIds($parsed));
         }
 
+        $waiting = $this->paidButNotSettled($parsed->dateFrom, $parsed->dateTo, ChipGateway::KEY);
+
         return new SettlementIngestResult(
             settlement: $outcome['settlement']->fresh(),
             newlyMatchedCount: $outcome['newly_matched'],
             newlyUnmatchedCount: $outcome['newly_unmatched'],
             alreadyReconciledSkippedCount: $outcome['already_reconciled_skipped'],
             unmatchedTransactionIds: $outcome['unmatched_transaction_ids'],
-            paidButNotSettled: $this->paidButNotSettled($parsed->dateFrom, $parsed->dateTo, ChipGateway::KEY),
+            paidButNotSettled: $waiting['rows'],
+            paidButNotSettledTotal: $waiting['total'],
         );
     }
 
@@ -117,19 +125,19 @@ final class SettlementReconciliationService
         }
 
         return DB::transaction(function () use ($gateway, $parsed, $evidence, $adminUserId, $transactionIds) {
-            $alreadyReconciled = SettledTransaction::query()
-                ->where('gateway', $gateway)
-                ->whereIn('transaction_id', $transactionIds)
-                ->pluck('transaction_id')
-                ->all();
+            /** @var array<string, int> $alreadyReconciled  transaction id => 1 */
+            $alreadyReconciled = [];
+            foreach (array_chunk($transactionIds, self::BATCH) as $ids) {
+                $alreadyReconciled += SettledTransaction::query()->where('gateway', $gateway)->whereIn('transaction_id', $ids)->toBase()->pluck('transaction_id')->mapWithKeys(fn (string $id) => [$id => 1])->all();
+            }
 
-            if (count(array_unique($alreadyReconciled)) === count(array_unique($transactionIds))) {
+            if (count($alreadyReconciled) === count(array_unique($transactionIds))) {
                 $this->refuseNothingNew($gateway, $transactionIds);
             }
 
             $newTransactions = array_filter(
                 $parsed->transactions,
-                fn (ParsedSettlementTransaction $t) => ! in_array($t->transactionId, $alreadyReconciled, true),
+                fn (ParsedSettlementTransaction $t) => ! isset($alreadyReconciled[$t->transactionId]),
             );
 
             $this->refuseClosedMonths($newTransactions);
@@ -240,54 +248,33 @@ final class SettlementReconciliationService
         $hasGrossMismatch = false;
         $driftLines = [];
 
-        foreach ($newTransactions as $transaction) {
-            $match = $this->resolveMatch($gateway, $transaction->paymentRef);
+        foreach (array_chunk($newTransactions, self::BATCH) as $batch) {
+            $matches = $this->resolveMatches($gateway, array_map(fn (ParsedSettlementTransaction $t) => $t->paymentRef, $batch));
+            $rows = array_map(fn (ParsedSettlementTransaction $t) => $this->settledRow($gateway, $t, $matches[strtolower($t->paymentRef)] ?? null, $settlement), $batch);
+            $saved = $this->saveRows($rows);
+            $alreadyReconciledSkipped += count($rows) - count($saved);
 
-            try {
-                $row = SettledTransaction::query()->create([
-                    'gateway' => $gateway,
-                    'transaction_id' => $transaction->transactionId,
-                    'payment_ref' => $transaction->paymentRef,
-                    'matched_type' => $match['type'] ?? null,
-                    'matched_id' => $match['id'] ?? null,
-                    'local_gross_sen' => $match['gross'] ?? null,
-                    'local_fee_sen' => $match['fee'] ?? null,
-                    'local_charge_currency' => isset($match['expected']) ? $match['expected']->currency : null,
-                    'local_charge_minor' => isset($match['expected']) ? $match['expected']->minor : null,
-                    'amount_sen' => $transaction->amountSen,
-                    'charge_currency' => $transaction->charged->currency,
-                    'charge_amount_minor' => $transaction->charged->minor,
-                    'fee_sen' => $transaction->feeSen,
-                    'reported_fee_sen' => $match['reported_fee'] ?? null,
-                    'net_amount_sen' => $transaction->netAmountSen,
-                    'acquirer' => $transaction->acquirer,
-                    'settled_on' => $transaction->settledOn->toDateString(),
-                    'payment_settlement_id' => $settlement->id,
-                ]);
-            } catch (UniqueConstraintViolationException) {
-                // Another upload reconciled it between the pre-check and here.
-                $alreadyReconciledSkipped++;
+            foreach ($saved as $row) {
+                $match = $matches[strtolower($row->payment_ref)] ?? null;
 
-                continue;
-            }
+                if ($match === null) {
+                    $newlyUnmatched++;
+                    $unmatchedTransactionIds[] = $row->transaction_id;
 
-            if ($match === null) {
-                $newlyUnmatched++;
-                $unmatchedTransactionIds[] = $transaction->transactionId;
+                    continue;
+                }
 
-                continue;
-            }
+                $newlyMatched++;
+                $matchedGross += $match['gross'];
+                $matchedFee += $match['fee'];
 
-            $newlyMatched++;
-            $matchedGross += $match['gross'];
-            $matchedFee += $match['fee'];
-
-            // ADR-154 decision 15: charge against charge, in one place.
-            if ($row->hasGrossMismatch()) {
-                $hasGrossMismatch = true;
-            }
-            if (($drift = $this->conversionDrift($row, $match)) !== null) {
-                $driftLines[] = $drift;
+                // ADR-154 decision 15: charge against charge, in one place.
+                if ($row->hasGrossMismatch()) {
+                    $hasGrossMismatch = true;
+                }
+                if (($drift = $this->conversionDrift($row, $match)) !== null) {
+                    $driftLines[] = $drift;
+                }
             }
         }
 
@@ -333,6 +320,57 @@ final class SettlementReconciliationService
         ];
     }
 
+    /** @param  ?array<string, mixed>  $match */
+    private function settledRow(string $gateway, ParsedSettlementTransaction $transaction, ?array $match, PaymentSettlement $settlement): SettledTransaction
+    {
+        return new SettledTransaction([
+            'gateway' => $gateway,
+            'transaction_id' => $transaction->transactionId,
+            'payment_ref' => $transaction->paymentRef,
+            'matched_type' => $match['type'] ?? null,
+            'matched_id' => $match['id'] ?? null,
+            'local_gross_sen' => $match['gross'] ?? null,
+            'local_fee_sen' => $match['fee'] ?? null,
+            'local_charge_currency' => isset($match['expected']) ? $match['expected']->currency : null,
+            'local_charge_minor' => isset($match['expected']) ? $match['expected']->minor : null,
+            'amount_sen' => $transaction->amountSen,
+            'charge_currency' => $transaction->charged->currency,
+            'charge_amount_minor' => $transaction->charged->minor,
+            'fee_sen' => $transaction->feeSen,
+            'reported_fee_sen' => $match['reported_fee'] ?? null,
+            'net_amount_sen' => $transaction->netAmountSen,
+            'acquirer' => $transaction->acquirer,
+            'settled_on' => $transaction->settledOn->toDateString(),
+            'payment_settlement_id' => $settlement->id,
+        ]);
+    }
+
+    /**
+     * Writes a batch in one statement. If another upload reconciled one of
+     * them since the check, the batch is written row by row without it.
+     *
+     * @param  list<SettledTransaction>  $rows
+     * @return list<SettledTransaction> the rows written
+     */
+    private function saveRows(array $rows): array
+    {
+        $now = now()->toDateTimeString();
+        try {
+            // A savepoint: what a failed statement wrote is taken back before the rows are tried one by one.
+            DB::transaction(fn () => SettledTransaction::query()->insert(array_map(fn (SettledTransaction $r) => $r->getAttributes() + ['created_at' => $now, 'updated_at' => $now], $rows)));
+
+            return $rows;
+        } catch (UniqueConstraintViolationException) {
+            return array_values(array_filter($rows, function (SettledTransaction $row) {
+                try {
+                    return $row->save();
+                } catch (UniqueConstraintViolationException) {
+                    return false;
+                }
+            }));
+        }
+    }
+
     /** A file that isn't a readable CHIP export is the uploader's error (422), never a 500. */
     private function parse(UploadedFile $file): ParsedSettlementFile
     {
@@ -346,12 +384,9 @@ final class SettlementReconciliationService
     /** @param  list<string>  $transactionIds */
     private function refuseNothingNew(string $gateway, array $transactionIds): never
     {
-        $settlementIds = SettledTransaction::query()
-            ->where('gateway', $gateway)
-            ->whereIn('transaction_id', $transactionIds)
-            ->distinct()
-            ->orderBy('payment_settlement_id')
-            ->pluck('payment_settlement_id')
+        $settlementIds = collect(array_chunk($transactionIds, self::BATCH))
+            ->flatMap(fn (array $ids) => SettledTransaction::query()->where('gateway', $gateway)->whereIn('transaction_id', $ids)->distinct()->pluck('payment_settlement_id'))
+            ->unique()->sort()
             ->map(fn (int $id) => "#{$id}")
             ->implode(', ');
 
@@ -402,10 +437,16 @@ final class SettlementReconciliationService
             : null;
     }
 
-    private function resolveMatch(string $gateway, string $paymentRef): ?array
+    /**
+     * @param  list<string>  $paymentRefs
+     * @return array<string, array<string, mixed>> lower-case payment ref (MySQL compares them so) => the record it paid
+     */
+    private function resolveMatches(string $gateway, array $paymentRefs): array
     {
-        if ($order = Order::query()->where('payment_gateway', $gateway)->where('payment_ref', $paymentRef)->where('is_test', false)->first(['id', 'order_number', 'final_amount', 'transaction_fee', 'gateway_fee_sen', 'currency', 'charge_amount_minor', 'fx_quote_id'])) {
-            return [
+        $matches = [];
+        // An order first, then a membership, then a top-up; the first record of each when two share a ref.
+        foreach (Order::query()->where('payment_gateway', $gateway)->whereIn('payment_ref', $paymentRefs)->where('is_test', false)->orderBy('id')->get(['id', 'payment_ref', 'order_number', 'final_amount', 'transaction_fee', 'gateway_fee_sen', 'currency', 'charge_amount_minor', 'fx_quote_id']) as $order) {
+            $matches[strtolower($order->payment_ref)] ??= [
                 'type' => SettlementMatchType::Order,
                 'id' => $order->id,
                 'expected' => $order->expectedCharge(),
@@ -417,8 +458,8 @@ final class SettlementReconciliationService
             ];
         }
 
-        if ($attempt = MembershipCheckoutAttempt::query()->where('gateway', $gateway)->where('payment_ref', $paymentRef)->first(['id', 'subscription_number', 'total_charged_sen', 'fee_sen', 'gateway_fee_sen', 'currency', 'charge_amount_minor', 'fx_quote_id'])) {
-            return [
+        foreach (MembershipCheckoutAttempt::query()->where('gateway', $gateway)->whereIn('payment_ref', $paymentRefs)->orderBy('id')->get(['id', 'payment_ref', 'subscription_number', 'total_charged_sen', 'fee_sen', 'gateway_fee_sen', 'currency', 'charge_amount_minor', 'fx_quote_id']) as $attempt) {
+            $matches[strtolower($attempt->payment_ref)] ??= [
                 'type' => SettlementMatchType::MembershipCheckoutAttempt,
                 'id' => $attempt->id,
                 'expected' => $attempt->expectedCharge(),
@@ -430,8 +471,8 @@ final class SettlementReconciliationService
             ];
         }
 
-        if ($topup = WalletTopupAttempt::query()->where('gateway', $gateway)->where('chip_payment_ref', $paymentRef)->first(['id', 'total_charged_sen', 'amount_sen', 'gateway_fee_sen'])) {
-            return [
+        foreach (WalletTopupAttempt::query()->where('gateway', $gateway)->whereIn('chip_payment_ref', $paymentRefs)->orderBy('id')->get(['id', 'chip_payment_ref', 'total_charged_sen', 'amount_sen', 'gateway_fee_sen']) as $topup) {
+            $matches[strtolower($topup->chip_payment_ref)] ??= [
                 'type' => SettlementMatchType::WalletTopupAttempt,
                 'id' => $topup->id,
                 'expected' => $topup->expectedCharge(),
@@ -441,7 +482,7 @@ final class SettlementReconciliationService
             ];
         }
 
-        return null;
+        return $matches;
     }
 
     /**
@@ -482,16 +523,27 @@ final class SettlementReconciliationService
      * *other* transactions entirely absent from this file, not a
      * disagreement about one that's actually in it).
      *
-     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>
+     * A page of them and how many there are: a month whose next file is late
+     * has one per order.
+     *
+     * @return array{rows: list<array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>, total: int, last_page: int}
      */
-    public function paidButNotSettled(Carbon $dateFrom, Carbon $dateTo, string $gateway): array
+    public function paidButNotSettled(Carbon $dateFrom, Carbon $dateTo, string $gateway, int $page = 1): array
     {
         // The window's dates are KL calendar dates (CHIP's own settlement
         // day); item 63 — they used to be read as UTC days, cutting at
         // 08:00 KL. Exclusive upper bound, same as Reports.
         [$from, $toExclusive] = app(ReportService::class)->dateRangeFromDates($dateFrom->toDateString(), $dateTo->toDateString());
 
-        return $this->unsettled($gateway, $from, $toExclusive)->values()->all();
+        $rows = [];
+        $total = 0;
+        foreach ($this->unsettled($gateway, $from, $toExclusive) as $payment) {
+            if (intdiv($total++, self::LISTED) === $page - 1) {
+                $rows[] = $payment;
+            }
+        }
+
+        return ['rows' => $rows, 'total' => $total, 'last_page' => max(1, (int) ceil($total / self::LISTED))];
     }
 
     /**
@@ -502,7 +554,7 @@ final class SettlementReconciliationService
      * today would measure the upload habit. A gateway with no settlement yet
      * has nothing to measure against.
      *
-     * @return array<string, array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>>
+     * @return array<string, LazyCollection<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>> read each time it is walked
      */
     public function overdueByGateway(): array
     {
@@ -510,11 +562,11 @@ final class SettlementReconciliationService
         $sources = collect(app(PaymentGatewayFactory::class)->settlementGateways())->pluck('settlement_source', 'key');
         foreach (app(PaymentGatewayFactory::class)->keys() as $gateway) {
             $coveredThrough = $sources[$gateway] === 'sync' ? $this->syncedThrough($gateway) : PaymentSettlement::query()->where('gateway', $gateway)->max('date_to');
-            $overdue[$gateway] = $coveredThrough === null ? [] : $this->unsettled(
+            $overdue[$gateway] = $coveredThrough === null ? LazyCollection::empty() : $this->unsettled(
                 $gateway,
                 null,
                 Carbon::parse(substr((string) $coveredThrough, 0, 10), MalaysiaTime::TIMEZONE)->subDays(PaymentGateway::settlementAlertDays($gateway))->utc(),
-            )->values()->all();
+            );
         }
 
         return $overdue;
@@ -558,7 +610,7 @@ final class SettlementReconciliationService
     /**
      * `fee_sen` is the processing fee the customer paid with the payment,
      * the same figure settlement matching compares CHIP's against
-     * (`resolveMatch()`'s `fee`). Until a payment's settlement file lands,
+     * (`resolveMatches()`'s `fee`). Until a payment's settlement file lands,
      * the books assume CHIP takes exactly that; the difference is the
      * payment processing gain/loss of the month the file lands in. So the
      * month close nets this, not a flat estimate, and its equation closes.
