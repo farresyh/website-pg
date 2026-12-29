@@ -19,6 +19,7 @@ use App\Support\LongPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\ProvesBankStatements;
@@ -42,6 +43,7 @@ class CampaignRevenueShareTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake(config('filesystems.accounting_disk'));
         $this->proveBankStatements(2026, 11);
         Carbon::setTestNow('2026-12-05 02:00:00'); // 10:00 in Kuala Lumpur: November has ended
         $this->primaryAffiliate();
@@ -295,7 +297,7 @@ class CampaignRevenueShareTest extends TestCase
         $closes = app(MonthCloseService::class);
         $allocate = $closes->preview(2026, 11)['allocate_sen'];
         $lines = $allocate === 0 ? [] : [['budget_envelope_id' => BudgetEnvelope::query()->value('id'), 'amount_sen' => $allocate]];
-        $cash = CashAccount::query()->where('is_active', true)->get()->map(fn (CashAccount $a) => ['cash_account_id' => $a->id, 'balance_sen' => 0])->all();
+        $cash = CashAccount::query()->where('is_active', true)->get()->map(fn (CashAccount $a) => $this->statement($a->id, 0))->all();
 
         return $closes->close(2026, 11, $lines, $cash, 'test', $this->admin->id);
     }

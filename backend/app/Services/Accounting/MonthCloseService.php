@@ -4,7 +4,6 @@ namespace App\Services\Accounting;
 
 use App\Models\AccountingPeriodClose;
 use App\Models\BudgetEnvelope;
-use App\Models\CashAccount;
 use App\Models\GatewayPayout;
 use App\Models\PaymentSettlement;
 use App\Services\Backup\BackupFailureAlerter;
@@ -49,6 +48,7 @@ final class MonthCloseService
         private readonly CloseJournal $journal,
         private readonly GatewayPayoutSyncService $payouts,
         private readonly SettlementCoverage $coverage,
+        private readonly StatementFigures $statements,
     ) {}
 
     /**
@@ -134,13 +134,13 @@ final class MonthCloseService
                 'pack' => $this->packs->latestFor($close),
             ],
             'envelopes' => BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
-            'cash_accounts' => CashAccount::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
+            'cash_accounts' => $this->statements->asked($year, $month),
         ];
     }
 
     /**
      * @param  list<array{budget_envelope_id: int, amount_sen: int}>  $allocationLines  must sum to the amount to allocate
-     * @param  list<array{cash_account_id: int, balance_sen: int}>  $cashBalances  one per active cash account
+     * @param  list<array{cash_account_id: int, opening_sen: int, in_sen: int, out_sen: int, balance_sen: int}>  $cashBalances  one per active cash account, from its statement
      * @param  ?string  $figuresKey  the `figures_key` of the preview this close was decided on
      * @param  ?callable(AccountingPeriodClose): void  $last  runs last in the transaction; what it throws undoes the close
      */
@@ -177,7 +177,7 @@ final class MonthCloseService
                 $this->reject('lines', sprintf('The allocation must total exactly RM%s; these lines total RM%s.', self::rm($allocate), self::rm($allocated)));
             }
 
-            $balances = $this->cashBalances($cashBalances);
+            $balances = $this->statements->check($cashBalances, $year, $month);
             $position = $this->position->asOf($year, $month, $allocate);
             $previousGap = $this->previousGapSen($year, $month);
             // ADR-083 2026-12-29 addendum, decision 16: what is closed is what was shown, also after a wait in the queue.
@@ -438,26 +438,6 @@ final class MonthCloseService
     private function liveOperatingProfit(AccountingPeriodClose $close): int
     {
         return $this->summary->profitLines(...MonthlyAccountingSummaryService::monthBounds($close->period_month->year, $close->period_month->month))['operating_profit_sen'];
-    }
-
-    /**
-     * @param  list<array{cash_account_id: int, balance_sen: int}>  $input
-     * @return list<array{cash_account_id: int, name: string, balance_sen: int}>
-     */
-    private function cashBalances(array $input): array
-    {
-        $given = collect($input)->keyBy(fn (array $b) => (int) $b['cash_account_id']);
-        $accounts = CashAccount::query()->where('is_active', true)->orderBy('id')->get();
-
-        if ($given->count() !== count($input) || $given->keys()->sort()->values()->all() !== $accounts->pluck('id')->sort()->values()->all()) {
-            $this->reject('cash_balances', 'Enter one balance for every active cash account.');
-        }
-
-        return $accounts->map(fn (CashAccount $a) => [
-            'cash_account_id' => $a->id,
-            'name' => $a->name,
-            'balance_sen' => (int) $given[$a->id]['balance_sen'],
-        ])->all();
     }
 
     /** The gap the latest earlier close carries; 0 before the first. The accountant's journal posts the change from it. */

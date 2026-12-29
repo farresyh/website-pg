@@ -40,9 +40,9 @@ class ClipAccountingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake(config('filesystems.accounting_disk'));
         $this->proveBankStatements(2026, 12);
         $this->setUpClipPayouts();
-        Storage::fake(config('filesystems.accounting_disk'));
         PlatformSettings::current()->update(['clip_payout_envelope_id' => BudgetEnvelope::query()->firstOrCreate(['name' => 'Marketing Budget'])->id]);
         $this->summary = app(MonthlyAccountingSummaryService::class);
     }

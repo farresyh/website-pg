@@ -5921,3 +5921,11 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Verified.** A test over six months of a gap that moves, is mistyped by RM1,000 and clears: profit equal to the Summary, suspense equal to the whole gap, and a balanced sheet each month. On a prototype the same six months gave journal lines identical to the old code's.
 
 **After release.** September to November have no frozen journal, so their statements change at once: September's profit in them moves by RM10.94. Packs already built keep the old layout until a new version is built.
+
+## 2026-12-29: Accounting controls 3: the close stands on each bank statement's figures (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 second addendum, decisions 2 and 3: `StatementFigures`. The close asks for four figures per cash account (opening, in, out, closing). It refuses a statement whose sum is not its closing balance, an opening that is not the last close's balance, and an account with money or movement but no statement file. The figures are kept beside the balance in `cash_balances`, so there is no migration. The close page shows the last close's balance, says what is wrong while the figures are typed, and takes the file there when only a written reason was given.
+
+**Verified.** `BankStatementEvidenceTest`: each refusal with its amounts, a new account with nothing to compare, money that came in and left again, a reason followed by a file, and a close queued without the figures. `statement-figures.test.ts` for the page's hints.
+
+**After release.** Backend and admin go out together: a page opened before the release is asked to reload. Closed months are not asked again.

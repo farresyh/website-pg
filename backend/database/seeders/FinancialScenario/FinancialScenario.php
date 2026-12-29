@@ -25,6 +25,7 @@ use App\Services\Accounting\AccountingEvidenceService;
 use App\Services\Accounting\EvidenceSubject;
 use App\Services\Accounting\MonthCloseService;
 use App\Services\Accounting\PaidFrom;
+use App\Services\Accounting\StatementFigures;
 use App\Services\Accounting\SupplierFundingService;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Fulfillment\ManualDeliveryService;
@@ -399,7 +400,7 @@ final class FinancialScenario
         $envelope = BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->firstOrFail();
         $bank = CashAccount::query()->firstOrCreate(['name' => 'Scenario Bank'], ['is_active' => true]);
         foreach (CashAccount::query()->where('is_active', true)->pluck('id') as $accountId) {
-            app(AccountingEvidenceService::class)->add(EvidenceSubject::BankStatement, AccountingEvidenceService::bankStatementId($accountId, $year, $month), null, 'Scenario: no real bank, so no statement.', $this->admin->id);
+            app(AccountingEvidenceService::class)->add(EvidenceSubject::BankStatement, AccountingEvidenceService::bankStatementId($accountId, $year, $month), UploadedFile::fake()->create('scenario-statement.pdf', 1, 'application/pdf'), null, $this->admin->id);
         }
 
         return $closes->close(
@@ -407,10 +408,12 @@ final class FinancialScenario
             $month,
             $preview['allocate_sen'] === 0 ? [] : [['budget_envelope_id' => $envelope->id, 'amount_sen' => $preview['allocate_sen']]],
             // The scenario's bank holds all the cash; any other account is counted at 0.
-            CashAccount::query()->where('is_active', true)->get()->map(fn (CashAccount $a) => [
-                'cash_account_id' => $a->id,
-                'balance_sen' => $a->id === $bank->id ? $this->bankAsOf(CarbonImmutable::create($year, $month, 1)->endOfMonth()->toDateString()) : 0,
-            ])->all(),
+            array_map(function (array $a) use ($bank, $year, $month) {
+                $opening = $a['last_balance_sen'] ?? 0;
+                $closing = $a['id'] === $bank->id ? $this->bankAsOf(CarbonImmutable::create($year, $month, 1)->endOfMonth()->toDateString()) : 0;
+
+                return ['cash_account_id' => $a['id'], 'opening_sen' => $opening, 'in_sen' => max(0, $closing - $opening), 'out_sen' => max(0, $opening - $closing), 'balance_sen' => $closing];
+            }, app(StatementFigures::class)->asked($year, $month)),
             'Scenario: CHIP fee estimate on unsettled payments',
             $this->admin->id,
         );
