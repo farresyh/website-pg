@@ -11,6 +11,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 
 /**
@@ -73,6 +74,28 @@ final class TransactionRegisterService
         });
     }
 
+    /** How many rows the range holds, without reading them. */
+    public function count(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?string $type = null): int
+    {
+        return array_sum(array_map(fn (RegisterSource $source) => $source->count($from, $toExclusive), $this->sources($from, $toExclusive, $type)));
+    }
+
+    /**
+     * The whole range as CSV, on disk before anyone is given it: a failure
+     * halfway is an error, never a file that looks complete. One transaction,
+     * so every batch reads the same moment.
+     *
+     * @return resource rewound; the system deletes it when it is closed or the process ends
+     */
+    public function csvFile(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?string $type = null): mixed
+    {
+        $file = tmpfile();
+        DB::transaction(fn () => TransactionRegisterCsv::write($file, $this->rows($from, $toExclusive, $type)));
+        rewind($file);
+
+        return $file;
+    }
+
     /** @return LengthAwarePaginator<int, array<string, mixed>> */
     public function paginate(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?string $type, int $page, int $perPage = 20): LengthAwarePaginator
     {
@@ -80,7 +103,7 @@ final class TransactionRegisterService
 
         return new LengthAwarePaginator(
             self::hydrate($sources, self::page($sources, $from, $toExclusive, ($page - 1) * $perPage, $perPage)),
-            array_sum(array_map(fn (RegisterSource $source) => $source->count($from, $toExclusive), $sources)),
+            $this->count($from, $toExclusive, $type),
             $perPage,
             $page,
         );

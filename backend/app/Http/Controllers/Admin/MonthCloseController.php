@@ -7,8 +7,10 @@ use App\Http\Requests\Admin\CloseAccountingMonthRequest;
 use App\Http\Requests\Admin\SaveCashAccountRequest;
 use App\Http\Requests\Admin\VoidBudgetEnvelopePostingRequest;
 use App\Models\AccountingPeriodClose;
+use App\Models\AccountingTask;
 use App\Models\CashAccount;
 use App\Models\MonthEndPack;
+use App\Services\Accounting\AccountingTaskService;
 use App\Services\Accounting\MonthCloseService;
 use App\Services\Accounting\MonthEndPackService;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +24,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** ADR-083 2026-10-10 addendum, decisions 9–14 — the month close on the Monthly Summary page. */
 class MonthCloseController extends Controller
 {
-    public function __construct(private readonly MonthCloseService $closes) {}
+    public function __construct(private readonly MonthCloseService $closes, private readonly AccountingTaskService $tasks) {}
 
     public function show(Request $request): JsonResponse
     {
@@ -31,31 +33,29 @@ class MonthCloseController extends Controller
             'month' => ['required', 'integer', Rule::in(range(1, 12))],
         ]);
 
-        return response()->json($this->closes->preview((int) $validated['year'], (int) $validated['month']));
+        $period = ['year' => (int) $validated['year'], 'month' => (int) $validated['month']];
+
+        // ADR-083 2026-12-29 addendum, decision 15: a close under way is what this month shows; a long history is read in the background.
+        if (($closing = $this->tasks->closeUnderWay(...$period)) !== null) {
+            return AccountingTaskController::accepted($closing);
+        }
+        if (AccountingTaskService::longHistory()) {
+            return AccountingTaskController::accepted($this->tasks->request(AccountingTask::PREVIEW, $period, $request->user()->id));
+        }
+
+        return response()->json($this->tasks->preview(...$period));
     }
 
     public function store(CloseAccountingMonthRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $period = ['year' => (int) $data['year'], 'month' => (int) $data['month']];
 
-        $close = $this->closes->close(
-            (int) $data['year'],
-            (int) $data['month'],
-            $data['lines'],
-            $data['cash_balances'],
-            $data['gap_note'] ?? null,
-            $request->user()->id,
-        );
+        if ($this->tasks->closeUnderWay(...$period) !== null || AccountingTaskService::longHistory()) {
+            return AccountingTaskController::accepted($this->tasks->request(AccountingTask::CLOSE, [...$data, ...$period], $request->user()->id));
+        }
 
-        Log::info('Accounting month closed', [
-            'close_id' => $close->id,
-            'period_month' => $close->period_month->toDateString(),
-            'allocated_sen' => $close->allocated_sen,
-            'gap_sen' => $close->gap_sen,
-            'admin_user_id' => $request->user()->id,
-        ]);
-
-        return response()->json(['close' => $close], 201);
+        return response()->json(['close' => $this->tasks->close($data, $request->user()->id)], 201);
     }
 
     /** Same shape as voiding a posting: a required reason. */

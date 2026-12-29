@@ -5,6 +5,7 @@ namespace App\Services\Accounting;
 use App\Models\AccountingPeriodClose;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonInterface;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -90,8 +91,15 @@ final class AccountingPeriod
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Check the accounting period inside the transaction that writes, or a close can slip in between.');
         }
-        DB::table('accounting_period_locks')->where('id', 1)->sharedLock()->first()
-            ?? throw new LogicException('The accounting period lock row is missing.');
+        try {
+            $lock = DB::table('accounting_period_locks')->where('id', 1)->sharedLock()->first();
+        } catch (QueryException $e) {
+            // MySQL 1205: waited 50 s for a close with a long history (decision 15). Nothing was written.
+            throw ($e->errorInfo[1] ?? null) === 1205
+                ? ValidationException::withMessages(['period' => ['A month is being closed right now, so nothing was saved. Try again in a few minutes.']])
+                : $e;
+        }
+        $lock ?? throw new LogicException('The accounting period lock row is missing.');
 
         // A locking read: under REPEATABLE READ a plain one can still show the months as they were before the wait.
         return AccountingPeriodClose::query()->active()->orderByDesc('period_month')->sharedLock()->first(['id', 'period_month'])?->period_month->toDateString();

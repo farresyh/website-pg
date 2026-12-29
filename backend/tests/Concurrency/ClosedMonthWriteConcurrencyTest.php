@@ -63,6 +63,21 @@ class ClosedMonthWriteConcurrencyTest extends TestCase
         $this->assertSame(1, $rows);
     }
 
+    /** Decision 15: a close with a long history can hold the month longer than MySQL lets a write wait. */
+    public function test_a_write_that_waits_too_long_says_a_month_is_being_closed(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Race supplier', 'slug' => 'race-supplier', 'currency' => 'MYR', 'api_config' => [], 'is_active' => true]);
+        $admin = AdminUser::factory()->superAdmin()->create();
+
+        DB::beginTransaction();
+        AccountingPeriod::lockForClose();
+        $run = Process::path(base_path())->env(self::ENV)->timeout(60)->run([PHP_BINARY, 'artisan', 'tinker', '--execute', "DB::statement('SET innodb_lock_wait_timeout = 1'); try { app(App\\Services\\Accounting\\SupplierFundingService::class)->recordTransfer(App\\Models\\Supplier::findOrFail({$supplier->id}), '2026-09-30', 'wise', 10000, 0, 'MYR', '100', null, 'LATE', null, {$admin->id}); } catch (Illuminate\\Validation\\ValidationException \$e) { echo \$e->getMessage(); }"]);
+        DB::rollBack();
+
+        $this->assertStringContainsString('A month is being closed right now', $run->output().$run->errorOutput());
+        $this->assertSame(0, SupplierTransfer::query()->count());
+    }
+
     /** @return array{0: ProcessResult, 1: int} */
     private function raceAgainstClose(string $code, string $table, bool $commit): array
     {

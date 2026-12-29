@@ -62,6 +62,7 @@ class TaskSchedule
     public const ROUTINE = [
         'voucher-expiry',
         'closed-month-check',
+        'accounting-task-pruning',
         'late-settlement-check',
         'gateway-payout-sync',
         'player-validation-pruning',
@@ -567,6 +568,12 @@ class TaskSchedule
             ->dailyAt('03:30')
             ->timezone(MalaysiaTime::TIMEZONE)
             ->name('closed-month-check')
+            ->withoutOverlapping($overlap);
+
+        // ADR-083 2026-12-29 addendum, decision 15: exports hold customers' order numbers, so their files go after a day.
+        $schedule->command('app:prune-accounting-tasks')
+            ->hourly()
+            ->name('accounting-task-pruning')
             ->withoutOverlapping($overlap);
 
         // ADR-022 2026-12-10 addendum, decision 5: payouts turn paid in the early afternoon, the day after they reach the bank.

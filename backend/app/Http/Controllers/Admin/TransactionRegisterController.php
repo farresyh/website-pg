@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Services\Accounting\TransactionRegisterCsv;
+use App\Models\AccountingTask;
+use App\Services\Accounting\AccountingTaskService;
 use App\Services\Accounting\TransactionRegisterService;
 use App\Services\Report\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -23,7 +23,7 @@ class TransactionRegisterController extends Controller
     /** One page is built in memory; the export is the whole range. */
     private const MAX_PER_PAGE = 200;
 
-    public function __construct(private readonly TransactionRegisterService $register) {}
+    public function __construct(private readonly TransactionRegisterService $register, private readonly AccountingTaskService $tasks) {}
 
     /** `type` filters to one row kind; `page`/`per_page` back real backend pagination (2026-09-28 addendum — was unpaginated before). */
     public function index(Request $request): JsonResponse
@@ -36,16 +36,18 @@ class TransactionRegisterController extends Controller
         return response()->json($this->register->paginate($from, $toExclusive, $type, $page, $perPage));
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): StreamedResponse|JsonResponse
     {
         [$from, $toExclusive] = $this->rangeFromRequest($request);
         $type = $request->filled('type') ? $request->query('type') : null;
 
-        // Written to disk first: a failure halfway is an error page, never a file that looks complete.
-        $file = tmpfile();
-        // One transaction, so every batch reads the same moment.
-        DB::transaction(fn () => TransactionRegisterCsv::write($file, $this->register->rows($from, $toExclusive, $type)));
-        rewind($file);
+        // ADR-083 2026-12-29 addendum, decision 15: a long one is made in the background.
+        if ($this->register->count($from, $toExclusive, $type) > config('accounting.request_limits.export_rows')) {
+            return AccountingTaskController::accepted($this->tasks->request(AccountingTask::EXPORT, [
+                'from' => self::klDate($request->query('from')), 'to' => self::klDate($request->query('to')), 'type' => is_string($type) ? $type : null,
+            ], $request->user()->id));
+        }
+        $file = $this->register->csvFile($from, $toExclusive, $type);
 
         // In pieces: fpassthru hands PHP's output buffer the whole file at once.
         return response()->streamDownload(function () use ($file): void {

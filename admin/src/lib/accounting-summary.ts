@@ -1,4 +1,5 @@
-import { apiDownload, apiFetch, apiUpload } from "@/lib/api-client";
+import { ApiError, apiDownload, apiFetch, apiUpload } from "@/lib/api-client";
+import { fetchOrWait, type WaitOptions } from "@/lib/accounting-task";
 
 /** ADR-083 decision 8, fills ADR-110 PR-B — Monthly Accounting Summary journal lines, one period at a time. */
 export interface MonthlyAccountingSummary {
@@ -124,6 +125,10 @@ export interface MonthClose {
   /** The gap the previous close carries. Only the change from it reaches the profit and loss (ADR-083 2026-12-29 addendum, decision 2). */
   previous_gap_sen: number;
   position: CashPosition;
+  /** Marks the figures on this page; sent back with the close. Null once closed. */
+  figures_key: string | null;
+  /** Why the last try to close this month failed, also when nobody was watching. */
+  last_close_error: string | null;
   /** The label of each key in position.assets, from the backend. */
   asset_labels: Record<string, string>;
   close: {
@@ -190,14 +195,25 @@ export interface CloseMonthValues {
   lines: { budget_envelope_id: number; amount_sen: number }[];
   cash_balances: { cash_account_id: number; balance_sen: number }[];
   gap_note: string | null;
+  /** From the MonthClose on screen: the backend refuses a close when its figures have changed since. */
+  figures_key: string;
 }
 
-export function getMonthClose(year: number, month: number) {
-  return apiFetch<MonthClose>(`/api/accounting/month-close?year=${year}&month=${month}`);
+export async function getMonthClose(year: number, month: number, wait?: WaitOptions): Promise<MonthClose> {
+  const path = `/api/accounting/month-close?year=${year}&month=${month}`;
+  try {
+    const answer = await fetchOrWait<MonthClose | { close: { id: number } }>(path, {}, wait);
+    if ("period" in answer) return answer;
+  } catch (err) {
+    // The close under way failed: the month itself says why (`last_close_error`).
+    if (!(err instanceof ApiError && err.payload?.kind === "close")) throw err;
+  }
+  // What was under way was the month's own close, and it has ended: now read the month.
+  return fetchOrWait<MonthClose>(path, {}, wait);
 }
 
-export function closeMonth(values: CloseMonthValues) {
-  return apiFetch<{ close: { id: number } }>("/api/accounting/month-close", { method: "POST", body: values });
+export function closeMonth(values: CloseMonthValues, wait?: WaitOptions) {
+  return fetchOrWait<{ close: { id: number } }>("/api/accounting/month-close", { method: "POST", body: values }, wait);
 }
 
 export function reopenMonthClose(closeId: number, reason: string) {
@@ -275,6 +291,6 @@ export interface OverviewTrendMonth {
   operating_profit_sen: number | null;
 }
 
-export function getAccountingOverview(year: number, month: number) {
-  return apiFetch<AccountingOverview>(`/api/accounting/overview?year=${year}&month=${month}`);
+export function getAccountingOverview(year: number, month: number, wait?: WaitOptions) {
+  return fetchOrWait<AccountingOverview>(`/api/accounting/overview?year=${year}&month=${month}`, {}, wait);
 }

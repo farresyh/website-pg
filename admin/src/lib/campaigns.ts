@@ -1,4 +1,5 @@
-import { apiDownload, apiFetch } from "@/lib/api-client";
+import { downloadOrWait, type WaitOptions } from "@/lib/accounting-task";
+import { apiFetch } from "@/lib/api-client";
 import { formatRm } from "@/components/reports/format";
 
 /**
@@ -180,8 +181,8 @@ export const addFee = (campaignId: number, body: FeeValues) =>
   apiFetch<{ id: number }>(`/api/campaigns/${campaignId}/fees`, { method: "POST", body });
 
 /** V30: the Sales Statement PDF of a closed month, for the KOL. */
-export const downloadStatement = (s: CampaignStatement, campaignName: string) =>
-  apiDownload(`/api/campaign-statements/${s.id}/pdf`, `statement-${campaignName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${s.month}.pdf`);
+export const downloadStatement = (s: CampaignStatement, campaignName: string, wait?: WaitOptions) =>
+  downloadOrWait(`/api/campaign-statements/${s.id}/pdf`, `statement-${campaignName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${s.month}.pdf`, wait);
 
 const percent = (bp: number) => `${(bp / 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 

@@ -189,8 +189,12 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
  * can't be used.
  */
 export async function apiDownload(path: string, filename: string): Promise<void> {
-  const response = await apiRequest(path);
-  const url = URL.createObjectURL(await response.blob());
+  saveBlob(await (await apiRequest(path)).blob(), filename);
+}
+
+/** Hands a file already fetched to the browser. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

@@ -759,6 +759,16 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
     - **Two partners with the same name keep two files.** The second is named `-2`, ignoring case, and INDEX.csv names the campaign and its number. Before, the later one replaced the earlier in the ZIP without a word.
 14. **A settlement file and its lists are read in batches.** Payments are matched 1,000 at a time and written together; if two uploads cross, that batch is written row by row, as before. The page shows 100 waiting payments at a time with the full count, and the late-payment email names the first 100 and says how many more there are. `orders` gets an index on gateway, status and paid date. One close replays the supplier pool once and shares it, instead of once per figure.
 
+*Phase 7: time*
+15. **Work too long for a web request is done by the queue, and is otherwise the same work.** The Monthly Summary's preview, the Overview, the close, a Transaction Register export and a KOL statement run in the request as before while they are small. Above a size (`config/accounting.php`: 60,000 paid orders in all, 25,000 export rows, 5,000 statement lines) the same address answers 202 with an `accounting_tasks` row, and the page waits for it. No limit was raised and no new lane was added: the job runs on `backups`, beside the month-end pack, with its 300 s.
+    - **`AccountingTaskService` holds no figure, check or lock of its own.** It calls the same preview, close, export and PDF as the request does.
+    - **A preview never closes.** A close runs only from the Close button, once (`tries` 1), and never more than 15 minutes after it was asked for: a queue that was down must not close a month hours later.
+    - **One close of a month at a time.** A unique `active_key` makes a double click one task; a second close with other figures is refused. The task is marked done inside the close's own transaction, so either both are saved or neither, and a task given up on can no longer commit.
+    - **A stopped worker is told, not guessed.** A task not started in 15 minutes, or not finished in 6, reads "failed" with what to do next, and the month can be asked for again. The month's page says why its last close failed, also to someone who had left.
+    - **Files stay private and short-lived.** They go to the accounting bucket under a random name, are served only through the Super Admin route, and are deleted after a day by `app:prune-accounting-tasks`, also when their worker died. Records of a close stay 30 days.
+    - **A dated write that waits longer than MySQL allows (50 s) is told a month is being closed,** instead of a server error.
+16. **What is closed is what was shown.** The preview carries `figures_key`, one mark over every profit term, the month-end position and the gap it carries on from. The close adds everything up again under its locks and refuses when the mark differs: the figures changed while the page was open or the close waited. The key is only compared, never used as a figure. Earlier months' drift is left out of it: the preview shows the nightly figure, and the allocation is still checked to the sen against the live one.
+
 **Stress test.**
 
 | Attempt | Before | After |
@@ -817,6 +827,21 @@ Decisions 13 and 14, same method (70,000 orders a month, 46 KOLs, 512 MB). All 1
 | Third month's close | 47 s | 38 s |
 | Cash position with 840,000 orders | 22 s | 18 s |
 
-**Known limit.** Memory no longer sets the limit in Accounting; time does. PHP on the web stops at 30 s of its own work (ADR-066). A close grows about 5 s of that for each closed month of 70,000 orders, so it would be stopped at roughly 300,000 orders of history; it is one transaction, so nothing would be half saved. An export of more than two or three such months, and one statement above about 20,000 lines, reach the same limit on the web (the pack is a background job with 300 s). The next step then is to run the close and the export as background jobs, not a higher limit.
+Decisions 15 and 16, on the same kind of data: one queue worker with production's options (512 MB, 300 s), PHP's web limit set to 30 s, a year of 840,000 paid orders closed month by month. The journal and the envelope posting of every close agreed to the sen, twelve allocations added up to twelve operating profits, and old and new code gave the same closes, statements and pack files.
+
+| 70,000 orders a month | In the request, 30 s | In the background |
+| --- | --- | --- |
+| Preview, 840,000 orders of history | stopped, no answer | 44 s |
+| Close with 280,000 / 350,000 orders | stopped, nothing saved | 68 s / 82 s |
+| Close with 840,000 orders | stopped, nothing saved | 182 s, 228 MB |
+| Register export, a year (889,574 lines) | stopped, no file | 131 s, 72 MB, the same bytes as a direct run |
+| Close pressed twice at once | not tested | one task, one close |
+| Figures change while the page is open or the close waits | closed on the new figures if the total was the same | refused, the page shows the new ones |
+| Worker killed in the middle of a close | not possible | nothing saved, the page says so, a second Close works |
+| The job runs out of its time | not possible | nothing saved, the page says so |
+| A delivery during a long close | not tested | 0.06 s, not held up |
+| A supplier transfer during a long close | server error after 50 s | after 50 s, "a month is being closed", nothing saved |
+
+**Known limit.** The background job's own 300 s is now the limit. A close checks every earlier closed month again, about 14 s for each month of 70,000 orders on the test machine, so it would reach 300 s at about 20 such months (1.4 million orders), sooner on a slower server. It fails cleanly: nothing is saved and the page says why. The step then is to split the check of earlier months, which needs its own decision. An export reaches the same limit at roughly two years of such months, and the message asks for a shorter range. The lane has one worker, so a preview asked for while a pack or the nightly backup is being made waits for it. While a long close runs, dated entries by an admin wait and may be refused; customers' orders are not. Production's own timing is not measured.
 
 **Open, not decided here.** Where an unexplained gap belongs (profit and loss today, or a suspense account); the accountant's view on an adjustment inside the same financial year.
