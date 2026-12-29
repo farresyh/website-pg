@@ -24,7 +24,7 @@ import { rmAccounting as formatRm } from "@/components/accounting/summaryLines";
 import { closeMonth, createCashAccount, reopenMonthClose, updateCashAccount, type MonthClose, type MonthEndPack } from "@/lib/accounting-summary";
 import { CashEquationTable, cashGapSen } from "@/components/accounting/CashEquationTable";
 import { StatementFigures } from "@/components/accounting/StatementFigures";
-import { signedRmToSen, statementSen, type TypedStatement } from "@/lib/statement-figures";
+import { signedRmToSen, statementProblem, statementSen, type TypedStatement } from "@/lib/statement-figures";
 import { ProofGapsList } from "@/components/accounting/ProofGapsList";
 import { MonthEndPackPanel } from "@/components/accounting/MonthEndPackPanel";
 
@@ -69,6 +69,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
   const newGap = gap - data.previous_gap_sen;
   const gapOk = Math.abs(gap) <= 100 && Math.abs(newGap) <= 100;
   const gaps = data.proof_gaps.length;
+  const wrongStatements = data.cash_accounts.filter((a) => { const sen = statementSen(statements[a.id]); return sen !== null && statementProblem(sen, a.last_balance_sen, a.has_statement_file) !== null; }).length;
   const allBalancesTyped = data.cash_accounts.every((a) => statementSen(statements[a.id]) !== null);
 
   function handleClose(e: React.FormEvent) {
@@ -205,7 +206,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
         </div>
       ) : (
         <form onSubmit={handleClose} className="space-y-3">
-          <Step n={2} title="Bank statements for the month" sub={`Four figures from each account's ${data.label} statement (RM).`} status={allBalancesTyped ? done("Entered") : todo("To enter")} open>
+          <Step n={2} title="Bank statements for the month" sub={`Four figures from each account's ${data.label} statement (RM).`} status={!allBalancesTyped ? todo("To enter") : wrongStatements > 0 ? todo(`${wrongStatements} to check`) : done("Adds up")} open>
             <div className="space-y-4">
               {data.cash_accounts.map((acc) => (
                 <StatementFigures
