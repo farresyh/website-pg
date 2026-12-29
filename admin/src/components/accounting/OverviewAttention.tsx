@@ -15,7 +15,7 @@ export interface AttentionItem {
 }
 
 export function attentionItems(data: AccountingOverview, summaryHref: string): AttentionItem[] {
-  const items: AttentionItem[] = data.warnings.map((w) => ({ tone: "danger", title: "A check could not run", detail: w, href: summaryHref }));
+  const items: AttentionItem[] = data.warnings.map((w) => ({ tone: "danger", title: "Look at this before closing", detail: w, href: summaryHref }));
 
   if (data.proof_gap_count > 0) {
     items.push({ tone: "warn", title: `${data.proof_gap_count} money record${data.proof_gap_count === 1 ? "" : "s"} without proof`, detail: "Each needs a receipt or a written reason before the month can close.", href: summaryHref });

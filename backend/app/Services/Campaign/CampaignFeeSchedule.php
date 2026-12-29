@@ -54,9 +54,9 @@ final class CampaignFeeSchedule
         $from = self::month($fromMonth);
         $to = $toMonth === null ? null : self::month($toMonth);
         $this->assertRow($monthlyFeeSen, $revenueShareBp, $revenueShareCapSen, $from, $to);
-        AccountingPeriod::assertOpen($from, 'from_month');
 
         return DB::transaction(function () use ($name, $monthlyFeeSen, $revenueShareBp, $revenueShareCapSen, $from, $to, $adminUserId) {
+            AccountingPeriod::assertOpen($from, 'from_month');
             $campaign = Campaign::query()->create([
                 'affiliate_id' => Affiliate::primary()->id,
                 'name' => $name,
@@ -78,9 +78,9 @@ final class CampaignFeeSchedule
         $from = self::month($fromMonth);
         $to = $toMonth === null ? null : self::month($toMonth);
         $this->assertRow($monthlyFeeSen, $revenueShareBp, $revenueShareCapSen, $from, $to);
-        AccountingPeriod::assertOpen($from, 'from_month');
 
         return DB::transaction(function () use ($campaign, $monthlyFeeSen, $revenueShareBp, $revenueShareCapSen, $from, $to, $adminUserId) {
+            AccountingPeriod::assertOpen($from, 'from_month');
             $latest = CampaignFee::query()->where('campaign_id', $campaign->id)->lockForUpdate()->max('from_month');
 
             if ($latest !== null && $from->toDateString() <= Carbon::parse($latest)->toDateString()) {
@@ -112,13 +112,14 @@ final class CampaignFeeSchedule
             default => $old->min($new)->copy()->addMonthNoOverflow(),
         };
 
-        if ($firstChanged !== null) {
-            AccountingPeriod::assertOpen($firstChanged, 'to_month');
-        }
+        return DB::transaction(function () use ($fee, $new, $firstChanged) {
+            if ($firstChanged !== null) {
+                AccountingPeriod::assertOpen($firstChanged, 'to_month');
+            }
+            $fee->update(['to_month' => $new]);
 
-        $fee->update(['to_month' => $new]);
-
-        return $fee;
+            return $fee;
+        });
     }
 
     /**

@@ -153,16 +153,11 @@ final class SettlementReconciliationService
      */
     private function refuseClosedMonths(array $newTransactions): void
     {
-        $closedDays = collect($newTransactions)
-            ->map(fn (ParsedSettlementTransaction $t) => $t->settledOn->toDateString())
-            ->unique()
-            ->filter(fn (string $day) => AccountingPeriod::isClosed($day))
-            ->sort()
-            ->values();
+        $closedDays = AccountingPeriod::closedDays(array_map(fn (ParsedSettlementTransaction $t) => $t->settledOn->toDateString(), $newTransactions));
 
-        if ($closedDays->isNotEmpty()) {
+        if ($closedDays !== []) {
             throw ValidationException::withMessages(['file' => [
-                'This file has transactions settled on '.$closedDays->implode(', ').', in a month that is already closed. Reopen that month first, then upload the file again.',
+                'This file has transactions settled on '.implode(', ', $closedDays).', in a month that is already closed. Reopen that month first, then upload the file again.',
             ]]);
         }
     }
@@ -485,7 +480,7 @@ final class SettlementReconciliationService
      * *other* transactions entirely absent from this file, not a
      * disagreement about one that's actually in it).
      *
-     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int}>
+     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>
      */
     public function paidButNotSettled(Carbon $dateFrom, Carbon $dateTo, string $gateway): array
     {
@@ -505,7 +500,7 @@ final class SettlementReconciliationService
      * today would measure the upload habit. A gateway with no settlement yet
      * has nothing to measure against.
      *
-     * @return array<string, array<int, array{reference: string, amount_sen: int, fee_sen: int}>>
+     * @return array<string, array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>>
      */
     public function overdueByGateway(): array
     {
@@ -550,7 +545,7 @@ final class SettlementReconciliationService
      * not settled" asset, one per gateway (ADR-022 2026-12-04 addendum,
      * decision 24).
      *
-     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int}>
+     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>
      */
     public function paidButNotSettledBefore(Carbon $toExclusive, string $gateway): array
     {
@@ -568,7 +563,7 @@ final class SettlementReconciliationService
      * month close nets this, not a flat estimate, and its equation closes.
      *
      * @param  list<string>  $settledRefs
-     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int}>
+     * @return array<int, array{reference: string, amount_sen: int, fee_sen: int, paid_on: string}>
      */
     private function unsettled(string $gateway, ?CarbonInterface $from, CarbonInterface $toExclusive, array $settledRefs): array
     {
@@ -580,25 +575,30 @@ final class SettlementReconciliationService
             // A voucher-covered order never reached CHIP (no payment_ref); said here, not left to SQL's NULL NOT IN.
             ->whereNotNull('payment_ref')
             ->whereNotIn('payment_ref', $settledRefs)
-            ->get(['order_number', 'final_amount', 'transaction_fee'])
-            ->map(fn (Order $o) => ['reference' => $o->order_number, 'amount_sen' => $o->final_amount, 'fee_sen' => (int) $o->transaction_fee]);
+            ->get(['order_number', 'final_amount', 'transaction_fee', 'paid_at'])
+            ->map(fn (Order $o) => ['reference' => $o->order_number, 'amount_sen' => $o->final_amount, 'fee_sen' => (int) $o->transaction_fee, 'paid_on' => self::klDay($o->paid_at)]);
 
-        $memberships = MembershipCheckoutAttempt::query()
+        $memberships = MembershipCheckoutAttempt::query()->with('feeRecord')
             ->where('gateway', $gateway)
             ->where('status', MembershipCheckoutAttemptStatus::Paid->value)
             ->whereHas('feeRecord', fn ($q) => $q->when($from, fn ($q) => $q->where('created_at', '>=', $from))->where('created_at', '<', $toExclusive))
             ->whereNotIn('payment_ref', $settledRefs)
-            ->get(['subscription_number', 'total_charged_sen', 'fee_sen'])
-            ->map(fn (MembershipCheckoutAttempt $m) => ['reference' => $m->subscription_number, 'amount_sen' => $m->total_charged_sen, 'fee_sen' => $m->total_charged_sen - $m->fee_sen]);
+            ->get()
+            ->map(fn (MembershipCheckoutAttempt $m) => ['reference' => $m->subscription_number, 'amount_sen' => $m->total_charged_sen, 'fee_sen' => $m->total_charged_sen - $m->fee_sen, 'paid_on' => self::klDay($m->feeRecord->created_at)]);
 
-        $walletTopups = WalletTopupAttempt::query()
+        $walletTopups = WalletTopupAttempt::query()->with('ledgerCredit')
             ->where('gateway', $gateway)
             ->where('status', WalletTopupAttemptStatus::Paid->value)
             ->whereHas('ledgerCredit', fn ($q) => $q->when($from, fn ($q) => $q->where('created_at', '>=', $from))->where('created_at', '<', $toExclusive))
             ->whereNotIn('chip_payment_ref', $settledRefs)
-            ->get(['reference', 'total_charged_sen', 'amount_sen'])
-            ->map(fn (WalletTopupAttempt $w) => ['reference' => $w->reference, 'amount_sen' => $w->total_charged_sen, 'fee_sen' => $w->total_charged_sen - $w->amount_sen]);
+            ->get()
+            ->map(fn (WalletTopupAttempt $w) => ['reference' => $w->reference, 'amount_sen' => $w->total_charged_sen, 'fee_sen' => $w->total_charged_sen - $w->amount_sen, 'paid_on' => self::klDay($w->ledgerCredit->created_at)]);
 
         return $orders->concat($memberships)->concat($walletTopups)->values()->all();
+    }
+
+    private static function klDay(CarbonInterface $at): string
+    {
+        return $at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
     }
 }
