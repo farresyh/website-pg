@@ -9,6 +9,7 @@ use App\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -17,11 +18,13 @@ use Tests\TestCase;
  */
 class MonthCloseControllerTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 9);
         Carbon::setTestNow('2026-10-05 10:00:00');
     }
 

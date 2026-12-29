@@ -28,6 +28,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -40,6 +41,7 @@ use Tests\TestCase;
  */
 class RebateAccountingTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private ResellerTier $ss;
@@ -51,6 +53,10 @@ class RebateAccountingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 9);
+        $this->proveBankStatements(2026, 10);
+        $this->proveBankStatements(2026, 11);
+        $this->proveBankStatements(2026, 12);
         Http::fake();
         AdminUser::factory()->create(['email' => 'founder@example.com', 'is_active' => true]);
         Carbon::setTestNow(Carbon::parse('2026-12-15 02:00:00', 'UTC'));

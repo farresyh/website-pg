@@ -31,6 +31,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Mockery;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -38,6 +39,7 @@ use Tests\TestCase;
  */
 class MonthCloseServiceTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private AdminUser $admin;
@@ -49,6 +51,8 @@ class MonthCloseServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 9);
+        $this->proveBankStatements(2026, 10);
         Carbon::setTestNow('2026-11-05 10:00:00');
         $this->admin = AdminUser::factory()->create();
         $this->capital = BudgetEnvelope::query()->firstOrCreate(['name' => 'Capital Rolling']);
@@ -335,6 +339,7 @@ class MonthCloseServiceTest extends TestCase
     {
         $bank = CashAccount::query()->create(['name' => 'LWF Maybank']);
         CashAccount::query()->create(['name' => 'Old', 'is_active' => false]);
+        $this->proveBankStatements(2026, 9);
 
         $this->assertRejected('cash_balances', fn () => $this->close(2026, 9, 0));
 

@@ -31,6 +31,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -41,6 +42,7 @@ use ZipArchive;
  */
 class MonthEndPackTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private AdminUser $admin;
@@ -50,6 +52,7 @@ class MonthEndPackTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 9);
         Storage::fake(config('filesystems.accounting_disk'));
         Storage::fake(config('filesystems.wallet_receipts_disk'));
         Carbon::setTestNow('2026-10-05 10:00:00');

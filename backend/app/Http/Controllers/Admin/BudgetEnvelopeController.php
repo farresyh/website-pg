@@ -17,6 +17,7 @@ use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
 use App\Services\Accounting\PaidFrom;
+use App\Services\Accounting\PaymentRecordGuard;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Voucher\MarketingVoucherCost;
 use App\Support\MalaysiaTime;
@@ -112,6 +113,8 @@ class BudgetEnvelopeController extends Controller
             referenceNo: $data['reference_no'] ?? null,
             receipt: $request->file('receipt'),
             campaignId: isset($data['campaign_id']) ? (int) $data['campaign_id'] : null,
+            idempotencyKey: PaymentRecordGuard::formKey($data['idempotency_key'] ?? null),
+            duplicateReason: $data['duplicate_reason'] ?? null,
         );
 
         Log::info('Envelope posting recorded', [
@@ -201,6 +204,7 @@ class BudgetEnvelopeController extends Controller
             'expense_category_label' => $posting->expense_category?->label(),
             'campaign_name' => $posting->campaign?->name,
             'reference_no' => $posting->reference_no,
+            'duplicate_reason' => $posting->duplicate_reason,
             'has_receipt' => $posting->receipt_path !== null,
             'reverses_posting_id' => $posting->reverses_posting_id,
             'is_voided' => $posting->reversal !== null,

@@ -64,6 +64,8 @@ final class SupplierFundingService
         ?UploadedFile $receipt,
         int $adminUserId,
         ?PaidFrom $paidBy = null,
+        ?string $idempotencyKey = null,
+        ?string $duplicateReason = null,
     ): SupplierTransfer {
         return AccountingFileStore::storeThen($receipt, config('filesystems.accounting_disk'), 'accounting/supplier-transfers', $transferredOn, fn (?string $receiptPath) => DB::transaction(function () use (
             $supplier,
@@ -78,8 +80,30 @@ final class SupplierFundingService
             $receiptPath,
             $adminUserId,
             $paidBy,
+            $idempotencyKey,
+            $duplicateReason,
         ) {
             AccountingPeriod::assertOpen($transferredOn, 'transferred_on');
+            // ADR-083 2026-12-29 addendum, decisions 5 and 6: one supplier's transfers are recorded one at a time, so a retry finds the first.
+            Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
+
+            $foreign = fn (?string $amount) => $amount === null ? null : number_format((float) $amount, 4, '.', '');
+            $sent = [$supplier->id, $transferredOn, $sourceChannel, $paidBy, $amountMyrSent, $feeMyr, $currency, $foreign($amountForeignReceived), $foreign($supplierFee), $referenceNo];
+            $existing = PaymentRecordGuard::replay(SupplierTransfer::class, $idempotencyKey, $receiptPath, fn (SupplierTransfer $t) => $sent === [
+                $t->supplier_id, $t->transferred_on->toDateString(), $t->source_channel, $t->paid_by, $t->amount_myr_sent, $t->fee_myr, $t->currency, $t->amount_foreign_received, $t->supplier_fee, $t->reference_no,
+            ], 'transfer');
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $live = fn () => SupplierTransfer::query()->where('supplier_id', $supplier->id)->whereNull('voided_at');
+            $duplicateReason = PaymentRecordGuard::reasonFor(
+                $live()->where(['transferred_on' => $transferredOn, 'amount_myr_sent' => $amountMyrSent]),
+                $live(),
+                $referenceNo,
+                $duplicateReason,
+                'transfer',
+            );
 
             $netForeignReceived = number_format((float) $amountForeignReceived - (float) ($supplierFee ?? 0), 4, '.', '');
 
@@ -96,6 +120,8 @@ final class SupplierFundingService
                 'effective_rate' => $this->effectiveRate($supplier, $transferredOn, $amountMyrSent, $feeMyr, $netForeignReceived),
                 'receipt_path' => $receiptPath,
                 'reference_no' => $referenceNo,
+                'idempotency_key' => $idempotencyKey,
+                'duplicate_reason' => $duplicateReason,
                 'created_by' => $adminUserId,
             ]);
 

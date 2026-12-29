@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, apiUpload, apiDownload } from "@/lib/api-client";
+import { fieldError, apiFetch, apiUpload, apiDownload } from "@/lib/api-client";
 
 
 /**
@@ -40,6 +40,8 @@ export interface SupplierTransfer {
   effective_rate: string | null;
   receipt_path: string | null;
   reference_no: string | null;
+  /** Why it was recorded although it looks like an earlier transfer. */
+  duplicate_reason: string | null;
   voided_at: string | null;
   void_reason: string | null;
   created_by: number | null;
@@ -194,6 +196,9 @@ export interface RecordSupplierTransferValues {
   receipt?: File | null;
   /** ADR-134 decision 16: set after the admin confirms a rate outside the supplier's spread band. */
   confirm_spread?: boolean;
+  /** One per form: sending the same form twice records once. */
+  idempotency_key: string;
+  duplicate_reason?: string;
 }
 
 export function recordSupplierTransfer(supplierId: number, values: RecordSupplierTransferValues) {
@@ -209,6 +214,8 @@ export function recordSupplierTransfer(supplierId: number, values: RecordSupplie
   if (values.reference_no) formData.append("reference_no", values.reference_no);
   if (values.receipt) formData.append("receipt", values.receipt);
   if (values.confirm_spread) formData.append("confirm_spread", "1");
+  formData.append("idempotency_key", values.idempotency_key);
+  if (values.duplicate_reason) formData.append("duplicate_reason", values.duplicate_reason);
 
   return apiUpload<{ transfer: SupplierTransfer; ledger_balance: string }>(
     `/api/accounting/suppliers/${supplierId}/transfers`,
@@ -291,7 +298,5 @@ export async function downloadSupplierTransferReceipt(transferId: number, filena
  * other error.
  */
 export function spreadConfirmation(err: unknown): string | null {
-  if (!(err instanceof ApiError) || err.status !== 422) return null;
-  const errors = err.payload?.errors as Record<string, string[] | undefined> | undefined;
-  return errors?.confirm_spread?.[0] ?? null;
+  return fieldError(err, "confirm_spread");
 }

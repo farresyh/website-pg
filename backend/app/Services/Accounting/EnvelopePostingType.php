@@ -43,6 +43,18 @@ enum EnvelopePostingType: string
         return $this === self::Expense || $this === self::DirectorPaidExpense;
     }
 
+    /** Money in or out of the company; a transfer, an allocation or a voucher charge stays inside it. */
+    public function movesRealMoney(): bool
+    {
+        return in_array($this, [self::Expense, self::DirectorPaidExpense, self::Funding, self::Repayment, self::Distribution], true);
+    }
+
+    /** @return list<string> */
+    public static function realMoney(): array
+    {
+        return array_values(array_map(fn (self $t) => $t->value, array_filter(self::cases(), fn (self $t) => $t->movesRealMoney())));
+    }
+
     /** Recorded by an admin on the Envelope Ledger; a profit allocation only comes from a month close (`MonthCloseService`), a marketing voucher posting only from `MarketingVoucherCost`. */
     public function isManual(): bool
     {

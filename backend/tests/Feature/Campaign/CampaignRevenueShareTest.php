@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ProvesBankStatements;
 use Tests\TestCase;
 
 /**
@@ -30,6 +31,7 @@ use Tests\TestCase;
  */
 class CampaignRevenueShareTest extends TestCase
 {
+    use ProvesBankStatements;
     use RefreshDatabase;
 
     private AdminUser $admin;
@@ -37,6 +39,7 @@ class CampaignRevenueShareTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->proveBankStatements(2026, 11);
         Carbon::setTestNow('2026-12-05 02:00:00'); // 10:00 in Kuala Lumpur: November has ended
         $this->primaryAffiliate();
         $this->admin = AdminUser::factory()->create(['role' => 'super_admin']);

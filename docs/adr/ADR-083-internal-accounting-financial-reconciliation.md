@@ -734,6 +734,12 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
 *Phase 2: one net profit*
 4. **One list says what a month earned after everything it spent.** `MonthlyAccountingSummaryService::AFTER_PROFIT_TERMS` (envelope expenses, marketing vouchers net of the balances given back, KOL and clip fees accrued) sits beside `PROFIT_TERMS`, and `netProfit()` sums both. The Monthly Summary, the Overview, the agents' accounting tool and the tests read it; a CI test holds each term to the journal's own account and sign; and `CloseJournal::freeze()` refuses a close whose journal earns a different profit. It is the accountant's profit before tax, before any change in the gap. A voucher's returned balance lifts the month it comes back in, as the envelope posting is dated. Operating profit and what the close shares out are unchanged, and so is the label "After envelope spending".
 
+*Phase 3: payments and proof*
+5. **One form, one record.** The posting form and the supplier transfer form carry their own key (a UUID, stored as `form:…` in a unique `idempotency_key`, apart from the keys marketing vouchers write). The same key with the same details answers with the record it already wrote, and drops the second copy of the file; with other details it is refused and names the record. Both writers check it after the lock that serialises them (every envelope; the one supplier).
+6. **A record that looks like an earlier one needs a written reason.** For real-money postings: same type, day, amount and director. For transfers: same supplier, day and amount. Either way, also the same bank reference. Two bank references that differ are two payments, so nothing is asked. The reason (10 characters or more, `duplicate_reason`) is kept on the record, on its row and in the CSV. It is a question, never a block: two such payments can be real. A voided record, a move between envelopes and a payout (once per withdrawal) are left out.
+7. **One bank debit can repay a director from several envelopes.** A repayment takes one line or more, all out, each envelope once; the header is their exact total, checked against what is owed. One debit, one posting, one proof. Expenses and dividends keep one envelope.
+8. **Each cash account's balance stands on a statement.** `EvidenceSubject::BankStatement` asks for one per cash account per ended month: a file, or a written reason, like every other proof, in the same append-only table. An open month asks for the accounts its close will ask a balance for; a closed month for those it closed with, as late proof. The month-end pack carries them. The system does not read the statement: whoever closes compares it with the typed balance.
+
 **Stress test.**
 
 | Attempt | Before | After |
@@ -750,9 +756,19 @@ A visible reason it matters: October's operating profit was RM129.22 while its n
 | A marketing voucher in the month | page RM43.00 above the accountant's profit | the same |
 | Its balance returned the next month | page unmoved, journal up | both up, that month |
 | A new cost mapped on one side only | unnoticed | CI fails, and the close refuses |
+| The same form sent twice, also by two MySQL processes at once | two records | one record, both answered with it |
+| Two forms for one payment, at once | two records | one, and the other is asked why |
+| A used form key with another amount | second record | refused, record named |
+| RM605.34 and RM33.00 from two envelopes in one debit | two records, RM605.34 and RM33.00 | one of RM638.34; a void gives both back |
+| Each line under the loan, the total over it | passed line by line | refused on the total |
+| A close with a balance and no statement | closed | refused, the account named |
+| September's statement for October, an unknown account, a month still running | no such record | proves nothing, refused, not asked |
+| An account archived or opened after the close | no such record | the closed month keeps its own accounts |
+
+On production, read-only, the 52 real-money postings and 14 live transfers would have raised no question by day and amount (four pairs match, each with its own bank reference) and two by a shared reference (one share capital deposit of three shareholders).
 
 On production, read-only, decision 1 passes October and November as they closed (13 and 49 payments, all paid on the last day) and stops December on 16 to 31 December. All 1,688 matched CHIP orders were settled the day after payment.
 
-**Rejected.** A block on any uncovered day (a quiet day would need a file CHIP has no rows for). A tick box for "no activity" (an unproven claim where our own payment records already answer). A lock on `accounting_period_closes` alone (no row to lock before the first close). A limit in ringgit on the gap (a hard block invites a fake entry, Q14).
+**Rejected.** A hard block on a second record that looks the same (two KOL fees of RM100 on one day are real). One key from the content instead of the form (the same two fees would be one). A new table for statements (the evidence table already keeps files and reasons, append-only). A block on any uncovered day (a quiet day would need a file CHIP has no rows for). A tick box for "no activity" (an unproven claim where our own payment records already answer). A lock on `accounting_period_closes` alone (no row to lock before the first close). A limit in ringgit on the gap (a hard block invites a fake entry, Q14).
 
 **Open, not decided here.** Where an unexplained gap belongs (profit and loss today, or a suspense account); the accountant's view on an adjustment inside the same financial year.

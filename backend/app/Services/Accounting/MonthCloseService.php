@@ -327,9 +327,9 @@ final class MonthCloseService
         if ($gaps === []) {
             return null;
         }
-        $names = implode(', ', array_map(fn (array $g) => sprintf('%s #%d (%s)', $g['subject_label'], $g['subject_id'], $g['problem'] === 'file_missing' ? 'file missing' : 'no proof'), $gaps));
+        $names = implode(', ', array_map(fn (array $g) => sprintf('%s %s (%s)', $g['subject_label'], $g['subject_type'] === EvidenceSubject::BankStatement->value ? 'of '.$g['description'] : "#{$g['subject_id']}", $g['problem'] === 'file_missing' ? 'file missing' : 'no proof'), $gaps));
 
-        return sprintf('%d money record%s in %s %s no proof: %s. Attach the receipt, or write why there is none, in the list below.', count($gaps), count($gaps) === 1 ? '' : 's', self::label($year, $month), count($gaps) === 1 ? 'has' : 'have', $names);
+        return sprintf('%d money record%s in %s %s no proof: %s. Attach the receipt or statement, or write why there is none, under Proof for every money record.', count($gaps), count($gaps) === 1 ? '' : 's', self::label($year, $month), count($gaps) === 1 ? 'has' : 'have', $names);
     }
 
     /**

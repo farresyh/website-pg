@@ -34,6 +34,7 @@ class BudgetEnvelopePosting extends Model
         'withdrawal_id',
         'voucher_id',
         'idempotency_key',
+        'duplicate_reason',
         'reference_no',
         'receipt_path',
         'reverses_posting_id',
