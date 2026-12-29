@@ -5913,3 +5913,11 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Verified.** Tests: accept and undo across a closed month, both refused once the last month closes, the first month still waiting, the same payment twice in one file and in two files, and rows that match nothing not called twice.
 
 **Not done.** Settlements already recorded keep their status. Production has no payment settled twice (read-only count, 2026-12-29). No production data changed.
+
+## 2026-12-29: Accounting controls 2: an unexplained difference is suspense, never profit (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 second addendum, decision 1. The account that takes a gap's change is now a liability, 2990 "Unexplained difference (suspense)". No journal line changes; the statements put it on the balance sheet. The accountant's profit before tax is the Monthly Summary's net profit in every month. The pack's README, the bank reconciliation note and the close page say so.
+
+**Verified.** A test over six months of a gap that moves, is mistyped by RM1,000 and clears: profit equal to the Summary, suspense equal to the whole gap, and a balanced sheet each month. On a prototype the same six months gave journal lines identical to the old code's.
+
+**After release.** September to November have no frozen journal, so their statements change at once: September's profit in them moves by RM10.94. Packs already built keep the old layout until a new version is built.

@@ -113,7 +113,7 @@
         @else
             Why, as written at the close: {{ $r['gap_note'] ?? '(no note: under RM1)' }}
         @endif
-        The reconciliation difference account's balance since the books began is {{ $rm($r['reconciliation_balance']) }} (debit positive): the difference with its sign turned.
+        The suspense account's balance since the books began is {{ $rm($r['reconciliation_balance']) }} (debit positive): the difference with its sign turned.
     </p>
 
     @foreach($payouts as $gateway => $rows)

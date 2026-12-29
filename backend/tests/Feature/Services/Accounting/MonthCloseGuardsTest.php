@@ -8,10 +8,12 @@ use App\Models\CashAccount;
 use App\Models\PaymentSettlement;
 use App\Services\Accounting\AccountantStatements;
 use App\Services\Accounting\MonthCloseService;
+use App\Services\Accounting\MonthlyAccountingSummaryService;
 use App\Services\Accounting\SettlementCoverage;
 use App\Services\Payment\Chip\ChipGateway;
 use Database\Seeders\FinancialScenario\FinancialScenario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\Concerns\ProvesBankStatements;
@@ -59,15 +61,15 @@ class MonthCloseGuardsTest extends TestCase
     }
 
     /** Closes with bank balances that leave exactly `$gapSen`. */
-    private function close(int $month, int $gapSen, ?string $note): AccountingPeriodClose
+    private function close(int $month, int $gapSen, ?string $note, int $year = 2026): AccountingPeriodClose
     {
         $closes = app(MonthCloseService::class);
-        $p = $closes->preview(2026, $month);
+        $p = $closes->preview($year, $month);
         $bank = CashAccount::query()->firstOrCreate(['name' => 'Scenario Bank'], ['is_active' => true]);
-        $this->proveBankStatements(2026, $month);
+        $this->proveBankStatements($year, $month);
         $balance = array_sum($p['position']['claims']) - array_sum($p['position']['assets']) + $gapSen;
 
-        return $closes->close(2026, $month,
+        return $closes->close($year, $month,
             $p['allocate_sen'] === 0 ? [] : [['budget_envelope_id' => BudgetEnvelope::query()->where('is_active', true)->value('id'), 'amount_sen' => $p['allocate_sen']]],
             CashAccount::query()->where('is_active', true)->get()->map(fn (CashAccount $a) => ['cash_account_id' => $a->id, 'balance_sen' => $a->id === $bank->id ? $balance : 0])->all(),
             $note, $this->s->admin->id);
@@ -175,7 +177,7 @@ class MonthCloseGuardsTest extends TestCase
 
         try {
             $this->close(10, 0, null);
-            $this->fail('A RM10.94 change reached the profit with no note.');
+            $this->fail('A RM10.94 change was posted with no note.');
         } catch (ValidationException $e) {
             $this->assertStringContainsString('RM10.94', $e->errors()['gap_note'][0]);
         }
@@ -184,7 +186,29 @@ class MonthCloseGuardsTest extends TestCase
         $this->assertSame(1_094, $this->reconciliationDifference($close));
     }
 
-    /** What the close put through the profit and loss as a reconciliation difference, credit positive. */
+    /**
+     * ADR-083 2026-12-29 second addendum, decision 1: over six months of a gap
+     * that moves, is mistyped and clears, the accountant's profit is the
+     * Summary's, and the balance sheet carries the whole gap.
+     */
+    public function test_a_difference_waits_in_suspense_and_never_touches_the_profit(): void
+    {
+        $this->payOn('2026-09-10 10:00');
+        $this->s->at('2026-09-12 12:00')->settleChip();
+        foreach ([[2026, 9, -1_094], [2026, 10, -1_095], [2026, 11, -1_094], [2026, 12, 0], [2027, 1, 100_000], [2027, 2, 0]] as [$year, $month, $gap]) {
+            $this->s->at(Carbon::create($year, $month, 1)->addMonthNoOverflow()->addDays(4)->toDateString().' 10:00');
+            $close = $this->close($month, $gap, 'Known cause.', $year)->fresh();
+            $statements = app(AccountantStatements::class)->for($close);
+
+            $label = "{$year}-{$month}";
+            $this->assertSame(MonthlyAccountingSummaryService::netProfit($close->profit_lines), $statements['profit_and_loss']['profit_before_tax']['month'], $label);
+            $suspense = collect($statements['trial_balance'])->firstWhere('code', '2990');
+            $this->assertSame($gap, ($suspense['credit_sen'] ?? 0) - ($suspense['debit_sen'] ?? 0), $label);
+            $this->assertSame(0, $statements['balance_sheet']['check']['now'], $label);
+        }
+    }
+
+    /** What the close posted to suspense, credit positive. */
     private function reconciliationDifference(AccountingPeriodClose $close): int
     {
         $this->assertNotEmpty(app(AccountantStatements::class)->for($close));

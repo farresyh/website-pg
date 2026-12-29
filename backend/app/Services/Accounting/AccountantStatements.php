@@ -36,7 +36,7 @@ final class AccountantStatements
         'advertising_kol' => 'marketing', 'advertising_pekanclip' => 'marketing', 'advertising_other' => 'marketing',
         'prepaid_kol_fees' => 'marketing', 'kol_fees_payable' => 'marketing', 'pekanclip_receivable' => 'marketing', 'pekanclip_fees_payable' => 'marketing',
         'bank_charges' => 'expenses', 'software' => 'expenses', 'professional_fees' => 'expenses', 'salary' => 'expenses', 'other_expenses' => 'expenses',
-        'retained_earnings' => 'prior_period', 'reconciliation_difference' => 'unexplained',
+        'retained_earnings' => 'prior_period', ChartOfAccounts::SUSPENSE => 'unexplained',
         'share_capital' => 'share_capital', 'director_loan' => 'director_loans', 'distributions' => 'dividends',
     ];
 
@@ -377,8 +377,8 @@ final class AccountantStatements
     /**
      * The bank balances typed at this close and the last, and the cash the
      * system expects (every claim less every non-cash asset): the difference
-     * is the close's gap, explained by its note. The reconciliation
-     * difference account carries the same amount with the sign turned
+     * is the close's gap, explained by its note. The suspense
+     * account carries the same amount with the sign turned
      * (decisions 28, 32, 33).
      *
      * @param  Collection<int, AccountingPeriodClose>  $closes
@@ -401,7 +401,7 @@ final class AccountantStatements
             'gap' => $close->gap_sen,
             'gap_note' => $close->gap_note,
             // Since the books began, not folded at a year end like the trial balance.
-            'reconciliation_balance' => (int) $closes->sum(fn (AccountingPeriodClose $c) => $this->month($c)['reconciliation_difference'] ?? 0),
+            'reconciliation_balance' => (int) $closes->sum(fn (AccountingPeriodClose $c) => $this->month($c)[ChartOfAccounts::SUSPENSE] ?? 0),
         ];
     }
 

@@ -271,12 +271,12 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
   );
 }
 
-/** The gap itself carries over; only its change since the last close reaches this month's profit and loss. */
+/** The gap itself carries over; only its change since the last close is posted this month, to suspense and never to profit. */
 function NewGap({ newGap, previous }: { newGap: number; previous: number }) {
-  if (newGap === 0) return previous === 0 ? null : <p className="mt-3 text-theme-sm text-ink-muted">All of this gap was carried from the last close ({formatRm(previous)}). Nothing new goes into the profit and loss.</p>;
+  if (newGap === 0) return previous === 0 ? null : <p className="mt-3 text-theme-sm text-ink-muted">All of this gap was carried from the last close ({formatRm(previous)}). Nothing new is unexplained this month.</p>;
   return (
     <p className={`mt-3 text-theme-sm ${Math.abs(newGap) > 100 ? "text-warning-ink" : "text-ink-muted"}`}>
-      The gap moved by {formatRm(newGap)} since the last close ({formatRm(previous)}). The accountant&apos;s profit and loss takes that change as a reconciliation difference, so find its cause first.
+      The gap moved by {formatRm(newGap)} since the last close ({formatRm(previous)}). That change goes to the accountant&apos;s suspense account, not to profit, and stays there until its cause is recorded. Look for the cause first.
     </p>
   );
 }
