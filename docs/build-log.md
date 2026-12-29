@@ -5929,3 +5929,11 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Verified.** `BankStatementEvidenceTest`: each refusal with its amounts, a new account with nothing to compare, money that came in and left again, a reason followed by a file, and a close queued without the figures. `statement-figures.test.ts` for the page's hints.
 
 **After release.** Backend and admin go out together: a page opened before the release is asked to reload. Closed months are not asked again.
+
+## 2026-12-29: Accounting controls 4: the nightly check covers everything a close stands on (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 second addendum, decision 4: `ClosedMonthCheck`, taken out of `MonthCloseService`. Each night it compares every closed month's operating and net profit, and every asset and claim of the latest closed month, with what it saw the night before. The email names each figure with both amounts. One migration: `accounting_period_closes.live_figures`, nullable.
+
+**Verified.** `ClosedMonthCheckTest`: ordinary trade and a new close say nothing; a September wallet row changed by hand is named once, with no profit moving and no close rewritten; an expense put into a closed month is named; a movement reported before the release is not reported again. On a throwaway MySQL with 840,000 orders in three closed months: 93 s and 108 MB, against 89 s and 89 MB for operating profit alone.
+
+**Not done.** The time grows with every closed month, as before this change.
