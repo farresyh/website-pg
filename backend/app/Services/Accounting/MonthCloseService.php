@@ -389,7 +389,8 @@ final class MonthCloseService
         $closes = AccountingPeriodClose::query()
             ->active()
             ->where('period_month', '<', Carbon::create($year, $month, 1)->toDateString())
-            ->get();
+            // Not the whole row: a close also keeps every line behind its position, megabytes each.
+            ->get(['id', 'period_month', 'allocated_sen', 'live_operating_profit_sen', 'live_checked_at']);
         $computed = $live || $closes->contains(fn (AccountingPeriodClose $c) => $c->live_operating_profit_sen === null);
         $sum = (int) $closes->sum(fn (AccountingPeriodClose $c) => (! $live && $c->live_operating_profit_sen !== null
             ? $c->live_operating_profit_sen
@@ -408,7 +409,7 @@ final class MonthCloseService
     public function checkClosedMonths(): int
     {
         $moved = [];
-        $closes = AccountingPeriodClose::query()->active()->orderBy('period_month')->get();
+        $closes = AccountingPeriodClose::query()->active()->orderBy('period_month')->get(['id', 'period_month', 'operating_profit_sen', 'live_operating_profit_sen']);
 
         $figures = $this->summary->together(fn () => $closes->mapWithKeys(fn (AccountingPeriodClose $c) => [$c->id => $this->liveOperatingProfit($c)]));
 

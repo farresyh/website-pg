@@ -33,7 +33,7 @@ final class AccountingOverviewService
         $start = Carbon::create($year, $month, 1)->subMonthsNoOverflow(self::TREND_MONTHS - 1);
         $stored = AccountingPeriodClose::query()->active()
             ->whereBetween('period_month', [$start->toDateString(), Carbon::create($year, $month, 1)->toDateString()])
-            ->get()
+            ->get(['id', 'period_month', 'operating_profit_sen', 'profit_lines'])
             ->keyBy(fn (AccountingPeriodClose $c) => $c->period_month->format('Y-m'));
 
         $period = sprintf('%04d-%02d', $year, $month);

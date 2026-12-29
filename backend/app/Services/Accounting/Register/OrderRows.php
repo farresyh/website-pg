@@ -60,7 +60,16 @@ final class OrderRows
     {
         $realizedProfitByOrderId = self::load($orders);
 
-        return fn (Order $order) => [
+        return fn (Order $order) => self::orderLine($order, self::recognisedInPaidMonth($order), $realizedProfitByOrderId);
+    }
+
+    /**
+     * @param  Collection<int, int|string>  $realizedProfitByOrderId
+     * @return array<string, mixed>
+     */
+    private static function orderLine(Order $order, bool $inPaidMonth, Collection $realizedProfitByOrderId): array
+    {
+        return [
             'date' => $order->paid_at?->toIso8601String() ?? $order->created_at->toIso8601String(),
             // ADR-127 P1: cost and net appear here only when the order was
             // recognised in its paid month; otherwise they are their own
@@ -91,10 +100,10 @@ final class OrderRows
             // `MonthlyAccountingSummaryService::cogs()` already uses.
             // ADR-094 decision 41: a partial delivery drew down only its delivered legs.
             // §16 item 115: the cost its profit used (ADR-111), never the checkout estimate.
-            'cost_sen' => self::recognisedInPaidMonth($order) ? OrderCost::sen($order) : null,
+            'cost_sen' => $inPaidMonth ? OrderCost::sen($order) : null,
             // ADR-134 decision 13: the rate that cost is at, market before ADR-134, landed after.
-            'cost_rate' => self::recognisedInPaidMonth($order) ? $order->cost_rate : null,
-            'net_sen' => self::recognisedInPaidMonth($order) ? (int) ($realizedProfitByOrderId[$order->id] ?? 0) : 0,
+            'cost_rate' => $inPaidMonth ? $order->cost_rate : null,
+            'net_sen' => $inPaidMonth ? (int) ($realizedProfitByOrderId[$order->id] ?? 0) : 0,
             'amount_foreign' => $order->isForeign() ? Money::decimal($order->expectedCharge()) : null,
             'status' => 'active',
             // 2026-09-30 audit fix: a reseller wallet-paid order's
