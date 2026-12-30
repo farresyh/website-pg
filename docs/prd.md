@@ -859,7 +859,7 @@ the whole admin (ADR-104 2026-12-08 addendum).
 # 16. Open Items & Backlog
 
 **Last full re-check: 2026-12-27, in the docs audit after #1264.** Items
-85, 117, 158, 178, 202, 203, 232 and 241, and §14's figures, were read again against production on 2026-12-30. The
+85, 117, 158, 178, 202, 203, 232 and 241, and §14's order, reseller, member and campaign counts, were read again against production on 2026-12-30. The
 dated history of earlier re-checks is in `build-log-archive.md` ("PRD §16 text
 moved 2026-11-11") and in each `build-log.md` docs-audit entry. This list
 holds only **open** items. "Next up" is the one place they are sorted, one
