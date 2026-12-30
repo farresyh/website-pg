@@ -5992,4 +5992,6 @@ The stored files have the same SHA-256 as the originals, a hash of the closes is
 
 **Packs rebuilt** at 05:56 UTC through `MonthEndPackService::request()`, as planned with #1315: September v4, October v6, November v5, all ready. None asks for a personal bank statement any more; each points to its written reason. A hash of the closes is the same before and after, and the earlier versions are kept.
 
-**Next.** The founder submits the Google project for verification again, then answers Google's email.
+**Google verification sent again** the same day, 06:07 UTC, at the founder's request: `youtube.readonly` with a new justification (who is paid, and all four uses, the like and comment counts included), the same demo video, and a note that links the FAQ and Privacy section 3. Google Cloud shows "under review". The YouTube switch stays off.
+
+**Next.** The reply to Google's email, confirming the new submission.
