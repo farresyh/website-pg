@@ -716,9 +716,9 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 
 **Customers.**
 - **Storefront brands:** PekanGame (the primary brand); **OhahaStore** (`ohahastore.com`, owned, payments approved 2026-10-30); **PajoStore** (`pajostore.com`, a third-party affiliate, payments approved 2026-11-09; the founder confirmed with CHIP that it may collect payments, 2026-11-11); **SabiqMarket** (`sabiqmarket.com`, owned, created and payments approved 2026-12-01).
-- **Reseller wallet:** active: AyrisShop (orders the most), JA Gaming, HoneyStore (since 2026-12-17, one top-up, no order yet), and the first two to sign up and pay by themselves (ADR-133): SYNOSTORE (2026-12-26, already ordering) and Max8 (2026-12-27, no order yet). Deactivated as dormant (ADR-142): Naeem Industries (2026-11-24), KZMartMY (2026-11-28) and FixFast (test, 2026-12-25).
-- **Test accounts:** **FixFast** (a reseller; its login was given to CHIP for its review) and **FixFast Demo** (an affiliate on `fixfastapp.com`, payments not approved). All-time counts include the founder's early tests.
-- **Snapshot (prod, 2026-12-27):** 2,489 paid retail orders from 1,162 customer emails (PajoStore 1,247, PekanGame 635, OhahaStore 348, SabiqMarket 255, FixFast Demo 4); 169 paid wallet orders; 27 active members (PekanGame 16, SabiqMarket 10, OhahaStore 1); paid retail orders by gateway: CHIP 2,092, Curlec 192, HitPay 133, Fiuu 71. These numbers live only here; refresh the line rather than restating them elsewhere.
+- **Reseller wallet:** active: AyrisShop (orders the most), JA Gaming, HoneyStore (since 2026-12-17, one top-up, no order yet), and the first two to sign up and pay by themselves (ADR-133): SYNOSTORE (2026-12-26, already ordering) and Max8 (2026-12-27, ordering). Deactivated as dormant (ADR-142): Naeem Industries (2026-11-24) and KZMartMY (2026-11-28).
+- **Test accounts:** **FixFast** (a reseller, active again since 2026-12-28; its login was given to CHIP for its review) and **FixFast Demo** (an affiliate on `fixfastapp.com`, payments not approved). All-time counts include the founder's early tests.
+- **Snapshot (prod, 2026-12-30):** 2,616 paid retail orders from 1,214 customer emails (PajoStore 1,308, PekanGame 676, OhahaStore 359, SabiqMarket 269, FixFast Demo 4); 214 paid wallet orders; 28 active members (PekanGame 16, SabiqMarket 11, OhahaStore 1); paid retail orders by gateway: CHIP 2,161, Curlec 251, HitPay 133, Fiuu 71. These numbers live only here; refresh the line rather than restating them elsewhere.
 
 **Switched on by the founder.**
 - **Membership** is on for the three owned brands (PekanGame, OhahaStore, SabiqMarket; a third-party affiliate never has it). Its WhatsApp reminder is on (§16 item 85).
@@ -735,7 +735,7 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
 - **Storefront facts** (ADR-140, Settings → Customers & orders): delivery "Average delivery: 1–10 minutes" (since 2026-12-17), WhatsApp support "11 am - 2 am daily".
 
-**KOL campaigns** (ADR-118): 14 running: 2ez4Jepv, Mik4ca, KLuq, KuruKuru, Achai, AIM, iNaoki, Smooth, CACEIS, Syuki, CIWING, Dominus, Chibi and OmbongHaha, beside the not-ended "PekanGame (Demo)". Codes, fees and statements: Admin → Customers → Campaigns. Scorecard settings: target CAC RM15, 2-month trial.
+**KOL campaigns** (ADR-118): 14 running: 2ez4Jepv, Mik4ca, KLuq, KuruKuru, Achai, AIM, iNaoki, Smooth, CACEIS, Syuki, CIWING, Dominus, Chibi and OmbongHaha, beside the not-ended "PekanGame (Demo)". The first event promo (ADR-158), M8 Pass on PekanGame, is set for 1 to 15 January 2027. Codes, fees and statements: Admin → Customers → Campaigns. Scorecard settings: target CAC RM15, 2-month trial.
 
 **Accounting:** September, October and November 2026 are closed (November on 2026-12-04: operating profit RM4,205.27 allocated; the −RM10.94 gap is carried from September's cutover, no new gap).
 
@@ -744,8 +744,8 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 from Fiuu on 2026-12-24 05:15 MYT); `grab_b` (GrabPay) on (Curlec, 1.5%, since 2026-12-11); `tng_f`,
 `grab_f` (Fiuu) and `boost_b` off; `tng_a` and `grab_a` off (HitPay, the fallback);
 `paylater_grab_a` off (HitPay, held until the dispute recording, §16 items 221
-and 222); `fpx_b2b1` off. Curlec has 190 paid Touch 'n Go orders and 2 paid
-GrabPay orders; Fiuu took 71 paid Touch 'n Go orders from 2026-12-19 to 23
+and 222); `fpx_b2b1` off. Curlec has 249 paid Touch 'n Go orders and 2 paid
+GrabPay orders (2026-12-30); Fiuu took 71 paid Touch 'n Go orders from 2026-12-19 to 23
 (RM2,644.14), none settled when the founder last checked (2026-12-24). Grab's own
 page for a Curlec GrabPay payment also offers Grab's "Pay in instalments" (our
 PayLater row stays off); the founder asked Curlec its fee, default and dispute
@@ -859,7 +859,7 @@ the whole admin (ADR-104 2026-12-08 addendum).
 # 16. Open Items & Backlog
 
 **Last full re-check: 2026-12-27, in the docs audit after #1264.** Items
-117, 203, 232 and 241 were read again against production on 2026-12-30. The
+85, 117, 158, 178, 202, 203, 232 and 241, and §14's figures, were read again against production on 2026-12-30. The
 dated history of earlier re-checks is in `build-log-archive.md` ("PRD §16 text
 moved 2026-11-11") and in each `build-log.md` docs-audit entry. This list
 holds only **open** items. "Next up" is the one place they are sorted, one
@@ -1050,8 +1050,8 @@ before building.
        "Off at supplier" screen and cutoff in Product Manager.
     Progress: all four built 2026-11-22 and released together via #832
     (2026-11-22, merge `55dd9cbf`). Off at supplier and the Product Manager
-    cutoff line were seen on prod the same day. No failover or hold has run
-    on prod yet (rc 58 has never occurred; rc 66 hit 8 orders before).
+    cutoff line were seen on prod the same day. No failover or hold had run
+    on prod that day.
     **Flap-churn review, 2026-12-06** (read-only on prod, 14 days after
     release): 3,313 switch-offs (2,497 `supplier_sync`, 676 combo cascades);
     101 packages went off 10 or more times, mostly MLBB Malaysia (30), PUBG
@@ -1066,7 +1066,7 @@ before building.
     all storefront orders, PG1 → PG2): 6 delivered at once; 1 delivered
     after an admin resend; 1 (PG-FXCBXLJY95IB, RM358.28) failed and was
     compensated with a customer-cash voucher. Profit stayed above the floor
-    on every one. Open: the first real rc 58 hold (none yet, 2026-12-26; 10 failovers by then).
+    on every one. Open: the first real rc 58 hold (none yet, 2026-12-30; the two holds on prod are sandbox orders; 10 failovers so far).
 
 187. **Night Market + storefront engagement (ADR-141 2026-11-27 addendum,
     Accepted; ADR-123 2026-11-27 addendum).** Grilled with the founder
@@ -1163,9 +1163,9 @@ before building.
     The switch is on (checked 2026-12-09). The contract step was released
     2026-12-10 (#1039): `night_market_alerts` is dropped; its 5 rows were
     already in `message_subscriptions` with the same ids, unchanged since the
-    copy, so nothing was re-copied. Open: the first real opt-in (none of 24
-    active members by 2026-12-10; the founder has no active membership to test
-    with) and its reminder, checked in the database; then the item closes.
+    copy, so nothing was re-copied. Two members have opted in (2026-12-24 and
+    2026-12-28 MYT). Open: the first reminder, checked in the database; then
+    the item closes.
 
 111. **Turnstile on the login forms — parked 2026-10-17 (founder), waiting
     on a trigger.** Why it waits (ADR-019 2026-10-17 addendum): 1 admin with
@@ -1189,8 +1189,9 @@ before building.
 158. **Customer-support assistant on the CS number** ([ADR-136](./adr/ADR-136-customer-support-assistant.md)).
      Live in every category (status: §14; design: the 2026-12-26 addendum; how
      it was built and proven: build log 2026-12-26 and 2026-12-27).
-     **Open:** read the Answers tab in the first days; see the 30-minute
-     reminder arrive, and a chat given back from the group.
+     The staff reminder and giving a chat back both work on prod (11 reminders,
+     7 chats given back by 2026-12-30). **Open:** read the Answers tab in the
+     first days.
 
      **Later:** drop the old grading columns once their rows have aged out (about
      2027-03-26, PR 3 build notes). Local OCR of receipts (decision 34).
@@ -1233,9 +1234,7 @@ before building.
      2026-11-11; the content was entered and published per game in the admin the
      same day (what, when and the before/after: build-log 2026-11-11). Open:
      (1) **founder:** backlinks from the brand's social profiles to game pages;
-     the home default title prints the brand twice (`… | {store_name}`); the
-     game Meta Template's "harga diskaun ahli" also shows on brands without
-     Membership (FixFast, PajoStore); the Aniimo pack "Lumin Cystals" typo;
+     the Aniimo pack "Lumin Cystals" typo (still two packages, 2026-12-30);
      Zenless Zone Zero's content once it has packages.
      (2) **Dead columns: done.** Migration `2026_11_16_100000` dropped
      `seo_title_local`, `seo_description_local` and `seo_keywords` from `games`;

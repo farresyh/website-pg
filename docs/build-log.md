@@ -6009,3 +6009,5 @@ Asked for by the founder before closing the session. Read-only on production.
 - **Item 241:** the freeze and the proofs were still listed as to do. The number was also used for the API tester; the PRD now says so.
 - **Item 117:** QR Ph has been hidden by its own check since 06:20 MYT (HitPay 502). The Philippine quote is valid and GCash is on.
 - Release #1313 had no entry; it is added above.
+- **Second pass**, over §14 to §16, every ADR's status and Standing banner against the index, the security checklist and December's log. Corrected: §14's counts, FixFast active again, Max8 ordering, the first event promo; item 85 (two opt-ins), 158 (reminders and give-backs seen), 178 (two points already fixed), 202 (failovers have run). ADR-072's banner still said an admin approves each reseller, ADR-028's named no fifth Settings tab, and `foundation-security.md` still called portal codes an idea.
+- Old **Status** lines in ADRs ("not built yet") stay: they are dated records, and §15 holds the live status.
