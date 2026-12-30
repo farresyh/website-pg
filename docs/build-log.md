@@ -5985,3 +5985,11 @@ The stored files have the same SHA-256 as the originals, a hash of the closes is
 **Built.** ADR-148 2026-12-30 addendum (W1–W3), after Google's refusal of 2026-12-28: the headline, intro and share card pay for the edit; a new FAQ answer and a Privacy Policy paragraph say viewers are never paid; in ms, id and en. The mascot over the video is gone and the video is about a fifth wider on a desktop (507 to 613 px).
 
 **Checked.** In Chromium against the live public API, seven widths from 320 to 1440 px in three languages: no sideways scroll, no page error. On a 390 px phone the video starts at about 280 px instead of 634 px and the sign-up button is still on the first screen. The video plays. **Not checked:** a physical phone and Safari.
+
+## 2026-12-30: Release #1317, and the three packs rebuilt (items 203, 241)
+
+**Release #1317** (`735d25a7`): #1314 to #1316, no migration, asked for by the founder. On production: health ok, Horizon running, failed jobs unchanged at 228. The live PekanClip page in ms, en and id, at 1227 and 390 px: the new headline and FAQ, no mascot over the video, the video plays, no page error, no sideways scroll.
+
+**Packs rebuilt** at 05:56 UTC through `MonthEndPackService::request()`, as planned with #1315: September v4, October v6, November v5, all ready. None asks for a personal bank statement any more; each points to its written reason. A hash of the closes is the same before and after, and the earlier versions are kept.
+
+**Next.** The founder submits the Google project for verification again, then answers Google's email.
