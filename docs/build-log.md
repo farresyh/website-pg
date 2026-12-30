@@ -5945,3 +5945,21 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Verified.** `FreezeAccountantJournalsTest`: the dry run sends no write to the database, the stored lines equal those the closes had written, one month failing a guard stops all three, and a stored journal is never replaced. Read-only on production with the released code: the three months have no journal yet; each would pass both guards, its profit equal to the Summary's, and November's balances have not moved since its close.
 
 **After release, with the founder's approval.** Run the dry run on production, show it, then `--write`. Attach the September to November bank statements once: each month's pack is then built again in the new layout.
+
+## 2026-12-30: Production: the first three journals are frozen (PRD §16 item 241)
+
+**Approved.** By the founder on 2026-12-30, on the dry run of 2026-12-29.
+
+**Ran.** `php artisan app:freeze-accountant-journals --write` at 03:52 UTC on release `6b4aa16`. Each month's fingerprint was the same in the dry run of 2026-12-29, the dry run just before the write, and the write.
+
+| Month | Close | Lines | Fingerprint | Journal before | Journal after |
+| --- | ---: | ---: | --- | --- | --- |
+| September 2026 | 3 | 15 | `c750df7814` | null | stored |
+| October 2026 | 6 | 18 | `c73731bfcb` | null | stored |
+| November 2026 | 7 | 27 | `a31217e81c` | null | stored |
+
+**Checked.** A hash of every other column of all seven closes (without `updated_at`) is the same before and after. The four voided closes still have no journal. A second `--write` said "Nothing was written".
+
+**The night before.** The first run of the wider closed month check (2026-12-29 19:30 UTC) finished in 2.7 s, stored its figures for the three months and raised no alert.
+
+**Not done.** The five statement proofs of September to November are not attached yet; each one builds that month's pack again.
