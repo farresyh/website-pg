@@ -5971,3 +5971,11 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 | November 2026 | 2 | 0 | v4, ready |
 
 The stored files have the same SHA-256 as the originals, a hash of the closes is the same before and after, and no job failed.
+
+## 2026-12-30: The pack's checklist asks only for what the month lacks (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-30 addendum. `CHECKLIST.txt` comes from the month's proofs instead of a fixed text: missing proof is asked for, a written reason is pointed to, and a gateway's statement is asked for only when it paid out that month. The accountant's README describes it. No figure, close or stored proof changes.
+
+**Verified.** `MonthEndPackTest`, red first: a statement that is attached, one whose file is gone, and one with a written reason.
+
+**After release.** Rebuild the September, October and November packs once from Month Close: each becomes the next version, and the earlier ones are kept.

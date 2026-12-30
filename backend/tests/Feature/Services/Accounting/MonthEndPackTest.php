@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services\Accounting;
 
 use App\Jobs\BuildMonthEndPackJob;
+use App\Models\AccountingEvidence;
 use App\Models\AccountingPeriodClose;
 use App\Models\AdminUser;
 use App\Models\Affiliate;
@@ -161,6 +162,40 @@ class MonthEndPackTest extends TestCase
         app(MonthEndPackService::class)->build($pack);
 
         $this->assertStringContainsString('FILE MISSING: '.$expense->receipt_path, $this->unzip($pack->fresh())['10-proofs/index.csv']);
+    }
+
+    /** ADR-083 2026-12-30 addendum: the accountant is asked only for what the month really lacks. */
+    public function test_the_checklist_asks_only_for_proof_the_month_lacks(): void
+    {
+        $this->september();
+        Bus::fake([BuildMonthEndPackJob::class]);
+        $close = $this->closeSeptember();
+        $account = CashAccount::query()->sole();
+        $checklist = function () use ($close): string {
+            $pack = app(MonthEndPackService::class)->request($close, 'test');
+            app(MonthEndPackService::class)->build($pack);
+
+            return $this->unzip($pack->fresh())['CHECKLIST.txt'];
+        };
+        $statement = "{$account->name}, balance at the end of September 2026";
+
+        // The statement is in the pack: nothing to ask, and no account is named by habit.
+        $attached = $checklist();
+        $this->assertStringNotContainsString($statement, $attached);
+        $this->assertStringNotContainsString('MAE', $attached);
+        $this->assertStringNotContainsString('RHB', $attached);
+        $this->assertStringNotContainsString('CHIP', $attached, 'no payout this month, so no gateway statement to attach');
+
+        // A file gone from storage is asked for.
+        $evidence = AccountingEvidence::query()->where('subject_type', EvidenceSubject::BankStatement)->sole();
+        Storage::disk(config('filesystems.accounting_disk'))->delete($evidence->path);
+        $this->assertStringContainsString("[ ] Bank statement: {$statement}", $checklist());
+
+        // A written reason is pointed to, not asked for again.
+        app(AccountingEvidenceService::class)->add(EvidenceSubject::BankStatement, $evidence->subject_id, null, 'It holds personal transactions.', $this->admin->id);
+        $explained = $checklist();
+        $this->assertStringNotContainsString("[ ] Bank statement: {$statement}", $explained);
+        $this->assertStringContainsString("- Bank statement: {$statement}", $explained);
     }
 
     /** An affiliate (not an owned brand) that earned in September. */

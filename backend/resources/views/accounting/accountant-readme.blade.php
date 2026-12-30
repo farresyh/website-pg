@@ -45,7 +45,7 @@
     <li><b>journal</b> (CSV): the month's summary journal, one line per account (and per supplier, KOL or gateway inside one). Debits equal credits. It is short enough for one SQL Account import file.</li>
     <li><b>trial-balance</b> (CSV): every account's balance at the month end.</li>
 </ul>
-<p>All four statements are drawn from the same journals, so they cannot disagree with each other. The rest of the pack (folders 01 to 11) holds the detail behind every figure: the transaction register, the envelope ledger, the month-end balance listings, the payment gateways' settlements, the supplier balances, the director accounts, the KOL and affiliate statements, and a proof for every payment. CHECKLIST.txt lists the documents from outside the system to attach (bank statements, the supplier's deposit statement).</p>
+<p>All four statements are drawn from the same journals, so they cannot disagree with each other. The rest of the pack (folders 01 to 11) holds the detail behind every figure: the transaction register, the envelope ledger, the month-end balance listings, the payment gateways' settlements, the supplier balances, the director accounts, the KOL and affiliate statements, and a proof for every payment. CHECKLIST.txt lists the documents from outside the system still to attach, and the records that have a written reason instead of a file.</p>
 
 <h2>2. The company</h2>
 <table>
