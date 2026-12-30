@@ -5946,6 +5946,10 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 
 **After release, with the founder's approval.** Run the dry run on production, show it, then `--write`. Attach the September to November bank statements once: each month's pack is then built again in the new layout.
 
+## 2026-12-29: Release #1313: accounting controls and the Meta pixel fix (item 241)
+
+**Release #1313** (`6b4aa163`), live at 15:20 UTC, asked for by the founder; written down on 2026-12-30. It carries accounting controls 1 to 5 and the Meta CSP fix (#1307), with one migration, `add_live_figures_to_accounting_period_closes`. Health was ok after the deploy. In Chrome on the live site, PageView and ViewContent were sent to Meta with no CSP violation. **Not checked:** a real Purchase, and a physical Android phone.
+
 ## 2026-12-30: Production: the first three journals are frozen (PRD §16 item 241)
 
 **Approved.** By the founder on 2026-12-30, on the dry run of 2026-12-29.
@@ -5994,4 +5998,14 @@ The stored files have the same SHA-256 as the originals, a hash of the closes is
 
 **Google verification sent again** the same day, 06:07 UTC, at the founder's request: `youtube.readonly` with a new justification (who is paid, and all four uses, the like and comment counts included), the same demo video, and a note that links the FAQ and Privacy section 3. Google Cloud shows "under review". The YouTube switch stays off.
 
-**Next.** The reply to Google's email, confirming the new submission.
+The founder answered Google's email in the same thread afterwards.
+
+## 2026-12-30: Docs checked against production (docs only)
+
+Asked for by the founder before closing the session. Read-only on production.
+
+- **Item 203:** the PRD said Google's answer was still being prepared and that campaign 16 had no clip. It was sent again today, and the first clip came in at 12:11 MYT.
+- **Item 232:** 71 and 72 are both right: 71 orders and one Pass payment.
+- **Item 241:** the freeze and the proofs were still listed as to do. The number was also used for the API tester; the PRD now says so.
+- **Item 117:** QR Ph has been hidden by its own check since 06:20 MYT (HitPay 502). The Philippine quote is valid and GCash is on.
+- Release #1313 had no entry; it is added above.
