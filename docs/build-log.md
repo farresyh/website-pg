@@ -5962,4 +5962,12 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 
 **The night before.** The first run of the wider closed month check (2026-12-29 19:30 UTC) finished in 2.7 s, stored its figures for the three months and raised no alert.
 
-**Not done.** The five statement proofs of September to November are not attached yet; each one builds that month's pack again.
+**Then the statement proofs.** Approved by the founder the same day, added at 03:54 UTC through `AccountingEvidenceService::add()` as the founder's admin account: evidence 7, 8 and 10 are written reasons for "Held by Farres (mixed)" in September, October and November (his personal statements are not attached); 9 and 11 are the Maybank LWF statements of October and November, whose closing balances equal the closed ones.
+
+| Month | Missing proofs before | After | Newest pack |
+| --- | ---: | ---: | --- |
+| September 2026 | 1 | 0 | v3, ready |
+| October 2026 | 2 | 0 | v5, ready |
+| November 2026 | 2 | 0 | v4, ready |
+
+The stored files have the same SHA-256 as the originals, a hash of the closes is the same before and after, and no job failed.
