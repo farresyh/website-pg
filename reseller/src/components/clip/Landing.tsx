@@ -42,25 +42,21 @@ function ExampleTag() {
 }
 
 /**
- * The launch video (founder, 2026-12-24, H2) in the clip frame, the mascot behind its top edge, clear of the controls. It
- * plays only when asked: it has music, and nobody downloads 3 MB to read the page.
+ * The launch video (founder, 2026-12-24, H2), the hero's main attraction (2026-12-30: larger, nothing
+ * beside it). It plays only when asked: it has music, and nobody downloads 3 MB to read the page.
  */
 function HeroVisual() {
   const { t } = useClip();
   return (
-    <div className="relative mx-auto w-full max-w-[640px] pt-[84px] sm:pt-[104px]">
-      <video
-        controls
-        playsInline
-        preload="none"
-        poster="/images/clip/launch-poster.webp"
-        src="/videos/clip/launch-en-2026-12-24.mp4"
-        aria-label={t.landing.videoLabel}
-        className="relative z-10 aspect-video w-full rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-8"
-      />
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small static brand asset */}
-      <img src="/images/clip/mascot-phone.webp" alt="" aria-hidden className="absolute right-6 top-0 h-[88px] object-contain sm:h-[108px]" />
-    </div>
+    <video
+      controls
+      playsInline
+      preload="none"
+      poster="/images/clip/launch-poster.webp"
+      src="/videos/clip/launch-en-2026-12-24.mp4"
+      aria-label={t.landing.videoLabel}
+      className="aspect-video w-full rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-8"
+    />
   );
 }
 
@@ -124,14 +120,20 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
   return (
     <div>
       {/* Hero */}
-      <section className={`${SECTION} grid items-center gap-10 pb-14 pt-10 sm:pt-16 lg:grid-cols-[1.1fr_1fr]`}>
-        <div className="space-y-6">
+      <section className={`${SECTION} grid gap-x-10 gap-y-6 pb-14 pt-6 sm:pt-16 lg:grid-cols-[1fr_1.4fr]`}>
+        {/* On a phone the video sits between the headline and the text; from lg it takes the wide column. */}
+        <div className="space-y-6 lg:self-end">
           <Eyebrow className="text-pc-primary">{t.landing.eyebrow}</Eyebrow>
           <h1 className="font-pc-display text-[40px] font-bold leading-[1.04] tracking-[-0.03em] [text-wrap:balance] sm:text-[52px]">
             {t.landing.titleA}
             <br />
             <span className="text-pc-primary">{t.landing.titlePaid}</span> {t.landing.titleRest}
           </h1>
+        </div>
+        <div className="pr-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+          <HeroVisual />
+        </div>
+        <div className="space-y-6 lg:self-start">
           <p className="max-w-md text-lg leading-7 text-pc-muted">{t.landing.leadShort}</p>
           {/* Sign-up stays off while it is closed: campaigns are the main action then. */}
           <div className="flex flex-wrap items-center gap-3">
@@ -162,7 +164,6 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
             rules && <Mono className="block text-sm text-pc-muted">{t.landing.heroLine}</Mono>
           )}
         </div>
-        <HeroVisual />
       </section>
 
       {/* The rules strip (DATA from the server). */}

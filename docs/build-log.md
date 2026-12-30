@@ -5945,3 +5945,43 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 **Verified.** `FreezeAccountantJournalsTest`: the dry run sends no write to the database, the stored lines equal those the closes had written, one month failing a guard stops all three, and a stored journal is never replaced. Read-only on production with the released code: the three months have no journal yet; each would pass both guards, its profit equal to the Summary's, and November's balances have not moved since its close.
 
 **After release, with the founder's approval.** Run the dry run on production, show it, then `--write`. Attach the September to November bank statements once: each month's pack is then built again in the new layout.
+
+## 2026-12-30: Production: the first three journals are frozen (PRD §16 item 241)
+
+**Approved.** By the founder on 2026-12-30, on the dry run of 2026-12-29.
+
+**Ran.** `php artisan app:freeze-accountant-journals --write` at 03:52 UTC on release `6b4aa16`. Each month's fingerprint was the same in the dry run of 2026-12-29, the dry run just before the write, and the write.
+
+| Month | Close | Lines | Fingerprint | Journal before | Journal after |
+| --- | ---: | ---: | --- | --- | --- |
+| September 2026 | 3 | 15 | `c750df7814` | null | stored |
+| October 2026 | 6 | 18 | `c73731bfcb` | null | stored |
+| November 2026 | 7 | 27 | `a31217e81c` | null | stored |
+
+**Checked.** A hash of every other column of all seven closes (without `updated_at`) is the same before and after. The four voided closes still have no journal. A second `--write` said "Nothing was written".
+
+**The night before.** The first run of the wider closed month check (2026-12-29 19:30 UTC) finished in 2.7 s, stored its figures for the three months and raised no alert.
+
+**Then the statement proofs.** Approved by the founder the same day, added at 03:54 UTC through `AccountingEvidenceService::add()` as the founder's admin account: evidence 7, 8 and 10 are written reasons for "Held by Farres (mixed)" in September, October and November (his personal statements are not attached); 9 and 11 are the Maybank LWF statements of October and November, whose closing balances equal the closed ones.
+
+| Month | Missing proofs before | After | Newest pack |
+| --- | ---: | ---: | --- |
+| September 2026 | 1 | 0 | v3, ready |
+| October 2026 | 2 | 0 | v5, ready |
+| November 2026 | 2 | 0 | v4, ready |
+
+The stored files have the same SHA-256 as the originals, a hash of the closes is the same before and after, and no job failed.
+
+## 2026-12-30: The pack's checklist asks only for what the month lacks (PRD §16 item 241)
+
+**Built.** [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-30 addendum. `CHECKLIST.txt` comes from the month's proofs instead of a fixed text: missing proof is asked for, a written reason is pointed to, and a gateway's statement is asked for only when it paid out that month. The accountant's README describes it. No figure, close or stored proof changes.
+
+**Verified.** `MonthEndPackTest`, red first: a statement that is attached, one whose file is gone, and one with a written reason.
+
+**After release.** Rebuild the September, October and November packs once from Month Close: each becomes the next version, and the earlier ones are kept.
+
+## 2026-12-30: PekanClip: the site says who is paid, and a larger hero video (item 203)
+
+**Built.** ADR-148 2026-12-30 addendum (W1–W3), after Google's refusal of 2026-12-28: the headline, intro and share card pay for the edit; a new FAQ answer and a Privacy Policy paragraph say viewers are never paid; in ms, id and en. The mascot over the video is gone and the video is about a fifth wider on a desktop (507 to 613 px).
+
+**Checked.** In Chromium against the live public API, seven widths from 320 to 1440 px in three languages: no sideways scroll, no page error. On a 390 px phone the video starts at about 280 px instead of 634 px and the sign-up button is still on the first screen. The video plays. **Not checked:** a physical phone and Safari.
