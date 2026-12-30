@@ -549,7 +549,7 @@ Stress-test facts that shaped the decisions (prod, read-only, 2026-11-25):
    - PDFs: Monthly Summary, close snapshot, director account schedule, KOL Sales Statements (from the frozen rows).
    - CSVs: Transaction Register, Envelope Ledger, one listing per position total, CHIP reconciliation, supplier balance reconciliation, and a detail listing for every Summary line that has no rows elsewhere (admin-issued vouchers, affiliate commission, tier fees, breakage, rebates).
    - Every proof file, named by its record, with an index. The builder checks that each file exists and prints FILE MISSING in the index if it does not.
-   - A static checklist of outside documents (Q6): Maybank LWF statement, RHB statement (September), MAE Faris statements ("Held by Farres", September to November), Digiflazz deposit statement, CHIP invoices, Lokman's loan agreement.
+   - A static checklist of outside documents (Q6): Maybank LWF statement, RHB statement (September), MAE Faris statements ("Held by Farres", September to November), Digiflazz deposit statement, CHIP invoices, Lokman's loan agreement. (Revised by the 2026-12-30 addendum: only what the month lacks.)
 3. **Position listings are frozen at close** (stress test). `CashPositionService` returns rows with its totals, each total being the sum of its rows, and `close()` stores the rows in the same transaction. The pack reads only frozen rows, so a listing can never disagree with its total. Suppliers list one row each (foreign balance, rate, MYR), because the pooled value comes from `MovingAveragePool`. Rebates payable is frozen, since it cannot be rebuilt for a past date while the rebate month is open. Test accounts are listed and marked.
 4. **Snapshot vs recompute.** The job asserts that `forPeriod()` equals `profit_lines` and `asOf(…, 0)` equals `equation`. A mismatch on a fresh close fails the pack and alerts. On a retro pack (Sep, Oct) it prints a "differences from snapshot" page with the cause instead (Q13, Q18). Close 3's wallet line stays as recorded: history, explained on that page, no data patch.
 5. **Receipt rule** (Q5, Q8). A month cannot close while a record that moved real money lacks a proof file or a written reason. That covers envelope `expense`, `director_paid_expense`, `funding`, `repayment`, `distribution`, supplier transfers, wallet manual credits, closed-account refunds (`wallet_closure_refund`, found while building: it keeps only a bank reference), voucher cash refunds and withdrawals. `EvidenceSubject` names them; `AccountingEvidenceService::gapsFor()` is the one reader. Exempt: `transfer` and `profit_allocation` postings, reversal rows, voided originals and voided transfers. `MonthCloseService::blockedReason()` returns the list of missing items, checking file existence, not just the column.
@@ -888,3 +888,17 @@ ADR-157 decision 10 holds accounting figures still until the December close. The
 | A wallet row in a closed month changed by hand | not noticed | named by the nightly check |
 | Ordinary trade after the close | | nothing reported |
 | Freezing twice | | second run writes nothing; the lines equal those the close had written |
+
+### 2026-12-30 addendum — the pack's checklist asks only for what the month lacks (PRD §16 item 241)
+
+**Context.** The checklist was a fixed text (2026-11-25 addendum, decision 2). It asked for a director's personal bank statements in every pack, although the founder had decided to give a written reason for them, and for bank statements already in the pack.
+
+**Decision.** `CHECKLIST.txt` is built from the month's proofs, the rows that also make `10-proofs/index.csv`:
+1. A record with no usable proof, a bank statement included, is listed to attach.
+2. A record with a written reason and no file is listed apart, pointing to the reason. It is not asked for again.
+3. A gateway's monthly statement is asked for only when that gateway paid out in the month.
+4. What the system cannot see stays fixed: the Digiflazz deposit statement, the loan agreements, and anything paid outside the system.
+
+No account is named in the text. A pack already built keeps its checklist until a new version is built.
+
+**Rejected.** *Removing the personal accounts' lines from the fixed text.* It would still ask for statements that are already attached, and go stale at the next new account or gateway.

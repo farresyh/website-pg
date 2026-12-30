@@ -250,7 +250,13 @@ final class MonthEndPackBuilder
         }
         $add('10-proofs/index.csv', Csv::toString(['Date', 'Record', 'Id', 'Amount (RM)', 'Description', 'File in this pack', 'Written reason'], $proofIndex), 'Every money movement that needs proof, and where its proof is');
 
-        $add('CHECKLIST.txt', view('accounting.month-end-pack-checklist', ['label' => $label])->render(), 'Documents from outside the system to attach');
+        // ADR-083 2026-12-30 addendum: only what the month lacks, read from the same proofs as the index above.
+        $add('CHECKLIST.txt', view('accounting.month-end-pack-checklist', [
+            'label' => $label,
+            'missing' => array_filter($proofs, fn (array $p) => $p['problem'] !== null),
+            'explained' => array_filter($proofs, fn (array $p) => $p['problem'] === null && ! in_array(true, array_column($p['files'], 'exists'), true)),
+            'gateways' => array_keys(array_filter($payouts)),
+        ])->render(), 'Documents from outside the system still to attach');
         $zip->addFromString('INDEX.csv', Csv::toString(['File', 'What it is'], $index));
 
         if (! $zip->close()) {
