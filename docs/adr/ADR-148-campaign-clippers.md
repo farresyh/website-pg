@@ -841,3 +841,13 @@ Tested on 53 of @pekangame's own TikTok videos (1.09 million views) at RM1: no l
 
 **Consequence to track.** The data is cached for a minute on the site's server, so a closed campaign can show for up to about a minute longer; a submit is still refused at once. A link typed into the brief is public, whatever P3 says.
 
+### 2026-12-30 addendum — the site says who is paid, and the video leads the hero
+
+**Context.** Google refused `youtube.readonly` on 2026-12-28 under Developer Policies III.F.3 (no compensation to users for viewing, liking or sharing). Its answer to the founder's explanation asks for a new submission and settles nothing. The landing said "Get paid for your views" and nowhere said that viewers are not paid.
+
+**Decision.**
+- **W1. The headline sells the work:** "Get paid for your edits" (ms "suntingan", id "hasil edit"). The rate per 1,000 verified views stays on every page that shows it: how the fee is worked out is not hidden.
+- **W2. Viewers are never paid, said in words:** a FAQ answer (so the landing's `FAQPage` data too) and section 3 of the Privacy Policy. The Privacy Policy has its own date; the Terms do not change, so `ClipperTerms::VERSION` stays.
+- **W3. The launch video is the hero's main attraction** (founder; revises H2 and the 2026-12-04 refine's mascot): no mascot beside it, the wide column on a desktop, between the headline and the text on a phone.
+
+**Consequence to track.** A clipper's fee still follows the view count, and Google may refuse that itself. The fallback is a fixed fee per approved Short on YouTube only; it needs its own decision. The site must be released before the project is submitted again.
