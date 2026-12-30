@@ -716,9 +716,9 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 
 **Customers.**
 - **Storefront brands:** PekanGame (the primary brand); **OhahaStore** (`ohahastore.com`, owned, payments approved 2026-10-30); **PajoStore** (`pajostore.com`, a third-party affiliate, payments approved 2026-11-09; the founder confirmed with CHIP that it may collect payments, 2026-11-11); **SabiqMarket** (`sabiqmarket.com`, owned, created and payments approved 2026-12-01).
-- **Reseller wallet:** active: AyrisShop (orders the most), JA Gaming, HoneyStore (since 2026-12-17, one top-up, no order yet), and the first two to sign up and pay by themselves (ADR-133): SYNOSTORE (2026-12-26, already ordering) and Max8 (2026-12-27, no order yet). Deactivated as dormant (ADR-142): Naeem Industries (2026-11-24), KZMartMY (2026-11-28) and FixFast (test, 2026-12-25).
-- **Test accounts:** **FixFast** (a reseller; its login was given to CHIP for its review) and **FixFast Demo** (an affiliate on `fixfastapp.com`, payments not approved). All-time counts include the founder's early tests.
-- **Snapshot (prod, 2026-12-27):** 2,489 paid retail orders from 1,162 customer emails (PajoStore 1,247, PekanGame 635, OhahaStore 348, SabiqMarket 255, FixFast Demo 4); 169 paid wallet orders; 27 active members (PekanGame 16, SabiqMarket 10, OhahaStore 1); paid retail orders by gateway: CHIP 2,092, Curlec 192, HitPay 133, Fiuu 71. These numbers live only here; refresh the line rather than restating them elsewhere.
+- **Reseller wallet:** active: AyrisShop (orders the most), JA Gaming, HoneyStore (since 2026-12-17, one top-up, no order yet), and the first two to sign up and pay by themselves (ADR-133): SYNOSTORE (2026-12-26, already ordering) and Max8 (2026-12-27, ordering). Deactivated as dormant (ADR-142): Naeem Industries (2026-11-24) and KZMartMY (2026-11-28).
+- **Test accounts:** **FixFast** (a reseller, active again since 2026-12-28; its login was given to CHIP for its review) and **FixFast Demo** (an affiliate on `fixfastapp.com`, payments not approved). All-time counts include the founder's early tests.
+- **Snapshot (prod, 2026-12-30):** 2,616 paid retail orders from 1,214 customer emails (PajoStore 1,308, PekanGame 676, OhahaStore 359, SabiqMarket 269, FixFast Demo 4); 214 paid wallet orders; 28 active members (PekanGame 16, SabiqMarket 11, OhahaStore 1); paid retail orders by gateway: CHIP 2,161, Curlec 251, HitPay 133, Fiuu 71. These numbers live only here; refresh the line rather than restating them elsewhere.
 
 **Switched on by the founder.**
 - **Membership** is on for the three owned brands (PekanGame, OhahaStore, SabiqMarket; a third-party affiliate never has it). Its WhatsApp reminder is on (§16 item 85).
@@ -727,15 +727,15 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 - **Self-serve reseller sign-up** (ADR-133) is open, on Tier S (first top-up RM100), Tier SS (RM300) and Tier SSS (RM500).
 - **The CS assistant** (ADR-136) is **Live** since 2026-12-27 in every category (Shadow from 2026-11-04). The first answer and the first handover to the CS Staff group both arrived.
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki.
-- **PekanClip** (ADR-148): open since release #1179 (2026-12-24): anyone in Malaysia or Indonesia can sign up and connect TikTok. The first campaign (16, Ombong Live, RM1,000 budget) takes clips since 2026-12-24. YouTube is built but closed to clippers until its two reviews pass; Google did not approve the first one on 2026-12-28. Launch checklist §16 item 203.
+- **PekanClip** (ADR-148): open since release #1179 (2026-12-24): anyone in Malaysia or Indonesia can sign up and connect TikTok. The first campaign (16, Ombong Live, RM1,000 budget) takes clips since 2026-12-24. YouTube is built but closed to clippers until its two reviews pass; Google did not approve the first one on 2026-12-28 and has it again since 2026-12-30. Launch checklist §16 item 203.
 - **Digiflazz seller optimizer** (ADR-146): 37 games on Auto. Mode Live since 2026-12-13 (first Live run through Chrome: #79). Cloudflare blocks the server from the buyer panel, so every panel call goes through the Chrome relay on the founder's Mac, which must be awake with Chrome open at the run times (accepted limit).
-- **Multi-region** (ADR-154): PekanGame sells in Singapore and the Philippines since 2026-12-17 (`affiliates.regions` = SG, PH; no other brand). Both quotes come from the daily HitPay probe (buffer 0.5%). Singapore pays with PayNow and has no Membership until §16 item 228; the Philippines pays with QR Ph or GCash and sells Membership through GCash. Singapore has three paid orders, all delivered (the first on 2026-12-17); the Philippines has two attempts, both unpaid (2026-12-23), and the region counts as open only after both (§16 item 117). The Philippine checkout is open again since 2026-12-28 02:35 MYT, with both QR Ph and GCash passing their checks (read 2026-12-29); it was closed from 2026-12-27 06:30 while QR Ph's partner bank was in maintenance (ADR-154 2026-12-27 addendum).
+- **Multi-region** (ADR-154): PekanGame sells in Singapore and the Philippines since 2026-12-17 (`affiliates.regions` = SG, PH; no other brand). Both quotes come from the daily HitPay probe (buffer 0.5%). Singapore pays with PayNow and has no Membership until §16 item 228; the Philippines pays with QR Ph or GCash and sells Membership through GCash. Singapore has three paid orders, all delivered (the first on 2026-12-17); the Philippines has two attempts, both unpaid (2026-12-23), and the region counts as open only after both (§16 item 117). The Philippine checkout is open again since 2026-12-28 02:35 MYT, through GCash; QR Ph is hidden by its own check since 2026-12-30 06:20 MYT (HitPay answers 502) and comes back by itself (read 2026-12-30); it was closed from 2026-12-27 06:30 while QR Ph's partner bank was in maintenance (ADR-154 2026-12-27 addendum).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
 - **The reseller rebate** (ADR-139): the first ladder is in effect since 2026-12-01; nothing claimed yet.
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
 - **Storefront facts** (ADR-140, Settings → Customers & orders): delivery "Average delivery: 1–10 minutes" (since 2026-12-17), WhatsApp support "11 am - 2 am daily".
 
-**KOL campaigns** (ADR-118): 14 running: 2ez4Jepv, Mik4ca, KLuq, KuruKuru, Achai, AIM, iNaoki, Smooth, CACEIS, Syuki, CIWING, Dominus, Chibi and OmbongHaha, beside the not-ended "PekanGame (Demo)". Codes, fees and statements: Admin → Customers → Campaigns. Scorecard settings: target CAC RM15, 2-month trial.
+**KOL campaigns** (ADR-118): 14 running: 2ez4Jepv, Mik4ca, KLuq, KuruKuru, Achai, AIM, iNaoki, Smooth, CACEIS, Syuki, CIWING, Dominus, Chibi and OmbongHaha, beside the not-ended "PekanGame (Demo)". The first event promo (ADR-158), M8 Pass on PekanGame, is set for 1 to 15 January 2027. Codes, fees and statements: Admin → Customers → Campaigns. Scorecard settings: target CAC RM15, 2-month trial.
 
 **Accounting:** September, October and November 2026 are closed (November on 2026-12-04: operating profit RM4,205.27 allocated; the −RM10.94 gap is carried from September's cutover, no new gap).
 
@@ -744,8 +744,8 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 from Fiuu on 2026-12-24 05:15 MYT); `grab_b` (GrabPay) on (Curlec, 1.5%, since 2026-12-11); `tng_f`,
 `grab_f` (Fiuu) and `boost_b` off; `tng_a` and `grab_a` off (HitPay, the fallback);
 `paylater_grab_a` off (HitPay, held until the dispute recording, §16 items 221
-and 222); `fpx_b2b1` off. Curlec has 190 paid Touch 'n Go orders and 2 paid
-GrabPay orders; Fiuu took 71 paid Touch 'n Go orders from 2026-12-19 to 23
+and 222); `fpx_b2b1` off. Curlec has 249 paid Touch 'n Go orders and 2 paid
+GrabPay orders (2026-12-30); Fiuu took 71 paid Touch 'n Go orders from 2026-12-19 to 23
 (RM2,644.14), none settled when the founder last checked (2026-12-24). Grab's own
 page for a Curlec GrabPay payment also offers Grab's "Pay in instalments" (our
 PayLater row stays off); the founder asked Curlec its fee, default and dispute
@@ -858,7 +858,8 @@ the whole admin (ADR-104 2026-12-08 addendum).
 
 # 16. Open Items & Backlog
 
-**Last full re-check: 2026-12-27, in the docs audit after #1264.** The
+**Last full re-check: 2026-12-27, in the docs audit after #1264.** Items
+85, 117, 158, 178, 202, 203, 232 and 241, and §14's order, reseller, member and campaign counts, were read again against production on 2026-12-30. The
 dated history of earlier re-checks is in `build-log-archive.md` ("PRD §16 text
 moved 2026-11-11") and in each `build-log.md` docs-audit entry. This list
 holds only **open** items. "Next up" is the one place they are sorted, one
@@ -882,15 +883,15 @@ before building.
 **B. Needs a short grill / ADR addendum first**
 
 **C. Founder actions (no code)**
-- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): open for sign-ups on TikTok since release #1179. The first campaign is open. TikTok's new app icon is live. YouTube is its own track: built, closed, and not yet through its two reviews, both sent 2026-12-26: Google did not approve `youtube.readonly` on 2026-12-28, and the founder is preparing the answer; YouTube's audit has not answered. Details below.
+- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): open for sign-ups on TikTok since release #1179. The first campaign is open. TikTok's new app icon is live. YouTube is its own track: built, closed, and not yet through its two reviews, both sent 2026-12-26: Google did not approve `youtube.readonly` on 2026-12-28 and asked for a new submission, sent 2026-12-30 and under review; YouTube's audit has not answered. Details below.
 - **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md)): open on PekanGame in SG and PH since 2026-12-17; the first SGD payment is verified. The Philippine checkout is open again since 2026-12-28 (§14). Left: a trusted payer's first PHP payment (QR Ph or GCash; two attempts on 2026-12-23 were not paid), then the first HitPay payout's check (each charge's `home_currency_amount` and the FX line, about −1% of the booked MYR): HitPay created it on 2026-12-21 (RM3.23) and it still reads `request_pending`, like the two after it (RM3.24, RM5.34). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). The first member opted in on 2026-12-23 (SabiqMarket, plan ends 2027-01-23 MYT). Open: that member's reminder, due the day before, checked in the database. Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 - **218** The accountant's books in the month-end pack ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-09 addendum): built and released (#1031). Open, both questions for the founder to ask: the company secretary (the financial year end, where an 18-month first period is allowed; a board resolution adopting the pre-incorporation transactions; the share issue date; decisions 25, 26, 31), and whether the Digiflazz deposit can be withdrawn as cash (decision 15).
 
 **W. Waiting on someone else: nothing to build until they answer**
-- **232** Fiuu takes Touch 'n Go and GrabPay through Seamless ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, grilled and stress-tested; founder, to start Fiuu's 6-month clock for Indonesia and the Philippines). Our own script on the existing hand-off page, Curlec's rows kept as the fallback. PR A released in #1144 (adapter, `seamless` hand-off, form-body webhook and callback acknowledgement, the second-Paid alert, rows, Middleware). Touch 'n Go ran on it 2026-12-19 to 23: 71 paid orders, RM2,644.14; #1147 fixed the notification's `RM` currency. **Off since 2026-12-24** (founder): Fiuu had settled nothing past its T+2 term, so Touch 'n Go went back to Curlec; both rows stay built. Open: Fiuu's written reason and the date of the first settlement; then PR B, `FiuuPayoutSource`, which needs 2–3 real settlements. **The December close waits on it** (decision 18's close guard).
-- **241** Accounting integrity ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum; the founder's audit of every Accounting page). Built in seven phases: the close (settlement coverage, new-gap note, period lock); one net profit for the page and the journal; repeated requests, one payment across envelopes, bank statements; queries that can grow and pages that only read; memory that does not grow with the month; statements and settlement files of any size; long work in the background. Trigger, not needed yet: splitting the close's check of earlier months, before history passes about 1.4 million orders; the KOL scorecard (Campaigns list and page, `CampaignReport`), which loads every KOL order and passes 512 MB at about 50,000 of them (estimated: 111,000 took 1,044 MB). Second addendum (with ADR-022's of the same day), built: an unexplained difference as suspense, the statement's four figures at the close, a settlement across a month end, a payment settled twice, a fuller nightly check, and `app:freeze-accountant-journals`. To do after its release, each with the founder's approval: freeze the September to November journals (dry run first), and attach those months' bank statements, which builds new packs in the new layout. Trigger, not needed yet: importing and matching bank statement lines, with its own ADR, once a real bank export has been seen. Waiting for a decision: the "Operating profit" label, a second check on close and reopen, the Bukku view. Waiting for the accountant: an adjustment inside the same financial year, marketing voucher timing, the Digiflazz deposit.
+- **232** Fiuu takes Touch 'n Go and GrabPay through Seamless ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, grilled and stress-tested; founder, to start Fiuu's 6-month clock for Indonesia and the Philippines). Our own script on the existing hand-off page, Curlec's rows kept as the fallback. PR A released in #1144 (adapter, `seamless` hand-off, form-body webhook and callback acknowledgement, the second-Paid alert, rows, Middleware). Touch 'n Go ran on it 2026-12-19 to 23: 71 paid orders, RM2,644.14, and one Pass payment (72 payments in the nightly settlement alert); #1147 fixed the notification's `RM` currency. **Off since 2026-12-24** (founder): Fiuu had settled nothing past its T+2 term, so Touch 'n Go went back to Curlec; both rows stay built. Open: Fiuu's written reason and the date of the first settlement; then PR B, `FiuuPayoutSource`, which needs 2–3 real settlements. **The December close waits on it** (decision 18's close guard).
+- **241** Accounting integrity (this number was also used for the API tester, closed 2026-12-28: [ADR-054](./adr/ADR-054-developer-raw-api-tester-dev-1-2-mui-11.md), ADR-160 and the build-log of that date mean the tester) ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-29 addendum; the founder's audit of every Accounting page). Built in seven phases: the close (settlement coverage, new-gap note, period lock); one net profit for the page and the journal; repeated requests, one payment across envelopes, bank statements; queries that can grow and pages that only read; memory that does not grow with the month; statements and settlement files of any size; long work in the background. Trigger, not needed yet: splitting the close's check of earlier months, before history passes about 1.4 million orders; the KOL scorecard (Campaigns list and page, `CampaignReport`), which loads every KOL order and passes 512 MB at about 50,000 of them (estimated: 111,000 took 1,044 MB). Second addendum (with ADR-022's of the same day), built: an unexplained difference as suspense, the statement's four figures at the close, a settlement across a month end, a payment settled twice, a fuller nightly check, and `app:freeze-accountant-journals`. Released in #1313 and #1317. The September to November journals are frozen and those months' proofs are complete since 2026-12-30 (build-log). Trigger, not needed yet: importing and matching bank statement lines, with its own ADR, once a real bank export has been seen. Waiting for a decision: the "Operating profit" label, a second check on close and reopen, the Bukku view. Waiting for the accountant: an adjustment inside the same financial year, marketing voucher timing, the Digiflazz deposit.
 - **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go was on Fiuu from 2026-12-19 to 24 (item 232) and is back on `tng_b`. Both are paid end to end (webhook received, fee read back); counts: §14. Open: Boost on (its mark is #1054, released). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, built after the first two settlements (2026-12-15 and 16) matched our orders to the sen and reached Maybank the same day; released in #1105. The founder's first Sync now (2026-12-17) recorded the three settlements so far, all matched; a false "bank returned it" line for Curlec's `processed` status is fixed by #1107 (released). Curlec's own customer receipt cannot be switched off (Curlec FAQ, build-log 2026-12-18). Open: Grab's page offers "Pay in instalments" on a Curlec GrabPay payment, which ADR-022 assumed only HitPay's PayLater row could take; the founder asked Curlec (2026-12-18) the fee, who bears default, how disputes are deducted, whether the webhook tells it apart and whether it can be switched off. An ADR-022 addendum follows the answer.
 
 **D. Waiting on a trigger: don't build early**
@@ -918,7 +919,7 @@ before building.
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. Curlec's cards were switched off when S2S was enabled (2026-12-11, the founder chose S2S for FPX and wallets), so HitPay's drop-in is the remaining route.
 - **216** Hashed email and phone in the server purchase events to Meta and TikTok (founder, 2026-12-05). Meta's Event Match Quality for Purchase is 4.4/10 and TikTok flags "no email or phone" on its Purchase event (EMQ 38), because ADR-151 sends neither and parks Meta Advanced Matching. Revising that needs an [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) addendum and grill, the Privacy Policy naming the hashed contact sent to each vendor, and possibly the lawyer. Trigger: the founder starts paid ads on Meta or TikTok (TikTok reports a 13% lower CPA on average with both).
-- **Reseller order of work** (founder, 2026-12-27): 239 with 236, 151, 152 and 241 are done. Each gets its grill or stress test before its build.
+- **Reseller order of work** (founder, 2026-12-27): 239 with 236, 151, 152 and the API tester (then numbered 241) are done. Each gets its grill or stress test before its build.
 - **228** Pay a Pass with a QR (PayNow, QR Ph) on the Membership page (founder, 2026-12-17; [ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-17 sold-in addendum). Needs an [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) addendum relaxing decision 9 and a grill (money path): `PaymentQr` and its image endpoint serve an order only; a membership attempt needs its own QR state, a waiting page reusing `PaymentQrCard`, and a first real PayNow payment. Until then Singapore sells no Pass.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
@@ -1049,8 +1050,8 @@ before building.
        "Off at supplier" screen and cutoff in Product Manager.
     Progress: all four built 2026-11-22 and released together via #832
     (2026-11-22, merge `55dd9cbf`). Off at supplier and the Product Manager
-    cutoff line were seen on prod the same day. No failover or hold has run
-    on prod yet (rc 58 has never occurred; rc 66 hit 8 orders before).
+    cutoff line were seen on prod the same day. No failover or hold had run
+    on prod that day.
     **Flap-churn review, 2026-12-06** (read-only on prod, 14 days after
     release): 3,313 switch-offs (2,497 `supplier_sync`, 676 combo cascades);
     101 packages went off 10 or more times, mostly MLBB Malaysia (30), PUBG
@@ -1065,7 +1066,7 @@ before building.
     all storefront orders, PG1 → PG2): 6 delivered at once; 1 delivered
     after an admin resend; 1 (PG-FXCBXLJY95IB, RM358.28) failed and was
     compensated with a customer-cash voucher. Profit stayed above the floor
-    on every one. Open: the first real rc 58 hold (none yet, 2026-12-26; 10 failovers by then).
+    on every one. Open: the first real rc 58 hold (none yet, 2026-12-30; the two holds on prod are sandbox orders; 10 failovers so far).
 
 187. **Night Market + storefront engagement (ADR-141 2026-11-27 addendum,
     Accepted; ADR-123 2026-11-27 addendum).** Grilled with the founder
@@ -1162,9 +1163,9 @@ before building.
     The switch is on (checked 2026-12-09). The contract step was released
     2026-12-10 (#1039): `night_market_alerts` is dropped; its 5 rows were
     already in `message_subscriptions` with the same ids, unchanged since the
-    copy, so nothing was re-copied. Open: the first real opt-in (none of 24
-    active members by 2026-12-10; the founder has no active membership to test
-    with) and its reminder, checked in the database; then the item closes.
+    copy, so nothing was re-copied. Two members have opted in (2026-12-24 and
+    2026-12-28 MYT). Open: the first reminder, checked in the database; then
+    the item closes.
 
 111. **Turnstile on the login forms — parked 2026-10-17 (founder), waiting
     on a trigger.** Why it waits (ADR-019 2026-10-17 addendum): 1 admin with
@@ -1188,8 +1189,9 @@ before building.
 158. **Customer-support assistant on the CS number** ([ADR-136](./adr/ADR-136-customer-support-assistant.md)).
      Live in every category (status: §14; design: the 2026-12-26 addendum; how
      it was built and proven: build log 2026-12-26 and 2026-12-27).
-     **Open:** read the Answers tab in the first days; see the 30-minute
-     reminder arrive, and a chat given back from the group.
+     The staff reminder and giving a chat back both work on prod (11 reminders,
+     7 chats given back by 2026-12-30). **Open:** read the Answers tab in the
+     first days.
 
      **Later:** drop the old grading columns once their rows have aged out (about
      2027-03-26, PR 3 build notes). Local OCR of receipts (decision 34).
@@ -1232,9 +1234,7 @@ before building.
      2026-11-11; the content was entered and published per game in the admin the
      same day (what, when and the before/after: build-log 2026-11-11). Open:
      (1) **founder:** backlinks from the brand's social profiles to game pages;
-     the home default title prints the brand twice (`… | {store_name}`); the
-     game Meta Template's "harga diskaun ahli" also shows on brands without
-     Membership (FixFast, PajoStore); the Aniimo pack "Lumin Cystals" typo;
+     the Aniimo pack "Lumin Cystals" typo (still two packages, 2026-12-30);
      Zenless Zone Zero's content once it has packages.
      (2) **Dead columns: done.** Migration `2026_11_16_100000` dropped
      `seo_title_local`, `seo_description_local` and `seo_keywords` from `games`;
@@ -1303,8 +1303,8 @@ before building.
      only, sign-up limited to Malaysia and Indonesia, paid clips keep their
      counted views; the spike rule is now a RM20-per-snapshot hold with an
      admin like-rate check, calibrated on @pekangame's own Studio data.
-     **State (prod, 2026-12-26):** sign-ups are open; campaign 16 (Ombong Live)
-     takes clips and has none yet; campaign 13, the demo, is closed to new clips.
+     **State (prod, 2026-12-30):** sign-ups are open; campaign 16 (Ombong Live)
+     has its first clip, a TikTok sent 2026-12-30 12:11 MYT; campaign 13, the demo, is closed to new clips.
      The founder's YouTube demo clip in it is tracked, with its views counted every
      12 hours. Build
      history: build-log from 2026-12-01.
@@ -1318,7 +1318,7 @@ before building.
      - [x] `https://clippers.pekangame.com/sitemap.xml` submitted in Search Console 2026-12-27: read with Success, 15 pages discovered (indexing not checked yet)
      - [x] TikTok App Review: Live in production 2026-12-22 (Login Kit, `user.info.basic` + `video.list`); Production credentials on the prod `.env` 2026-12-23; demo data removed (clip #1 rejected, campaign 13 ended, clipper 1 closed)
      - [x] Google sign-in published (OAuth consent screen In production, basic scopes, support email `business@pekangame.com`) 2026-12-23; brand verification (name and logo on the consent screen) goes with the YouTube OAuth verification
-     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 to 5 are built: the one connect seam (Y11), the daily access check (Y4), Google OAuth `youtube.readonly` with the provider, the panel switch and `clippers.is_test` (Y15–Y20), the submit checks, a 3-minute limit and the Disclosure review flag (Y21, Y22), and the copy (Y14, Y23–Y25). Reviewers can ask a clipper to turn a missing label on (Y26). YouTube Data API v3 is enabled and the redirect URI is registered on the Google client (2026-12-24). `CLIP_YOUTUBE_DRIVER` and `YOUTUBE_REDIRECT_URI` are set on prod (read 2026-12-24). Google's OAuth verification (brand already verified) and YouTube's API Compliance Audit were both sent on 2026-12-26 with one demo. Google did not approve `youtube.readonly` on 2026-12-28, citing YouTube Developer Policies III.F.3 (Playback Integrity); after the founder's explanation it asked for a new submission, to be sent once the clearer site (ADR-148 2026-12-30 addendum) is released. No answer from the audit yet. TikTok is not affected. The panel switch stays off until both pass. Not a launch gate (Y1)
+     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 to 5 are built: the one connect seam (Y11), the daily access check (Y4), Google OAuth `youtube.readonly` with the provider, the panel switch and `clippers.is_test` (Y15–Y20), the submit checks, a 3-minute limit and the Disclosure review flag (Y21, Y22), and the copy (Y14, Y23–Y25). Reviewers can ask a clipper to turn a missing label on (Y26). YouTube Data API v3 is enabled and the redirect URI is registered on the Google client (2026-12-24). `CLIP_YOUTUBE_DRIVER` and `YOUTUBE_REDIRECT_URI` are set on prod (read 2026-12-24). Google's OAuth verification (brand already verified) and YouTube's API Compliance Audit were both sent on 2026-12-26 with one demo. Google did not approve `youtube.readonly` on 2026-12-28, citing YouTube Developer Policies III.F.3 (Playback Integrity); after the founder's explanation it asked for a new submission, sent 2026-12-30 once the clearer site (ADR-148 2026-12-30 addendum) was live: under review. No answer from the audit yet. TikTok is not affected. The panel switch stays off until both pass. Not a launch gate (Y1)
      - [x] the "YouTube Shorts coming soon" copy on the landing, the share card and `llms.txt` (Y1)
      - [x] decision 15's answers (S21), before the first payout: answered by the founder 2026-12-23 (ADR-148 addendum of that date, A1–A7)
      - [ ] after the launch, before they matter: impairment of a banned or inactive clipper's negative balance at the month close (A3); a yearly paid total per clipper for CP58, before 31 March 2027 (A5); the DPO count against PDPA's thresholds (A7)
@@ -1329,7 +1329,7 @@ before building.
      - [x] the release that carries the Turnstile fix (#1179, 2026-12-24): anyone can sign up, so it is the real launch. A real sign-up and TikTok connect were completed on production the same day (the founder)
      - [x] the first campaign (16, opened by the founder 2026-12-24): the KOL's written OK, title, brief, source links, a 1200×900 Gallery cover, TikTok only, then "Open for clips"
      - [x] public campaign list and briefs (ADR-148 2026-12-24 public campaigns addendum, P1–P4)
-     - [ ] one real clip through campaign 16 on production: a public TikTok submit, then its first 12-hour view check. Everything else was rehearsed 2026-12-24 (build-log), but only with the fake platform
+     - [ ] one real clip through campaign 16 on production: a public TikTok submit (done 2026-12-30), then its first 12-hour view check (not seen yet). Everything else was rehearsed 2026-12-24 (build-log), but only with the fake platform
      - [x] TikTok's review of the new app icon (logo v2.1), submitted by the founder 2026-12-24: live, confirmed in the developer portal 2026-12-26
      - [x] the landing's hero plays the founder's landscape launch video (H2), on request, not by itself
      - [x] how many clips wait for review, on the PekanClip panel's Review menu and in the Dashboard's "need action" strip (founder, 2026-12-25)
