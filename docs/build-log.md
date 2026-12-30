@@ -5979,3 +5979,9 @@ The stored files have the same SHA-256 as the originals, a hash of the closes is
 **Verified.** `MonthEndPackTest`, red first: a statement that is attached, one whose file is gone, and one with a written reason.
 
 **After release.** Rebuild the September, October and November packs once from Month Close: each becomes the next version, and the earlier ones are kept.
+
+## 2026-12-30: PekanClip: the site says who is paid, and a larger hero video (item 203)
+
+**Built.** ADR-148 2026-12-30 addendum (W1–W3), after Google's refusal of 2026-12-28: the headline, intro and share card pay for the edit; a new FAQ answer and a Privacy Policy paragraph say viewers are never paid; in ms, id and en. The mascot over the video is gone and the video is about a fifth wider on a desktop (507 to 613 px).
+
+**Checked.** In Chromium against the live public API, seven widths from 320 to 1440 px in three languages: no sideways scroll, no page error. On a 390 px phone the video starts at about 280 px instead of 634 px and the sign-up button is still on the first screen. The video plays. **Not checked:** a physical phone and Safari.
