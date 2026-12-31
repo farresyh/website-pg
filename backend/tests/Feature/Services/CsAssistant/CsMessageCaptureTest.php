@@ -8,6 +8,7 @@ use App\Jobs\SendCustomerWhatsAppJob;
 use App\Models\CsAssistantSettings;
 use App\Models\CsMessage;
 use App\Models\CustomerNotification;
+use App\Models\Order;
 use App\Services\CsAssistant\CsMessageRecorder;
 use App\Services\CsAssistant\CsSenderClassifier;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -294,5 +295,14 @@ class CsMessageCaptureTest extends TestCase
         $this->assertSame([[self::PHONE, null, 'Ali', false], [null, self::LID, null, false], [self::PHONE, null, null, true]], $jobs);
         $this->assertInstanceOf(ShouldBeEncrypted::class, Queue::pushed(DraftCsReplyJob::class)->first());
         $this->assertStringNotContainsString('Ali', json_encode(CsMessage::query()->get()->toArray()), 'the name is not kept with the chat');
+    }
+
+    public function test_a_mistyped_order_number_is_kept_as_the_order_it_is(): void
+    {
+        Order::factory()->create(['order_number' => 'PG-7OG1PODWOOP3']);
+
+        $this->event('message.received', $this->message('order PG-70G1P0DW00P3 tak masuk'));
+
+        $this->assertSame([['PG-7OG1PODWOOP3'], 'order [ORDER] tak masuk'], [CsMessage::query()->sole()->order_numbers, CsMessage::query()->sole()->body]);
     }
 }

@@ -121,7 +121,29 @@ class CsHandoverTest extends TestCase
         $this->at('03:00');
         $this->open();
 
-        $this->assertStringContainsString('online pukul 11 pagi', CustomerNotification::query()->sole()->message);
+        $this->assertStringContainsString('online dari 11 pagi sampai 2 pagi', CustomerNotification::query()->sole()->message);
+    }
+
+    public function test_a_customer_outside_malaysia_hears_the_hours_in_english(): void
+    {
+        $this->at('03:00');
+        $this->open(overrides: ['malaysian' => false]);
+
+        $this->assertStringContainsString('from 11 am to 2 am (Malaysia time)', CustomerNotification::query()->sole()->message);
+    }
+
+    public function test_a_text_the_founder_wrote_is_not_replaced_by_the_new_default(): void
+    {
+        $migration = require database_path('migrations/2027_01_11_100000_say_until_when_cs_staff_are_online.php');
+        $migration->down();
+        CsAssistantSettings::current()->update(['handover_text_closed' => 'Ayat sendiri {opens}']);
+        $migration->up();
+        $this->assertSame('Ayat sendiri {opens}', CsAssistantSettings::query()->sole()->handover_text_closed);
+
+        $migration->down();
+        CsAssistantSettings::query()->update(['handover_text_closed' => $migration::OLD]);
+        $migration->up();
+        $this->assertSame($migration::NEW, CsAssistantSettings::query()->sole()->handover_text_closed);
     }
 
     public function test_without_a_group_or_a_visible_number_the_handover_is_still_kept(): void

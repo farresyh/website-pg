@@ -6011,3 +6011,13 @@ Asked for by the founder before closing the session. Read-only on production.
 - Release #1313 had no entry; it is added above.
 - **Second pass**, over §14 to §16, every ADR's status and Standing banner against the index, the security checklist and December's log. Corrected: §14's counts, FixFast active again, Max8 ordering, the first event promo; item 85 (two opt-ins), 158 (reminders and give-backs seen), 178 (two points already fixed), 202 (failovers have run). ADR-072's banner still said an admin approves each reseller, ADR-028's named no fifth Settings tab, and `foundation-security.md` still called portal codes an idea.
 - Old **Status** lines in ADRs ("not built yet") stay: they are dated records, and §15 holds the live status.
+
+## 2026-12-31: The CS assistant keeps its promises (item 158)
+
+ADR-136 and ADR-062, 2026-12-31 addenda. From reading all 93 decisions of 27 to 31 December.
+
+- `OrderNumberService::named()` is the one reader of typed order numbers (status card and `cs_messages`), and `generate()` leaves out `0 O 1 I L`.
+- `CsAnswerer`: `team_must_act` in the schema, turned into a handover by code; staff hours in the turn; the API from approved knowledge. `CsOrderLookup` replaces the found/not found flag. `CsOrderSituation`: `order_not_found`, one fixed deadline, the staff hours when offline.
+- `CsStaffHours` says both ends; `{closes}` in the offline handover text. Migration `2027_01_11_100000` changes the default and an untouched saved text.
+- Admin: labels for `order_not_found`, the hint for `{closes}`.
+- Not changed: the 30 and 45 minute limits (panel settings, the founder's choice) and the knowledge entries.

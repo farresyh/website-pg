@@ -429,4 +429,13 @@ class CustomerWhatsAppOptInTest extends TestCase
         $this->assertNull($notification->error);
         Queue::assertPushed(SendCustomerWhatsAppJob::class, 1); // revived once, never twice
     }
+
+    public function test_a_number_typed_with_a_zero_for_the_letter_o_gets_the_orders_card(): void
+    {
+        $order = $this->order(['order_number' => 'PG-7OG1PODWOOP3']);
+
+        $this->inbound('order PG-70G1P0DW00P3');
+
+        $this->assertSame(['status_card', $order->id], [CustomerNotification::query()->sole()->event, CustomerNotification::query()->sole()->order_id]);
+    }
 }

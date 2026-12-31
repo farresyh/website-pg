@@ -10,6 +10,7 @@ use App\Models\WhatsappContact;
 use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\NightMarket\NightMarketAlerts;
 use App\Services\OpenWa\OpenWaClient;
+use App\Services\Order\OrderNumberService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -44,6 +45,7 @@ final class CustomerWhatsAppInboundService
 
     public function __construct(
         private readonly CustomerNotificationService $notifications,
+        private readonly OrderNumberService $orderNumbers,
         NightMarketAlerts $nightMarketAlerts,
         MembershipWhatsAppReminders $membershipReminders,
     ) {
@@ -111,7 +113,8 @@ final class CustomerWhatsAppInboundService
             }
         }
 
-        if (preg_match('/\bPG-[A-Z0-9]{6,}\b/i', $text, $match) !== 1) {
+        $orderNumber = $this->orderNumbers->named($text)[0] ?? null;
+        if ($orderNumber === null) {
             return false;
         }
 
@@ -119,7 +122,6 @@ final class CustomerWhatsAppInboundService
 
         // Usually a typo. Order numbers are random per purchase, so saying "not
         // found" gives away nothing guessable (founder's call, ADR-116 addendum).
-        $orderNumber = strtoupper($match[0]);
         $order = Order::query()->where('order_number', $orderNumber)->first();
         if ($order === null) {
             $this->notifications->orderNotFound($orderNumber, $to, $messageId);

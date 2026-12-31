@@ -16,6 +16,7 @@ use App\Services\Llm\ChatRequest;
 use App\Services\Llm\ChatResponse;
 use App\Services\Llm\FakeChatModel;
 use App\Services\Llm\GeminiChatModel;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -295,8 +296,8 @@ class CsAnswererTest extends TestCase
         $this->assertSame(['link: pekangame.com'], $this->draft(['nak beli'], brand: null)['violations'], 'any other page is still blocked');
     }
 
-    /** 2026-12-27 second addendum, 2: the public tier price list is no secret; the API is for staff. */
-    public function test_reseller_prices_point_to_the_price_list_and_the_api_goes_to_staff(): void
+    /** 2026-12-27 second addendum, 2: the public tier price list is no secret; the API entry is (2026-12-31 addendum). */
+    public function test_reseller_prices_and_the_api_are_answered_only_from_approved_knowledge(): void
     {
         $answer = FakeChatModel::json(['action' => 'reply', 'reply' => 'Baik boss', 'category' => 'partner', 'entry_ids' => []]);
         $fake = $this->fake([$answer, $answer]);
@@ -306,7 +307,7 @@ class CsAnswererTest extends TestCase
 
         foreach ($fake->requests as $request) {
             $this->assertStringContainsString('Reseller tier prices are public', $request->system);
-            $this->assertStringContainsString('For any question about the API', $request->system);
+            $this->assertStringContainsString('About the API, say only what the approved knowledge says', $request->system);
             // The page holds wholesale prices, so a customer buying a top-up is never sent there.
             $this->assertStringContainsString('The Price List page is for resellers only', $request->system);
             $this->assertStringNotContainsString('prices are on the Price List', $request->system);
@@ -340,5 +341,54 @@ class CsAnswererTest extends TestCase
         $this->fake([FakeChatModel::json(['action' => 'reply', 'reply' => ' ', 'category' => 'other', 'entry_ids' => []])]);
 
         $this->assertSame('model_error', $this->draft(['hi'])['handover_reason']);
+    }
+
+    /** 2026-12-31 addendum, 2: "kejap ya, team check" once went out as a plain reply, and staff heard nothing. */
+    public function test_a_reply_that_promises_the_team_will_act_is_a_handover(): void
+    {
+        $this->fake([
+            FakeChatModel::json(['action' => 'reply', 'reply' => 'Kejap ya, team kami check', 'team_must_act' => true, 'category' => 'order_status', 'entry_ids' => []]),
+            FakeChatModel::json(['action' => 'reply', 'reply' => 'Bonus sekali je boss', 'team_must_act' => false, 'category' => 'order_status', 'entry_ids' => []]),
+        ]);
+
+        $promise = $this->draft(['uc tak cukup']);
+        $this->assertSame(['handover', 'other'], [$promise['action'], $promise['handover_reason']]);
+        $this->assertSame('reply', $this->draft(['kenapa bonus takde'])['action']);
+    }
+
+    /** 2026-12-31 addendum, 3: every reply once said "15 more minutes", so the wait never ended. */
+    public function test_a_delayed_order_is_told_one_fixed_deadline(): void
+    {
+        $answer = FakeChatModel::json(['action' => 'reply', 'reply' => 'Tengah diproses', 'team_must_act' => false, 'category' => 'order_status', 'entry_ids' => []]);
+        $fake = $this->fake([$answer, $answer, $answer]);
+
+        foreach ([18, 29] as $minutes) {
+            $this->draft(['x masuk lagi'], ['payment_status' => 'paid', 'delivery_status' => 'pending', 'minutes_since_paid' => $minutes]);
+        }
+        $this->draft(['x masuk lagi'], ['payment_status' => 'paid', 'delivery_status' => 'pending', 'minutes_since_paid' => 18, 'expected_minutes' => 45]);
+
+        foreach (['12 minutes', '5 minutes', '27 minutes'] as $i => $left) {
+            $this->assertStringContainsString("not arrived {$left} from now", $fake->requests[$i]->messages[0]['text']);
+        }
+        $this->assertStringContainsString('never ask for it', $fake->requests[0]->messages[0]['text']);
+    }
+
+    /** 2026-12-31 addendum, 4: at night the customer hears when the team works, from the panel's hours. */
+    public function test_the_model_knows_the_staff_hours_and_whether_they_are_online(): void
+    {
+        $answer = FakeChatModel::json(['action' => 'reply', 'reply' => 'Baik boss', 'team_must_act' => false, 'category' => 'order_status', 'entry_ids' => []]);
+        $fake = $this->fake([$answer, $answer]);
+        $facts = ['payment_status' => 'paid', 'delivery_status' => 'pending', 'minutes_since_paid' => 20];
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 04:00', 'Asia/Kuala_Lumpur'));
+        $this->draft(['x masuk lagi'], $facts);
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 15:00', 'Asia/Kuala_Lumpur'));
+        $this->draft(['x masuk lagi'], $facts);
+
+        [$night, $day] = array_map(fn (ChatRequest $r) => $r->messages[0]['text'], $fake->requests);
+        $this->assertStringContainsString('from 11 am to 2 am (Malaysia time), and is offline now', $night);
+        $this->assertStringContainsString('from 11 am to 2 am (Malaysia time), and is online now', $day);
+        $this->assertStringContainsString('the team will sort it out', $night);
+        $this->assertStringNotContainsString('the team will sort it out', $day);
     }
 }

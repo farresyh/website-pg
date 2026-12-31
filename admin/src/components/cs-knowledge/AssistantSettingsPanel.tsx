@@ -178,7 +178,7 @@ export default function AssistantSettingsPanel() {
         <div>
           <Label htmlFor="cs-text-closed">Customer is told, staff offline</Label>
           <Textarea id="cs-text-closed" rows={3} maxLength={500} value={form.handover_text_closed} onChange={(e) => setForm({ ...form, handover_text_closed: e.target.value })} />
-          <p className="mt-1 text-theme-xs text-ink-subtle">{"{opens}"} becomes the opening time, for example &quot;11 pagi&quot;.</p>
+          <p className="mt-1 text-theme-xs text-ink-subtle">{"{opens}"} and {"{closes}"} become the staff hours, for example &quot;11 pagi&quot; and &quot;2 pagi&quot;.</p>
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="cs-text-picture">Customer sends a picture with no words</Label>

@@ -3,6 +3,7 @@
 namespace App\Services\CsAssistant;
 
 use App\Models\CsAssistantSettings;
+use App\Services\CsAssistant\Handover\CsStaffHours;
 
 /**
  * ADR-136 decisions 6 and 7, in code rather than in the prompt: what an
@@ -19,11 +20,23 @@ final readonly class CsOrderSituation
     /** The customer says they paid, the order says otherwise: only staff can look at the gateway. */
     public const PAYMENT_CLAIMED = 'payment_claimed';
 
+    /** The customer's number matches no order, so only staff can find it (2026-12-31 addendum, 2). */
+    public const NOT_FOUND = 'order_not_found';
+
+    /** Minutes. One deadline, the moment staff are told; never counted again from each message (2026-12-31 addendum, 3). */
+    private const SHORTEST_WAIT = 5;
+
     private function __construct(
         public string $situation,
         public ?string $forcedHandover,
         public string $guidance,
     ) {}
+
+    public static function notFound(): self
+    {
+        return new self('not_found', self::NOT_FOUND,
+            'The order number the customer gave matches no order. If they write about that order, hand over: the team will find it. Do not ask for the number again.');
+    }
 
     /**
      * @param  array{payment_status: string, delivery_status: string, minutes_since_paid?: int|null, expected_minutes?: int|null, package?: string|null, game?: string|null}  $facts
@@ -53,7 +66,9 @@ final readonly class CsOrderSituation
                 $minutes > $limit => new self('late', self::LATE,
                     'This paid order is past its expected delivery time. Tell the customer the team has been told and will reply in this chat.'),
                 $minutes >= $reassure => new self('delayed', null,
-                    "This order was paid {$minutes} minutes ago and is still being processed. Acknowledge the delay, say it is being processed, and ask the customer to message again if it has not arrived within the next 15 minutes. Do not hand over."),
+                    "This order was paid {$minutes} minutes ago and is still being processed. Acknowledge the delay, say it is being processed, and ask the customer to message again if it has not arrived ".max(self::SHORTEST_WAIT, $limit - $minutes).' minutes from now. '
+                    .(CsStaffHours::current()->isOpen(now()) ? '' : 'Messaging again is what brings it to the team. They are offline now, so also say from when until when they are online, and that the team will sort it out then. ')
+                    .'The customer is asked to write again, so do not hand over and leave team_must_act false, unless they also need something else from the team.'),
                 default => new self('processing', null,
                     "This order was paid {$minutes} minutes ago and is being processed; most orders arrive within a few minutes. Reassure the customer. Do not hand over."),
             },

@@ -3,6 +3,7 @@
 namespace App\Services\CsAssistant;
 
 use App\Models\CsKnowledgeEntry;
+use App\Services\CsAssistant\Handover\CsStaffHours;
 use App\Services\Llm\ChatModelException;
 use App\Services\Llm\ChatModels;
 use App\Services\Llm\ChatRequest;
@@ -22,7 +23,7 @@ final class CsAnswerer
     /** Topics where a looked-up order that needs a person decides the answer (2026-12-27 third addendum). */
     private const ORDER_TOPICS = ['order_status', 'order_failed', 'payment'];
 
-    public const HANDOVER_REASONS = ['order_failed', 'not_received', 'late', CsOrderSituation::PAYMENT_CLAIMED, 'no_knowledge', 'wants_human', 'other', 'guard', 'model_error'];
+    public const HANDOVER_REASONS = ['order_failed', 'not_received', 'late', CsOrderSituation::PAYMENT_CLAIMED, CsOrderSituation::NOT_FOUND, 'no_knowledge', 'wants_human', 'other', 'guard', 'model_error'];
 
     /** Why code, not the model, hands a chat over (2026-12-26 addendum). */
     public const CODE_HANDOVER_REASONS = ['foreign', 'unreadable', 'reply_cap', 'category_off', 'not_sent'];
@@ -39,19 +40,23 @@ final class CsAnswerer
      * @param  ?int  $affiliateId  the chat's brand (CsChatContext::brand); null when it is unknown (2026-11-30 addendum, 3)
      * @param  array<string, mixed>|null  $orderFacts  looked up by Laravel, never by the model
      * @param  list<string>  $recent  the chat's last two hours before this burst (CsChatContext::recent)
-     * @param  bool  $orderFound  the order was looked up; the customer named none, so it may not be what they ask about
+     * @param  CsOrderLookup  $lookup  an order the customer did not name may not be what they ask about
      * @return array{action: string, reply: ?string, handover_reason: ?string, category: ?string, entry_ids: list<int>, violations: list<string>, input_tokens: int, output_tokens: int, calls: int, error: ?string}
      */
-    public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null, array $recent = [], bool $orderFound = false): array
+    public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null, array $recent = [], CsOrderLookup $lookup = CsOrderLookup::Named): array
     {
         $brand = $affiliateId === null ? null : BrandIdentity::of($affiliateId);
-        $situation = $orderFacts === null ? null : CsOrderSituation::of($orderFacts);
+        $situation = match (true) {
+            $orderFacts !== null => CsOrderSituation::of($orderFacts),
+            $lookup === CsOrderLookup::NoMatch => CsOrderSituation::notFound(),
+            default => null,
+        };
 
         $knowledge = $this->knowledge->text($affiliateId);
 
         $request = new ChatRequest(
             system: $this->system($brand, $knowledge),
-            messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation, $recent, $orderFound)]],
+            messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation, $recent, $lookup)]],
             // An unknown brand has no storefront, so nothing to look a game up on.
             tools: $brand === null ? [] : [[
                 'name' => 'game_info',
@@ -103,8 +108,14 @@ final class CsAnswerer
         $action = $result['action'];
         $reason = $action === 'handover' ? $this->reason($result['handover_reason'] ?? null) : null;
 
+        // 2026-12-31 addendum, 2: a promise that a person will act is kept only when a person hears it.
+        if ($action === 'reply' && ($result['team_must_act'] ?? false) === true) {
+            $action = 'handover';
+            $reason = $this->reason($result['handover_reason'] ?? null);
+        }
+
         // Decision 6a/6c: a failed or late order always reaches a person.
-        if ($situation?->forcedHandover !== null && (! $orderFound || in_array($result['category'] ?? null, self::ORDER_TOPICS, true))) {
+        if ($situation?->forcedHandover !== null && ($lookup === CsOrderLookup::Named || in_array($result['category'] ?? null, self::ORDER_TOPICS, true))) {
             $action = 'handover';
             $reason = $situation->forcedHandover;
         }
@@ -148,7 +159,7 @@ final class CsAnswerer
         $self = $brand === null ? "the store's AI assistant" : "{$brand->name}'s AI assistant";
         $links = $brand === null
             ? "You do not have the store's name or website address in this chat: never name a store, never give a store's link, never ask which store or website the customer bought from, and never say or hint that there is more than one. When the answer needs the website (prices, a game's page, how to buy), say it is on \"website kami\" (\"our website\"). If the customer asks for the address, or which website or store it is, hand over (\"no_knowledge\") and say only that the team will send it in this chat, never that it cannot be shared. Only use the application link, or a link written in the approved knowledge."
-            : "Only use links that game_info returned, the application link, or {$brand->origin}.";
+            : "Only use links that game_info returned, the application link, {$brand->origin}, or a link written in the approved knowledge.";
         $prices = $brand === null
             ? 'For prices, say they are on our website ("harga ada di website kami"), on the page of the game; never state a price.'
             : "For prices, use game_info and send the game's page link; never state a price.";
@@ -175,7 +186,7 @@ final class CsAnswerer
         - To become a reseller or affiliate, send the application link {$this->applyUrl()}. Say about tiers only what the approved knowledge says, and never a rate, discount or price.
         - Reseller tier prices are public, not internal: when someone asks for them (they may say "harga borong", "wholesale" or "reseller price"), send the price list link the approved knowledge gives, or hand over if it gives none. Call it "senarai harga reseller" / "reseller price list", never "borong" or "wholesale".
         - The Price List page is for resellers only: never mention or send it to a customer who asks what a top-up costs, even if a knowledge entry does.
-        - For any question about the API (access, keys, fees, documentation), do not answer it and give no link: answer the rest, and hand over so the team replies about the API.
+        - About the API, say only what the approved knowledge says, with the documentation link it gives; hand over anything about the API it does not answer.
         - {$links}
 
         Hand over to the team (action "handover") when:
@@ -184,9 +195,12 @@ final class CsAnswerer
         - a delivered order did not arrive and no approved knowledge explains why ("not_received");
         - the customer says they paid but the order facts say the payment is not confirmed ("payment_claimed");
         - the customer is upset, complains strongly, or asks for a person ("wants_human").
+        - your reply tells the customer that the team will check, fix, find or answer something without the customer writing again.
+        Set team_must_act to true whenever your reply says that, or says to wait while someone checks; the team only hears about it that way. It is false whenever the customer has to do something first (send the order number, try something, message again later), even if the team looks at it after that, and when nothing is left to do.
+        When the team is offline and your reply mentions them, say from when until when they are online.
         When you hand over, still write a short reply telling the customer the team will reply in this chat.
 
-        Answer with JSON only: action, reply, handover_reason (when handing over), category (one of: how_to_buy, price_package, payment, order_status, order_failed, game_id_server, voucher_promo, partner, other), entry_ids (the knowledge entries you used).
+        Answer with JSON only: action, reply, team_must_act (true or false), handover_reason (when handing over), category (one of: how_to_buy, price_package, payment, order_status, order_failed, game_id_server, voucher_promo, partner, other), entry_ids (the knowledge entries you used).
 
         Approved knowledge:
         {$knowledge}
@@ -197,15 +211,23 @@ final class CsAnswerer
      * @param  list<string>  $messages
      * @param  list<string>  $recent
      */
-    private function userTurn(array $messages, ?array $facts, ?CsOrderSituation $situation, array $recent, bool $orderFound): string
+    private function userTurn(array $messages, ?array $facts, ?CsOrderSituation $situation, array $recent, CsOrderLookup $lookup): string
     {
         $text = ($recent === [] ? '' : "Earlier in this chat (oldest first; \"You\" is you):\n".implode("\n", $recent)."\n\n")
             ."Customer's messages (personal details replaced with placeholders):\n"
             .collect($messages)->map(fn (string $m) => '- '.CsTextRedactor::redact($m))->implode("\n");
 
+        $hours = CsStaffHours::current();
+        $text .= "\n\nThe team is online every day from {$hours->inEnglish()} (Malaysia time), and is ".($hours->isOpen(now()) ? 'online' : 'offline').' now.';
+
+        if ($facts === null && $situation !== null) {
+            $text .= "\n\nOrder facts (looked up by the system, trust these):\nWhat to do: {$situation->guidance}";
+        }
+
         if ($facts !== null && $situation !== null) {
             $text .= "\n\nOrder facts (looked up by the system, trust these):\n"
-                .($orderFound ? "- the customer did not name an order; the system found this open one of theirs. Use it only if they write about an order, a payment, or a top-up that is missing, late or short. Otherwise answer what they ask and do not mention this order.\n" : '')
+                ."- the order number is known: never ask for it\n"
+                .($lookup === CsOrderLookup::FoundForThem ? "- the customer did not name an order; the system found this open one of theirs. Use it only if they write about an order, a payment, or a top-up that is missing, late or short. Otherwise answer what they ask and do not mention this order.\n" : '')
                 .'- payment: '.$facts['payment_status']."\n"
                 .'- delivery: '.$facts['delivery_status']."\n"
                 .(isset($facts['minutes_since_paid']) ? "- paid {$facts['minutes_since_paid']} minutes ago\n" : '')
@@ -231,11 +253,12 @@ final class CsAnswerer
             'properties' => [
                 'action' => ['type' => 'string', 'enum' => ['reply', 'handover']],
                 'reply' => ['type' => 'string'],
+                'team_must_act' => ['type' => 'boolean'],
                 'handover_reason' => ['type' => 'string', 'enum' => ['order_failed', 'not_received', 'late', CsOrderSituation::PAYMENT_CLAIMED, 'no_knowledge', 'wants_human', 'other']],
                 'category' => ['type' => 'string', 'enum' => CsKnowledgeEntry::CATEGORIES],
                 'entry_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
             ],
-            'required' => ['action', 'reply', 'category', 'entry_ids'],
+            'required' => ['action', 'reply', 'team_must_act', 'category', 'entry_ids'],
         ];
     }
 }
