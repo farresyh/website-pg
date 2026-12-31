@@ -6073,10 +6073,14 @@ Lock files only.
 
 - **`openspout` 5.17.0 → 5.21.0** (three medium: a crafted XLSX or ODS exhausts memory or time). It is the one that reaches production: an admin uploads settlement files. The workbook and settlement tests pass.
 - **`js-yaml` 4.3.3** (high), `minimatch` and `@isaacs/nonrecursive-glob-match` (moderate) in the admin, storefront and portal, by `npm audit fix`.
-- `composer audit` and `npm audit` are clean in the four. `docs-site` is its own PR.
+- `composer audit` and `npm audit` are clean in the four. `docs-site`: the next entry.
 
 ## 2027-01-01: docs-site advisories, what is fixed and what waits
 
 - `npm audit fix` inside the pinned Astro and Starlight: `js-yaml` 4.3.3 (high) and `postcss-selector-parser` 6.1.6 (moderate). Lock file only; the build and `astro check` pass.
 - **Left: `domutils` (high) and `css-what` (moderate), under `svgo`.** The 2026-12-29 entry said the fix is a major Astro upgrade; it is not. The newest Astro (7.5.6) uses the newest `svgo` (4.1.0), which still asks for `css-select` 6; the fixed packages come with `css-select` 7. `npm audit fix --force` offers a downgrade.
 - Not forced with an override: it would put a major version under `svgo` that `svgo` was not built for, for code that only runs on our own files at build time. The published site is static. Take it when `svgo` releases; the weekly audit stays red for docs-site until then.
+
+## 2027-01-01: a test that failed from midnight to 08:00 on the 1st
+
+`ForeignVoucherTest` sent a cash refund dated with the UTC day. From 00:00 to 08:00 Malaysian time on the 1st that day is still last month, so the transfer-date rule (Malaysian days, correct) refused it first and CI went red. The test uses the Malaysian day now, as `VoucherCashRefundTest` does. No production code changed; the whole suite ran in that window and nothing else failed.
