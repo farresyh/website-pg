@@ -6040,5 +6040,6 @@ ADR-148 2026-12-31 addendum (E1–E5). From an audit of the code and the live pa
 - `brand.ts` and `site-json-ld.ts`; "What is PekanClip?" first in the FAQ; own descriptions for Terms and Privacy.
 - `LangSwitch` takes the public page and renders links; `publicPageAt()` and `internalPath()` replace two copies of the path rule. A signed-in clipper on a campaign page now keeps the chosen language (the old switch went to `/id/campaigns/…`, which redirected back without saving it).
 - `tests/clip-public-pages.mjs`: 4 of its 5 tests failed on the old code. It runs in the `reseller` CI job on the real build, about 90 seconds because it waits for a clock minute twice.
+- E6, its own PR: `PekanClipSection` on the storefront's Malaysian home page and a line in its `llms.txt`; `lib/pekanclip.ts` holds the address.
 - Checked in Chromium against the live API, at 1227 and 390 px: no page error, no sideways scroll, the language menu on the landing and on sign-in, `/campaigns/13` a 404.
 - Lighthouse on the live landing before the change (mobile, one run): performance 88, SEO 100. The largest paint (3.9 s) is the video's poster, held up by the simulated slow phone. No change made for it.
