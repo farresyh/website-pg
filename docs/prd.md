@@ -1335,7 +1335,7 @@ before building.
      - [x] TikTok's review of the new app icon (logo v2.1), submitted by the founder 2026-12-24: live, confirmed in the developer portal 2026-12-26
      - [x] the landing's hero plays the founder's landscape launch video (H2), on request, not by itself
      - [x] how many clips wait for review, on the PekanClip panel's Review menu and in the Dashboard's "need action" strip (founder, 2026-12-25)
-     - [ ] an "accept the new Terms" step for existing clippers, before the Terms next change with clippers on board
+     - [ ] an "accept the new Terms" step for existing clippers, before the Terms next change with clippers on board (founder, 2027-01-01: not now; the Terms are at version 3 since 2026-12-24 and nothing new is planned). Proposed, not yet approved: a box in the panel with what changed and one tick; until then no new clip and no new connected account, refused by the server, while earnings, payouts, bank details and disconnecting stay open; one email per version; a CI check that the Terms text never changes without a new version
      - [ ] search visibility (ADR-148 2026-12-31 addendum): after its release, ask Google to index the landing, `/id` and `/campaigns`, and check that `/campaigns/13` has left the index and the site name reads PekanClip. Pages written for search ("how to become a clipper") are a proposal, not decided
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
 
