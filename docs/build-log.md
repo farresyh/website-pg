@@ -6057,3 +6057,11 @@ ADR-151 2026-12-31 addendum. Found while tracing: the live Privacy Policy says t
 - `HashedContact`, made from the order at send time and passed beside `PurchaseEvent`; Meta gets `em` and `ph`, TikTok `email` and `phone`, GA4 nothing. `tracking_credentials.hashed_contact_from`, null (off), on Middleware → Tracking: a time, so an order placed under the old policy never sends its contact (found by the stress test).
 - The checkout tick names the Privacy Policy, with a link. The flow is unchanged.
 - Production, read-only: only PekanGame has the tokens, and all 401 storefront orders of the last 30 days have an email and a canonical phone.
+
+## 2027-01-01: dependency advisories (backend and the three Next apps)
+
+Lock files only.
+
+- **`openspout` 5.17.0 → 5.21.0** (three medium: a crafted XLSX or ODS exhausts memory or time). It is the one that reaches production: an admin uploads settlement files. The workbook and settlement tests pass.
+- **`js-yaml` 4.3.3** (high), `minimatch` and `@isaacs/nonrecursive-glob-match` (moderate) in the admin, storefront and portal, by `npm audit fix`.
+- `composer audit` and `npm audit` are clean in the four. `docs-site` is its own PR.
