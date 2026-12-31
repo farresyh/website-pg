@@ -6084,3 +6084,7 @@ Lock files only.
 ## 2027-01-01: a test that failed from midnight to 08:00 on the 1st
 
 `ForeignVoucherTest` sent a cash refund dated with the UTC day. From 00:00 to 08:00 Malaysian time on the 1st that day is still last month, so the transfer-date rule (Malaysian days, correct) refused it first and CI went red. The test uses the Malaysian day now, as `VoucherCashRefundTest` does. No production code changed; the whole suite ran in that window and nothing else failed.
+
+## 2027-01-01: docs-site's last advisories cleared with an override (corrects the entry above)
+
+The founder asked why docs-site stays red. The entry above ruled out an override without trying one. Tried: `css-select` 7.0.0, `css-what` 8.1.0 and `domutils` 4.1.2 under `svgo` 4.1.0 only. `npm audit` finds nothing, the 19 pages build, `astro check` passes, and `svgo` gives the same output for an SVG with CSS selectors. `package.json` pins it, as it does `form-data`. Remove it once `svgo` itself asks for `css-select` 7.
