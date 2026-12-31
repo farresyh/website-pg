@@ -6088,3 +6088,10 @@ Lock files only.
 ## 2027-01-01: docs-site's last advisories cleared with an override (corrects the entry above)
 
 The founder asked why docs-site stays red. The entry above ruled out an override without trying one. Tried: `css-select` 7.0.0, `css-what` 8.1.0 and `domutils` 4.1.2 under `svgo` 4.1.0 only. `npm audit` finds nothing, the 19 pages build, `astro check` passes, and `svgo` gives the same output for an SVG with CSS selectors. `package.json` pins it, as it does `form-data`. Remove it once `svgo` itself asks for `css-select` 7.
+
+## 2027-01-01: release #1334, SEO titles, hashed contact (off), package advisories
+
+- #1334 (01:29, `16fbcb64`), asked for by the founder: #1328, #1330 and #1331 (which contains #1332 and #1333). #1335, the docs-site override, waits for the next release.
+- Before it, the text the Growth agent entered in the admin that night was read on production: both region templates, 23 games with their own Malaysian title, and Malay and English content published for all 36 active games. Nothing in it conflicts with the code.
+- Checked live: `/membership` and `/ph/membership` have their own title and description, `/sg/membership` is a 404 (no Membership there), game pages in the three regions show the admin's text, order status pages are `noindex` (Malaysia and `/sg`).
+- Backend: `/up` 200, Horizon running, `openspout` 5.21.0, migration `2027_01_12_100000` ran, `hashed_contact_from` is null (off), failed jobs unchanged at 228.
