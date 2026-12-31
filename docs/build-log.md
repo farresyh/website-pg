@@ -6021,3 +6021,13 @@ ADR-136 and ADR-062, 2026-12-31 addenda. From reading all 93 decisions of 27 to 
 - `CsStaffHours` says both ends; `{closes}` in the offline handover text. Migration `2027_01_11_100000` changes the default and an untouched saved text.
 - Admin: labels for `order_not_found`, the hint for `{closes}`.
 - Not changed: the 30 and 45 minute limits (panel settings, the founder's choice) and the knowledge entries.
+
+## 2026-12-31: Release #1320, and the reviewed CS knowledge on production (item 158)
+
+**Release #1320** (`5449ed0f`): #1318 and #1319, asked for by the founder. On production: `/up` 200, Horizon running, failed jobs unchanged at 228, migration `2027_01_11_100000` ran and replaced the offline text (it had never been edited), and a number typed with zeros for the letter O finds its order.
+
+**Written to production** at 05:22 UTC, approved by the founder, through the panel's own controllers and form requests in one transaction, after the same run had been rolled back once:
+- The 64 pending suggestions (S988 to S1051): 4 approved, 7 merged, 53 rejected, none ignored.
+- New entries 87 to 92: games with no name check, Honor of Kings tokens, a failed reseller order, reseller prices, the refund voucher, the API docs link.
+- Entries 14, 33 and 70 have a new answer; 17 only new questions. The four as they were are kept in the agent's workspace.
+- `manual_handover_minutes` 45 to 30 (PUBG Mobile Global and Joki).
