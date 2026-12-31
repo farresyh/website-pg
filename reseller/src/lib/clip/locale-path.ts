@@ -41,6 +41,21 @@ export function localizedPath(locale: ClipLocale, page: PublicPage): string {
   return page === "/" ? prefix || "/" : `${prefix}${page}`;
 }
 
+/** Where a public page's file lives: `/clip/browse…` for the campaign pages, since `/clip/campaigns` is the panel's (P1). */
+export function internalPath(page: PublicPage): string {
+  return page === "/" ? "/clip" : `/clip${page.replace(/^\/campaigns/, "/browse")}`;
+}
+
+/**
+ * The public page behind `usePathname()`, or null: the address in the browser, `internalPath()`'s
+ * while the server renders a rewritten request.
+ */
+export function publicPageAt(pathname: string): PublicPage | null {
+  const inside = /^\/clip(\/.*)?$/.exec(pathname);
+  const path = inside ? (inside[1] ?? "/").replace(/^\/browse(?=\/|$)/, "/campaigns") : pathname;
+  return parseLocalizedPath(path.length > 1 ? path.replace(/\/+$/, "") : path)?.page ?? null;
+}
+
 /** A public page's language and page from its path (no trailing slash), or null for any other path. */
 export function parseLocalizedPath(path: string): { locale: ClipLocale; page: PublicPage } | null {
   const prefixed = /^\/(id|en)(\/.+)?$/.exec(path);

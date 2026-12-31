@@ -6031,3 +6031,14 @@ ADR-136 and ADR-062, 2026-12-31 addenda. From reading all 93 decisions of 27 to 
 - New entries 87 to 92: games with no name check, Honor of Kings tokens, a failed reseller order, reseller prices, the refund voucher, the API docs link.
 - Entries 14, 33 and 70 have a new answer; 17 only new questions. The four as they were are kept in the agent's workspace.
 - `manual_handover_minutes` 45 to 30 (PUBG Mobile Global and Joki).
+
+## 2026-12-31: PekanClip, what search engines get (item 203)
+
+ADR-148 2026-12-31 addendum (E1–E5). From an audit of the code and the live pages; found by the closed demo campaign, still "open" and indexed a week after it closed.
+
+- `server-campaigns.ts`: the clock minute in the address, null for a 404, a throw for no answer. `isSearchable()` is the one rule for the pages, `robots.txt`, the sitemap and `llms.txt`. `(public)/error.tsx`.
+- `brand.ts` and `site-json-ld.ts`; "What is PekanClip?" first in the FAQ; own descriptions for Terms and Privacy.
+- `LangSwitch` takes the public page and renders links; `publicPageAt()` and `internalPath()` replace two copies of the path rule. A signed-in clipper on a campaign page now keeps the chosen language (the old switch went to `/id/campaigns/…`, which redirected back without saving it).
+- `tests/clip-public-pages.mjs`: 4 of its 5 tests failed on the old code. It runs in the `reseller` CI job on the real build, about 90 seconds because it waits for a clock minute twice.
+- Checked in Chromium against the live API, at 1227 and 390 px: no page error, no sideways scroll, the language menu on the landing and on sign-in, `/campaigns/13` a 404.
+- Lighthouse on the live landing before the change (mobile, one run): performance 88, SEO 100. The largest paint (3.9 s) is the video's poster, held up by the simulated slow phone. No change made for it.
