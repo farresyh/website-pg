@@ -1,6 +1,6 @@
 # ADR-028: Platform & Reseller Settings — reseller-scoped branding vs. platform-wide config split
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-30):** In force; Settings in tabs by who a setting affects (2026-12-07 addendum), with a fifth, AI agents, from [ADR-155](./ADR-155-admin-mcp-server.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-08-21 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, before any code touched); **built and browser-verified 2026-08-22**, see its addendum below and `docs/prd.md` §14's matching entry. **2026-10-02 addendum:** decision 4's bulk markup scope widened + a combo pricing-corruption bug fixed, cross-ref `ADR-094`
 

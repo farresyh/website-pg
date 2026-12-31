@@ -46,19 +46,34 @@ final readonly class CsStaffHours
         return $this->shiftStart($at) !== null;
     }
 
-    /** "11 am", "2:30 pm". */
-    public function opensInEnglish(): string
+    /** "11 am to 2 am". */
+    public function inEnglish(): string
     {
-        $opens = CarbonImmutable::createFromFormat('H:i', $this->opens);
+        $time = function (string $clock): string {
+            $at = CarbonImmutable::createFromFormat('H:i', $clock);
 
-        return $opens->format($opens->minute === 0 ? 'g a' : 'g:i a');
+            return $at->format($at->minute === 0 ? 'g a' : 'g:i a');
+        };
+
+        return "{$time($this->opens)} to {$time($this->closes)}";
     }
 
     /** "11 pagi", "2.30 petang": how the customer reads the opening time. */
     public function opensInWords(): string
     {
-        [$hour, $minute] = array_map('intval', explode(':', $this->opens));
+        return self::inWords($this->opens);
+    }
+
+    public function closesInWords(): string
+    {
+        return self::inWords($this->closes);
+    }
+
+    private static function inWords(string $clock): string
+    {
+        [$hour, $minute] = array_map('intval', explode(':', $clock));
         $part = match (true) {
+            $hour === 0 => 'tengah malam',
             $hour < 12 => 'pagi',
             $hour < 14 => 'tengah hari',
             $hour < 19 => 'petang',

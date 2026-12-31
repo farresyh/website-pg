@@ -5946,6 +5946,10 @@ The founder's decisions, passed on by the founder's OpenBot assistant.
 
 **After release, with the founder's approval.** Run the dry run on production, show it, then `--write`. Attach the September to November bank statements once: each month's pack is then built again in the new layout.
 
+## 2026-12-29: Release #1313: accounting controls and the Meta pixel fix (item 241)
+
+**Release #1313** (`6b4aa163`), live at 15:20 UTC, asked for by the founder; written down on 2026-12-30. It carries accounting controls 1 to 5 and the Meta CSP fix (#1307), with one migration, `add_live_figures_to_accounting_period_closes`. Health was ok after the deploy. In Chrome on the live site, PageView and ViewContent were sent to Meta with no CSP violation. **Not checked:** a real Purchase, and a physical Android phone.
+
 ## 2026-12-30: Production: the first three journals are frozen (PRD §16 item 241)
 
 **Approved.** By the founder on 2026-12-30, on the dry run of 2026-12-29.
@@ -5985,3 +5989,35 @@ The stored files have the same SHA-256 as the originals, a hash of the closes is
 **Built.** ADR-148 2026-12-30 addendum (W1–W3), after Google's refusal of 2026-12-28: the headline, intro and share card pay for the edit; a new FAQ answer and a Privacy Policy paragraph say viewers are never paid; in ms, id and en. The mascot over the video is gone and the video is about a fifth wider on a desktop (507 to 613 px).
 
 **Checked.** In Chromium against the live public API, seven widths from 320 to 1440 px in three languages: no sideways scroll, no page error. On a 390 px phone the video starts at about 280 px instead of 634 px and the sign-up button is still on the first screen. The video plays. **Not checked:** a physical phone and Safari.
+
+## 2026-12-30: Release #1317, and the three packs rebuilt (items 203, 241)
+
+**Release #1317** (`735d25a7`): #1314 to #1316, no migration, asked for by the founder. On production: health ok, Horizon running, failed jobs unchanged at 228. The live PekanClip page in ms, en and id, at 1227 and 390 px: the new headline and FAQ, no mascot over the video, the video plays, no page error, no sideways scroll.
+
+**Packs rebuilt** at 05:56 UTC through `MonthEndPackService::request()`, as planned with #1315: September v4, October v6, November v5, all ready. None asks for a personal bank statement any more; each points to its written reason. A hash of the closes is the same before and after, and the earlier versions are kept.
+
+**Google verification sent again** the same day, 06:07 UTC, at the founder's request: `youtube.readonly` with a new justification (who is paid, and all four uses, the like and comment counts included), the same demo video, and a note that links the FAQ and Privacy section 3. Google Cloud shows "under review". The YouTube switch stays off.
+
+The founder answered Google's email in the same thread afterwards.
+
+## 2026-12-30: Docs checked against production (docs only)
+
+Asked for by the founder before closing the session. Read-only on production.
+
+- **Item 203:** the PRD said Google's answer was still being prepared and that campaign 16 had no clip. It was sent again today, and the first clip came in at 12:11 MYT.
+- **Item 232:** 71 and 72 are both right: 71 orders and one Pass payment.
+- **Item 241:** the freeze and the proofs were still listed as to do. The number was also used for the API tester; the PRD now says so.
+- **Item 117:** QR Ph has been hidden by its own check since 06:20 MYT (HitPay 502). The Philippine quote is valid and GCash is on.
+- Release #1313 had no entry; it is added above.
+- **Second pass**, over §14 to §16, every ADR's status and Standing banner against the index, the security checklist and December's log. Corrected: §14's counts, FixFast active again, Max8 ordering, the first event promo; item 85 (two opt-ins), 158 (reminders and give-backs seen), 178 (two points already fixed), 202 (failovers have run). ADR-072's banner still said an admin approves each reseller, ADR-028's named no fifth Settings tab, and `foundation-security.md` still called portal codes an idea.
+- Old **Status** lines in ADRs ("not built yet") stay: they are dated records, and §15 holds the live status.
+
+## 2026-12-31: The CS assistant keeps its promises (item 158)
+
+ADR-136 and ADR-062, 2026-12-31 addenda. From reading all 93 decisions of 27 to 31 December.
+
+- `OrderNumberService::named()` is the one reader of typed order numbers (status card and `cs_messages`), and `generate()` leaves out `0 O 1 I L`.
+- `CsAnswerer`: `team_must_act` in the schema, turned into a handover by code; staff hours in the turn; the API from approved knowledge. `CsOrderLookup` replaces the found/not found flag. `CsOrderSituation`: `order_not_found`, one fixed deadline, the staff hours when offline.
+- `CsStaffHours` says both ends; `{closes}` in the offline handover text. Migration `2027_01_11_100000` changes the default and an untouched saved text.
+- Admin: labels for `order_not_found`, the hint for `{closes}`.
+- Not changed: the 30 and 45 minute limits (panel settings, the founder's choice) and the knowledge entries.

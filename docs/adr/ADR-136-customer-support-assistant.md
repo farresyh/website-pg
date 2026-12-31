@@ -1,6 +1,6 @@
 # ADR-136: Customer-support assistant on the CS WhatsApp number — answers from approved knowledge, learns only through admin approval, hands order problems to a human
 
-> **Standing (2026-12-27):** In force; staff may give a chat back before the takeover ends, in Admin or in the CS Staff group (2026-12-27 addendum); an unknown store is "our website" and reseller tier prices are public (2026-12-27 second addendum); the open order of a customer who named none is looked up (2026-12-27 third addendum); Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-31):** In force; a promise that the team will act is a handover, a delayed order gets one fixed deadline, customers hear the staff hours, and the API is answered from approved knowledge (2026-12-31 addendum); staff may give a chat back before the takeover ends, in Admin or in the CS Staff group (2026-12-27 addendum); an unknown store is "our website" and reseller tier prices are public (2026-12-27 second addendum); the open order of a customer who named none is looked up (2026-12-27 third addendum); Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-11-03, by the founder after four grill rounds (Q1–Q18) and a stress test against the real code (Q19–Q21 and the fixes in decision 33). Decisions 1–34 were made with the founder in Malay. The model itself is chosen at build time by decision 28's test. Not money-critical: the assistant reads order status and never writes money, orders or vouchers. PRD §16 item 158.
 
@@ -441,3 +441,23 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 - *Load:* one indexed read per question without a number. `orders.customer_phone_msisdn` gets its index here; the admin order search reads the same column.
 
 **Consequence to track.** 250 of the 311 came from chats with no proven number. Each order number a customer sends proves one more.
+
+### 2026-12-31 addendum: promises, one deadline, staff hours, order numbers and the API
+
+**Context.** The founder and the agent read all 93 decisions of the first live days (27 to 31 December). About 60 of the 72 replies were good. The weak ones had five causes, and each is fixed where it starts, not by listing phrases.
+
+**Decision.**
+1. **One reader of order numbers.** `OrderNumberService::named()` reads the numbers in a message for both the status card and `cs_messages`: exactly, else the only order the number could be when `0`/`O` and `1`/`I`/`L` are mixed up. Two possible orders are never guessed between. It asks the unique index for at most 1,000 readings, and takes a number with more as typed. New numbers leave those characters out ([ADR-062](./ADR-062-rebrand-the-primary-storefront-to-pekangame.md), 2026-12-31 addendum).
+2. **A promise that the team will act is a handover.** The model must say in its answer (`team_must_act`) whether a person has to do something now, and code hands the chat over when it does. Before, "kejap ya, team kami check" went out as a reply and staff heard nothing. It is false when the customer has to do something first. A number that matches no order is an order situation of its own (`order_not_found`): a question about that order goes to staff, any other question is answered.
+3. **One deadline.** A delayed order is told how long is left until staff are told (the panel's limit, at least 5 minutes), not "15 more minutes" from each message, which never ended.
+4. **Staff hours.** The model is told the panel's staff hours and whether staff are online. Outside them, a customer with a delayed order hears from when until when the team works and that it is sorted out then. The offline handover text can use `{closes}` beside `{opens}`, and the default uses both. The migration replaces only an untouched default.
+5. **The API is answered from approved knowledge** (revises the 2026-12-27 second addendum, 3): with the documentation link an entry gives. What no entry answers still goes to staff.
+
+**Rejected.**
+- *Looking for promise phrases in the reply.* It breaks on the next wording and on every language.
+- *"The second complaint goes to staff."* The deadline in 3 already ends the wait, and counting complaints needs a second rule about what a complaint is.
+- *Any one-letter difference in an order number.* It could show another customer's order. Only characters that look alike count, and only when one order matches.
+
+**Checked on the real Haiku**, with the approved knowledge and made-up questions, nothing sent: 11 cases five times each, 55 of 55 as intended. The first wording of 4 made the model hand over on time orders at night, because "the team will sort it out" read as a promise; the text now says that writing again is what brings it to the team.
+
+**Consequence to track.** An entry with the docs link must belong to the primary brand: an entry for every store may not name it. How many handovers have the reason `other` or `order_not_found`, in the first week.

@@ -39,6 +39,7 @@ final class CsHandovers
         'not_received' => 'Item tak sampai',
         CsOrderSituation::PAYMENT_CLAIMED => 'Kata dah bayar, order belum dibayar',
         'no_knowledge' => 'Bot tiada jawapan',
+        CsOrderSituation::NOT_FOUND => 'Nombor order tak jumpa',
         'wants_human' => 'Nak cakap dengan orang',
         'guard' => 'Jawapan bot ditahan',
         'model_error' => 'Bot tak dapat menjawab',
@@ -210,12 +211,12 @@ final class CsHandovers
         if (! $malaysian) {
             return $hours->isOpen(now())
                 ? 'Thanks for your message! Our team will check and reply to you in this chat 🙏'
-                : "Thanks for your message! Our team is online from {$hours->opensInEnglish()} (Malaysia time) and will check and reply to you in this chat 🙏";
+                : "Thanks for your message! Our team is online from {$hours->inEnglish()} (Malaysia time) and will check and reply to you in this chat 🙏";
         }
 
         return $hours->isOpen(now())
             ? $settings->handover_text_open
-            : str_replace('{opens}', $hours->opensInWords(), $settings->handover_text_closed);
+            : strtr($settings->handover_text_closed, ['{opens}' => $hours->opensInWords(), '{closes}' => $hours->closesInWords()]);
     }
 
     private function groupText(CsHandover $handover): string

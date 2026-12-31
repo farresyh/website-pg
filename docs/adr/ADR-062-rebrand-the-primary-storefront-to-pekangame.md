@@ -1,6 +1,6 @@
 # ADR-062: Rebrand the primary storefront to "PekanGame"
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-31):** In force; new order numbers leave out characters that look alike (2026-12-31 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-09-01, grilled with the founder (`grilling` + `impeccable`, same session as ADR-063/064). Ships on `feature/pekangame-storefront-redesign`; may split to its own PR ahead of the visual work.
 
@@ -45,3 +45,7 @@
 **Still deliberately not renamed** (decision 5 stands): local repo directory, git remote (`topup-website`), the actual database name, cookie/session key prefixes (`kerox_*`), the Herd dev hostname `kedairuncit-backend.test` (local-only; prod uses `api.pekangame.space`), and `backend/.env.example`'s `REVERB_APP_ID` (an arbitrary local identifier; tooling blocks `.env*` edits and prod sets its own). Historical ADR/PRD text and the ADR-020 "kedairuncitsoloz" references (that is the prospective *partner company*, a different entity — see `legacy-reference-notes.md`) are left as written.
 
 This addendum is open to challenge at review like any decision — the prefix token and length especially.
+
+### 2026-12-31 addendum: order numbers without characters that look alike
+
+New order numbers use 31 characters: no `0`, `O`, `1`, `I` or `L`. Customers type the number from a screen, and one who typed zeros for the letter O was told the order does not exist. The prefix and the length stay. About 59 random bits instead of 62, which keeps the "knowing the number is proof" model of [ADR-011](./ADR-011-storefront-stays-guest-checkout.md) and the UNIQUE constraint as they were. Numbers already issued are not changed; how a mistyped one is read is in [ADR-136](./ADR-136-customer-support-assistant.md), 2026-12-31 addendum, 1.

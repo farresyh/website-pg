@@ -5,6 +5,7 @@ namespace App\Services\CsAssistant;
 use App\Jobs\ClassifyCsOutgoingMessageJob;
 use App\Models\CsMessage;
 use App\Services\CsAssistant\Handover\CsHandovers;
+use App\Services\Order\OrderNumberService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -19,7 +20,7 @@ final class CsMessageRecorder
     /** Seconds before an outgoing message is classified: the webhook can beat our send's response. */
     public const CLASSIFY_DELAY_SECONDS = 10;
 
-    public function __construct(private readonly CsHandovers $handovers) {}
+    public function __construct(private readonly CsHandovers $handovers, private readonly OrderNumberService $orderNumbers) {}
 
     /**
      * @param  array<string, mixed>  $data  OpenWA `message.received` data
@@ -100,7 +101,7 @@ final class CsMessageRecorder
             return null;
         }
 
-        $orders = $body === null ? [] : CsTextRedactor::orderNumbers($body);
+        $orders = $body === null ? [] : $this->orderNumbers->named($body);
 
         try {
             return CsMessage::query()->create([

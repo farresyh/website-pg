@@ -28,6 +28,7 @@ const REASONS: Record<string, string> = {
   order_failed: "Order failed",
   late: "Order late",
   not_received: "Delivered but not received",
+  order_not_found: "Order number matches no order",
   payment_claimed: "Says they paid, order unpaid",
   no_knowledge: "No approved answer",
   wants_human: "Asked for a person",

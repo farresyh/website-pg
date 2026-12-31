@@ -505,7 +505,7 @@ class CsResponderTest extends TestCase
         $this->respond($this->ask('how long?'), phone: '6591234567');
 
         $this->assertSame('foreign', CsHandover::query()->sole()->reason);
-        $this->assertStringContainsString('online from 11 am (Malaysia time)', $this->sent()[0]);
+        $this->assertStringContainsString('online from 11 am to 2 am (Malaysia time)', $this->sent()[0]);
     }
 
     public function test_the_order_decides_the_region_before_the_number_does(): void
@@ -665,5 +665,28 @@ class CsResponderTest extends TestCase
         $this->assertSame(CsAssistantSettings::MODE_OFF, CsAssistantSettings::current()->mode);
         $this->assertSame('model_error', CsHandover::query()->sole()->reason);
         $this->assertStringContainsString('had kos harian', implode($this->sent(WhatsAppOutbox::EVENT_CS_STAFF_POST)));
+    }
+
+    /** 2026-12-31 addendum, 2: nothing can be looked up, so only a person can find the order. */
+    public function test_a_problem_with_an_order_number_that_matches_no_order_reaches_staff(): void
+    {
+        $fake = $this->answer(['reply' => 'Boleh bagi nombor order boss?', 'category' => 'order_status']);
+
+        $draft = $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, '[ORDER] uc tak cukup', '2026-11-05 03:59:00', ['order_numbers' => ['PG-ABCDEF999999']]));
+
+        $this->assertSame(['handover', 'order_not_found'], [$draft->action, $draft->handover_reason]);
+        $this->assertStringContainsString('matches no order', $fake->requests[0]->messages[0]['text']);
+    }
+
+    public function test_a_number_that_matches_no_order_never_takes_over_another_question(): void
+    {
+        $this->answer(['reply' => 'Harga ada di website kami boss', 'category' => 'price_package']);
+
+        $this->assertSame('reply', $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, '[ORDER] 660 uc berapa', '2026-11-05 03:59:00', ['order_numbers' => ['PG-ABCDEF999999']]))->action);
+    }
+
+    public function test_only_a_number_that_matches_no_order_is_left_to_the_not_found_reply(): void
+    {
+        $this->assertNull($this->respond($this->msg(CsMessage::SENDER_CUSTOMER, '[ORDER]', '2026-11-05 03:59:00', ['order_numbers' => ['PG-ABCDEF999999']])));
     }
 }
