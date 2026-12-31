@@ -29,6 +29,7 @@ const doc = {
   summary: "Game top-ups.",
   company: null,
   legalPages: false,
+  pekanClipUrl: null,
   deliveryEstimate: "Average delivery: 1–5 minutes",
   supportEmail: "support@example.com",
   supportPhone: "60123456789",
@@ -60,4 +61,9 @@ test("the primary brand states its facts", () => {
   assert.match(text, /- Sells in: Malaysia \(MYR\), Philippines \(PHP\)/);
   assert.match(text, /- Support WhatsApp: \+60123456789/);
   assert.match(text, /\[Terms & Conditions\]\(https:\/\/pekangame\.com\/terms\)/);
+});
+
+test("PekanClip is named only where the brand links to it", () => {
+  assert.doesNotMatch(buildLlmsTxt(doc), /PekanClip/);
+  assert.match(buildLlmsTxt({ ...doc, pekanClipUrl: "https://clippers.example" }), /- \[PekanClip\]\(https:\/\/clippers\.example\): PekanGame's clipping site/);
 });
