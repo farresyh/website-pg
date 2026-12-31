@@ -6043,3 +6043,9 @@ ADR-148 2026-12-31 addendum (E1–E5). From an audit of the code and the live pa
 - E6, its own PR: `PekanClipSection` on the storefront's Malaysian home page and a line in its `llms.txt`; `lib/pekanclip.ts` holds the address.
 - Checked in Chromium against the live API, at 1227 and 390 px: no page error, no sideways scroll, the language menu on the landing and on sign-in, `/campaigns/13` a 404.
 - Lighthouse on the live landing before the change (mobile, one run): performance 88, SEO 100. The largest paint (3.9 s) is the video's poster, held up by the simulated slow phone. No change made for it.
+
+## 2026-12-31: releases #1325 and #1327, PekanClip search and the home page section (item 203)
+
+- #1325 (22:18, `5747287f`): #1322 alone. #1323 was already on `staging` when the founder asked for another look of its box, so the release branch was cut from the `staging` commit before it (`41fc72f9`); nothing was reverted. #1324, which carried both, was closed unmerged.
+- #1327 (22:47, `01b3308a`): #1323 and #1326. The box is the brand colour with a white button and a clapperboard icon; the founder chose it from screenshots over a light purple one.
+- Checked live: `/campaigns/13` is a 404 in ms, id and en and not in the sitemap; `/campaigns/16` is 200 in all three; the landing carries the Organization and WebSite graph and plain links to `/id` and `/en`; the box is on `/` only, not `/sg`, `/ph` or `/about-us`; no page error or sideways scroll at 1280 and 390 px.
