@@ -81,14 +81,14 @@ export default function SeoGlobalSettingsPage() {
 
       <div className="space-y-6">
         <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
-          <h2 className="mb-4 text-sm font-semibold text-ink">Default Meta (SEO-2)</h2>
+          <h2 className="mb-4 text-sm font-semibold text-ink">Home Page Meta (SEO-2)</h2>
           <p className="mb-4 text-theme-xs text-ink-muted">
-            Fallback used wherever a specific game&apos;s own SEO title/description is empty.
+            Title and description of Malaysia&apos;s home page. Game pages use the Meta Templates, never this text.
           </p>
           <SharedTextNote className="mb-4" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <Label htmlFor="default_meta_title">Default meta title ({(settings.default_meta_title ?? "").length}/70)</Label>
+              <Label htmlFor="default_meta_title">Home page meta title ({(settings.default_meta_title ?? "").length}/70)</Label>
               <Input
                 id="default_meta_title"
                 maxLength={70}
@@ -97,7 +97,7 @@ export default function SeoGlobalSettingsPage() {
               />
             </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="default_meta_description">Default meta description ({(settings.default_meta_description ?? "").length}/160)</Label>
+              <Label htmlFor="default_meta_description">Home page meta description ({(settings.default_meta_description ?? "").length}/160)</Label>
               <Textarea
                 id="default_meta_description"
                 maxLength={160}

@@ -1,6 +1,6 @@
 # ADR-140: SEO meta strategy and per-game content — one meta rule per page type, a structured primary-only "About this game", and the one status that tracks it
 
-> **Standing (2026-12-18):** In force; the **2026-12-18 addendum** keeps the home `<h1>` but visually hidden. The **2026-12-17 addendum (2)** sets PR B: SEO/GEO pushed for the primary brand in every region, a real 404 from the proxy, region-aware `llms.txt` and internal links; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. The **2026-12-17 addendum** keeps game content per locale (`ms` for Malaysia, `en` for Singapore and the Philippines). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2027-01-01):** In force; the **2027-01-01 addendum** revises decision 3: a page never borrows the home page's title or description. The **2026-12-18 addendum** keeps the home `<h1>` but visually hidden. The **2026-12-17 addendum (2)** sets PR B: SEO/GEO pushed for the primary brand in every region, a real 404 from the proxy, region-aware `llms.txt` and internal links; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. The **2026-12-17 addendum** keeps game content per locale (`ms` for Malaysia, `en` for Singapore and the Philippines). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design only). Grilled with the founder in three rounds (`/mattpocock-skills:grilling`, Q1–Q17) after a live audit of Search Console, the code and the public catalog API, then stress-tested against real code (the findings are decisions 5, 7, 8 and 11). Build: two PRs into `staging` (PR 1 meta strategy, PR 2 game content), one branch each, after the founder has read this file. PRD §16 item 178.
 
@@ -195,3 +195,18 @@ The block is crawl demand, which follows authority and links. It is not page qua
 **Rationale.** A visually hidden heading is a standard accessibility pattern and is read like any other text in the DOM. Its text is the page's own SEO title, not text stuffed for crawlers, so it does not risk being read as hidden spam. A visible heading is a slightly stronger signal; the founder chose the design over that margin.
 
 **Consequence to track.** If the home design later gains a natural place for a heading, show it there again rather than adding a second `<h1>`.
+
+### 2027-01-01 addendum — a page never borrows the home page's title or description
+
+**Status:** Accepted, founder's decision, 2027-01-01. Revises decision 3's chain, ADR-120 decision 5's fallback order and, in ADR-154's PR 7b-3 addendum, the English built-in game title and the tokens.
+
+**Context.** `default_meta_title` and `default_meta_description` were written as a fallback for any page, then became the home page's own text (decision 1). The game chain still ended in them. Once Singapore and the Philippines had their home text but blank templates, all their game pages carried the home page's one title. `/membership`, which had no description, showed the home page's too. Filling the templates in the admin (done 2027-01-01) hides this; blanking one would bring it back.
+
+**Decision.**
+
+1. **The default pair is the home page's only.** A game page's title: per-game override (Malaysia) → template → built-in. Its description: override (Malaysia) → summary → template → built-in. The admin calls the two fields "Home page meta title" and "Home page meta description"; the column names stay.
+2. **The English built-in is "{game_name} Top Up, Pay in {currency} | {store_name}"**, the words the founder's templates use. The old one read "Top Up Valorant Singapore in Singapore". `{currency}` (MYR, SGD, PHP) is a token in every SEO text field.
+3. **Membership is in the page registry**, in Malay for Malaysia and English abroad.
+4. **Every page sets its own description or is not indexed.** `page-meta.test.ts` reads every `page.tsx` for it. It found the order status page, one customer's order: `robots.txt` blocks `/order/status` but not `/sg/order/status` or `/ph/order/status`. The page is `noindex` now, in every region.
+
+**Consequence to track.** Legal, Track Order and Membership pages read the same in Singapore and the Philippines, and the Game ID Checker the same in all three. That is one page per region with hreflang, not a duplicate to fix.

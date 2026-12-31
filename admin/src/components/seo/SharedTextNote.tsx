@@ -1,6 +1,6 @@
 /**
  * ADR-140 2026-11-22 addendum (2): the one wording of the rule for text every
- * brand renders (FAQ, Default Meta, Meta Templates, a game's SEO overrides).
+ * brand renders (FAQ, Home Page Meta, Meta Templates, a game's SEO overrides).
  * The backend refuses the primary's name (`SharedBrandText`); a promise of a
  * feature only some brands offer cannot be checked by a machine, so this says it.
  */

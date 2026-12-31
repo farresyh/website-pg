@@ -23,18 +23,18 @@ import { notify } from "@/components/ui/toast";
 import { listSeoRegionTexts, updateSeoRegionText, type SeoRegionText } from "@/lib/seo";
 
 const FIELDS: { key: keyof Omit<SeoRegionText, "region" | "country">; label: string; placeholder: string; long?: boolean }[] = [
-  { key: "default_meta_title", label: "Default meta title (home)", placeholder: "{store_name} - Game Top Up in {country}" },
+  { key: "default_meta_title", label: "Home page meta title", placeholder: "{store_name} - Game Top Up in {country}" },
   {
     key: "default_meta_description",
-    label: "Default meta description (home)",
+    label: "Home page meta description",
     placeholder: "Top up diamonds, UC and game credits at {store_name}. Pick a game, enter your ID and pay. No account needed.",
     long: true,
   },
-  { key: "meta_title_template", label: "Game meta title template", placeholder: "Top Up {game_name} in {country} | {store_name}" },
+  { key: "meta_title_template", label: "Game meta title template", placeholder: "{game_name} Top Up, Pay in {currency} | {store_name}" },
   {
     key: "meta_description_template",
     label: "Game meta description template",
-    placeholder: "Top up {game_name} at {store_name}. Enter your ID, pick a package and pay. No account needed.",
+    placeholder: "Top up {game_name} at {store_name}. Enter your ID, pick a package and pay in {currency}. No account needed.",
     long: true,
   },
 ];
@@ -90,7 +90,7 @@ export default function SeoRegionsPage() {
         <p className="mt-1 text-sm text-ink-muted">
           Titles and descriptions for <code>/sg</code> and <code>/ph</code>, in English. Malaysia&apos;s are on Global Settings and Meta
           Templates. A blank field uses the storefront&apos;s English default, never Malaysia&apos;s text. Tokens: <code>{"{store_name}"}</code>,{" "}
-          <code>{"{game_name}"}</code> (templates), <code>{"{country}"}</code>.
+          <code>{"{game_name}"}</code> (templates), <code>{"{country}"}</code>, <code>{"{currency}"}</code>.
         </p>
         <SharedTextNote className="mt-3" />
       </div>

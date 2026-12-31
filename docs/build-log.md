@@ -6057,3 +6057,30 @@ ADR-151 2026-12-31 addendum. Found while tracing: the live Privacy Policy says t
 - `HashedContact`, made from the order at send time and passed beside `PurchaseEvent`; Meta gets `em` and `ph`, TikTok `email` and `phone`, GA4 nothing. `tracking_credentials.hashed_contact_from`, null (off), on Middleware → Tracking: a time, so an order placed under the old policy never sends its contact (found by the stress test).
 - The checkout tick names the Privacy Policy, with a link. The flow is unchanged.
 - Production, read-only: only PekanGame has the tokens, and all 401 storefront orders of the last 30 days have an email and a canonical phone.
+
+## 2027-01-01: no page borrows the home page's title or description (items 117 and 178)
+
+ADR-140 2027-01-01 addendum. Growth found every Singapore and Philippines game page with the region's home title. The two region templates were filled in the admin at 00:11 that night, which cleared it on the live site; this is the cause in the code.
+
+- `resolveGameMeta` no longer reads the settings' default pair; the English built-in names the currency; `{currency}` in `metaTokens`; `/membership` in `page-meta.ts`.
+- `page-meta.test.ts` reads every `page.tsx`: its own description, or `noindex`. It found `/membership` (known) and `/order/status/<number>` (`robots.txt` blocks it for Malaysia only, not under `/sg` and `/ph`; now `noindex` everywhere).
+- Admin: the two "Default meta" fields are "Home page meta"; the Settings page said they were a game's fallback.
+- Live scan of the sitemap's 136 pages after the templates were filled: no two game pages share a title. What still repeats is the same page in another region.
+
+## 2027-01-01: dependency advisories (backend and the three Next apps)
+
+Lock files only.
+
+- **`openspout` 5.17.0 → 5.21.0** (three medium: a crafted XLSX or ODS exhausts memory or time). It is the one that reaches production: an admin uploads settlement files. The workbook and settlement tests pass.
+- **`js-yaml` 4.3.3** (high), `minimatch` and `@isaacs/nonrecursive-glob-match` (moderate) in the admin, storefront and portal, by `npm audit fix`.
+- `composer audit` and `npm audit` are clean in the four. `docs-site`: the next entry.
+
+## 2027-01-01: docs-site advisories, what is fixed and what waits
+
+- `npm audit fix` inside the pinned Astro and Starlight: `js-yaml` 4.3.3 (high) and `postcss-selector-parser` 6.1.6 (moderate). Lock file only; the build and `astro check` pass.
+- **Left: `domutils` (high) and `css-what` (moderate), under `svgo`.** The 2026-12-29 entry said the fix is a major Astro upgrade; it is not. The newest Astro (7.5.6) uses the newest `svgo` (4.1.0), which still asks for `css-select` 6; the fixed packages come with `css-select` 7. `npm audit fix --force` offers a downgrade.
+- Not forced with an override: it would put a major version under `svgo` that `svgo` was not built for, for code that only runs on our own files at build time. The published site is static. Take it when `svgo` releases; the weekly audit stays red for docs-site until then.
+
+## 2027-01-01: a test that failed from midnight to 08:00 on the 1st
+
+`ForeignVoucherTest` sent a cash refund dated with the UTC day. From 00:00 to 08:00 Malaysian time on the 1st that day is still last month, so the transfer-date rule (Malaysian days, correct) refused it first and CI went red. The test uses the Malaysian day now, as `VoucherCashRefundTest` does. No production code changed; the whole suite ran in that window and nothing else failed.
