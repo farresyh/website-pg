@@ -96,19 +96,20 @@ function FeaturedCampaign({ campaign }: { campaign: CampaignCard }) {
 }
 
 /**
- * SEO/GEO addendum G5: the status comes from the server render, so the first HTML (what search
- * engines, AI engines and link previews read) already carries the figures. Only when the server
- * could not read it does the browser ask again.
+ * SEO/GEO addendum G5, 2026-12-31 addendum E5: the status and the open campaigns come from the server
+ * render, so the first HTML (what search engines, AI engines and link previews read) already carries
+ * the figures and the links to the campaigns. Only what the server could not read does the browser
+ * ask for again.
  */
-export default function Landing({ initialStatus }: { initialStatus: ClipSiteStatus | null }) {
+export default function Landing({ initialStatus, initialCampaigns }: { initialStatus: ClipSiteStatus | null; initialCampaigns: CampaignCard[] | null }) {
   const { t, locale } = useClip();
   const [status, setStatus] = useState<ClipSiteStatus | null>(initialStatus);
-  const [campaigns, setCampaigns] = useState<CampaignCard[] | null>(null);
+  const [campaigns, setCampaigns] = useState<CampaignCard[] | null>(initialCampaigns);
 
   useEffect(() => {
     if (initialStatus === null) getSignupStatus().then(setStatus, () => null);
-    getOpenCampaigns().then((r) => setCampaigns(r.campaigns), () => setCampaigns([]));
-  }, [initialStatus]);
+    if (initialCampaigns === null) getOpenCampaigns().then((r) => setCampaigns(r.campaigns), () => setCampaigns([]));
+  }, [initialStatus, initialCampaigns]);
 
   const rules = status?.rules ?? null;
   const vars = rules ? ruleVars(rules, locale) : null;

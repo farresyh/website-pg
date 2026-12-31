@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
 import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, isCampaignPage, isClipLocale, isClippersHost, parseLocalizedPath } from "@/lib/clip/locale-path";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, internalPath, isCampaignPage, isClipLocale, isClippersHost, parseLocalizedPath } from "@/lib/clip/locale-path";
 
 /**
  * Next.js 16 renamed `middleware.ts` to `proxy.ts` (same mechanism).
@@ -63,9 +63,7 @@ function clipperHost(request: NextRequest): NextResponse {
   headers.set(LOCALE_HEADER, locale);
 
   const url = request.nextUrl.clone();
-  const page = localized?.page ?? path;
-  // The public campaign pages live under `/clip/browse`; `/clip/campaigns` is the panel's.
-  url.pathname = page === "/" ? "/clip" : `/clip${localized ? page.replace(/^\/campaigns/, "/browse") : page}`;
+  url.pathname = localized ? internalPath(localized.page) : `/clip${path}`;
   const response = NextResponse.rewrite(url, { request: { headers } });
   if (localized) {
     // The page's URL chose the language: sign-up and the signed-in pages continue in it.

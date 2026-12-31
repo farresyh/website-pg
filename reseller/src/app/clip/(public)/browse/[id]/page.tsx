@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ClipPublicCampaignPage({ params }: Props) {
   const id = Number((await params).id);
   const [status, campaign] = await Promise.all([clipStatus(), publicCampaign(id)]);
-  if (campaign === null) notFound();
+  if (!campaign) notFound();
 
   return <PublicCampaignPage campaign={campaign} status={status} />;
 }

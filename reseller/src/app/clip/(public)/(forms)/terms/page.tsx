@@ -10,7 +10,7 @@ import { clipStatus } from "@/lib/clip/server-status";
 export async function generateMetadata(): Promise<Metadata> {
   const [locale, status] = await Promise.all([serverLocale(), clipStatus()]);
 
-  return clipPageMetadata({ locale, page: "/terms", status, title: termsDoc(locale).title, description: dictionary(locale).meta.descriptionPlain });
+  return clipPageMetadata({ locale, page: "/terms", status, title: termsDoc(locale).title, description: dictionary(locale).meta.termsDescription });
 }
 
 export default async function ClipTermsPage() {

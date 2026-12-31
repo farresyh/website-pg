@@ -30,6 +30,8 @@ export const id: Dictionary = {
     title: "PekanClip: dibayar untuk clip TikTok, YouTube Shorts segera hadir",
     description: "Clip kreator PekanGame, unggah di TikTok milik Anda sendiri, dan dapatkan mulai {min} untuk setiap 1.000 views terverifikasi (YouTube Shorts segera hadir). Untuk Malaysia dan Indonesia, dibayar setiap bulan ke rekening Anda.",
     descriptionPlain: "Clip kreator PekanGame, unggah di TikTok milik Anda sendiri, dan dibayar untuk setiap 1.000 views terverifikasi (YouTube Shorts segera hadir). Untuk Malaysia dan Indonesia.",
+    termsDescription: "Ketentuan PekanClip untuk clipper di Malaysia dan Indonesia: siapa yang bisa ikut, aturan klip dan hashtag, cara views dihitung, dan kapan Anda dibayar.",
+    privacyDescription: "Data yang PekanClip kumpulkan, cara data TikTok dan YouTube digunakan, siapa yang menerimanya, berapa lama disimpan, dan hak Anda.",
     ogTitle: "Clip kreator kami. Dibayar untuk hasil edit Anda.",
     ogAccent: "Dibayar",
     ogRate: "Mulai {min} per 1.000 views terverifikasi",
@@ -72,6 +74,7 @@ export const id: Dictionary = {
     faqEyebrow: "Pertanyaan",
     faqTitle: "Sebelum Anda mulai",
     faq: [
+      ["Apa itu PekanClip?", "PekanClip adalah situs clipping milik PekanGame, toko top-up game di Malaysia. Clipper mengedit video kreator PekanGame menjadi klip pendek, mengunggahnya di akun TikTok sendiri, dan dibayar untuk hasil edit itu berdasarkan views terverifikasi."],
       ["Siapa yang bisa ikut?", "Siapa saja berusia 18 tahun ke atas yang tinggal di Malaysia atau Indonesia. Satu orang, satu akun."],
       ["Platform apa yang dihitung?", "TikTok, diunggah publik di akun yang Anda hubungkan ke PekanClip. YouTube Shorts segera hadir, setelah YouTube menyetujui akses kami."],
       ["Apakah PekanClip membayar penonton?", "Tidak. Kami membayar clipper atas hasil edit yang mereka buat dan unggah. Penonton tidak pernah dibayar atau diberi imbalan untuk menonton, like, share, berkomentar, atau subscribe, dan mereka tidak perlu akun PekanClip."],

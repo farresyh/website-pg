@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { ClipLocaleProvider } from "@/components/clip/ClipLocale";
+import { CLIP_BRAND } from "@/lib/clip/brand";
 import { serverLocale } from "@/lib/clip/server-locale";
 
 /**
@@ -8,7 +9,7 @@ import { serverLocale } from "@/lib/clip/server-locale";
  * `/clip/x`; the portal and onboarding hosts 404 `/clip`. Not indexed until sign-ups open.
  */
 export const metadata: Metadata = {
-  title: "PekanClip",
+  title: CLIP_BRAND.name,
   description: "Clip PekanGame creator campaigns on TikTok (YouTube Shorts coming soon) and get paid per 1,000 views.",
   robots: { index: false, follow: false },
   // The official logo kit v1.0 (founder, 2026-12-07), under /images/clip rather than the site root:

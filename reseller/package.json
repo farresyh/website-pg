@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start -p 3002",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test 'src/**/*.test.ts'"
+    "test": "node --experimental-strip-types --test 'src/**/*.test.ts'",
+    "test:pages": "node --test tests/clip-public-pages.mjs"
   },
   "dependencies": {
     "@primeicons/react": "^8.0.2",

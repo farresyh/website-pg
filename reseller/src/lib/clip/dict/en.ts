@@ -28,6 +28,8 @@ export const en = {
     title: "PekanClip: get paid to clip on TikTok, YouTube Shorts coming soon",
     description: "Clip PekanGame creators, post on your own TikTok, and earn from {min} per 1,000 verified views (YouTube Shorts coming soon). For Malaysia and Indonesia, paid monthly to your bank.",
     descriptionPlain: "Clip PekanGame creators, post on your own TikTok, and get paid per 1,000 verified views (YouTube Shorts coming soon). For Malaysia and Indonesia.",
+    termsDescription: "PekanClip's Terms for clippers in Malaysia and Indonesia: who can join, the rules for clips and hashtags, how views are counted and when you are paid.",
+    privacyDescription: "What data PekanClip collects, how TikTok and YouTube data is used, who receives it, how long it is kept, and your rights.",
     ogTitle: "Clip our creators. Get paid for your edits.",
     ogAccent: "Get paid",
     ogRate: "From {min} per 1,000 verified views",
@@ -70,6 +72,7 @@ export const en = {
     faqEyebrow: "Questions",
     faqTitle: "Before you start",
     faq: [
+      ["What is PekanClip?", "PekanClip is the clipping site of PekanGame, a game top-up store in Malaysia. Clippers edit videos from PekanGame creators into short clips, post them on their own TikTok account, and are paid for that edit based on verified views."],
       ["Who can join?", "Anyone aged 18 or over who lives in Malaysia or Indonesia. One person, one account."],
       ["Which platforms count?", "TikTok, posted publicly on an account you connect to PekanClip. YouTube Shorts is coming soon, once YouTube approves our access."],
       ["Does PekanClip pay viewers?", "No. We pay clippers for the edit they make and post. Viewers are never paid or rewarded for watching, liking, sharing, commenting or subscribing, and they don't need a PekanClip account."],

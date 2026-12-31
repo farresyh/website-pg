@@ -94,7 +94,8 @@ The app also serves **PekanClip** (ADR-148) on the `clippers.` host. Its pages l
 404s `/clip`. `/campaigns` and `/campaigns/<id>` are both public and the panel's: without the session
 cookie they go to `/clip/browse` (ADR-148 P1). Its own session (`lib/clip/session.ts`, cookie `pekanclip_session`), API client
 (`lib/clip/api.ts`, `/api/clipper/*`) and three languages (`lib/clip/i18n.ts`, ms/id/en, no i18n
-library; `i18n.test.ts` checks the keys match). Locally, open `http://clippers.localhost:3002/`.
+library; `i18n.test.ts` checks the keys match). A cached server read there must tell "gone" from "no
+answer" and never rely on `revalidate` to drop a 404 (ADR-148 E1, E2; `lib/clip/server-campaigns.ts`). Locally, open `http://clippers.localhost:3002/`.
 
 ## Build & Test
 
@@ -102,4 +103,5 @@ library; `i18n.test.ts` checks the keys match). Locally, open `http://clippers.l
 npm run dev     # next dev on :3002 (matches backend RESELLER_PORTAL_URL)
 npm test        # node --test: the unit tests under src/
 npm run build   # + npm run lint
+NEXT_PUBLIC_API_URL=http://127.0.0.1:4010 npm run build && npm run test:pages  # PekanClip's public pages as a crawler gets them, stub API
 ```
