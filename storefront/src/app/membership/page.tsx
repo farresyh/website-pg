@@ -7,14 +7,14 @@ import MembershipClient from "@/components/order/MembershipClient";
 import { MembershipFormSkeleton } from "@/components/skeletons/ContentPageSkeletons";
 import { getBranding } from "@/lib/branding";
 import { getMembershipOffer } from "@/lib/membership";
-import { CLOSED_PAGE_META } from "@/lib/page-meta";
+import { CLOSED_PAGE_META, pageMeta } from "@/lib/page-meta";
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const branding = await getBranding();
   if (!branding.capabilities.membership) return CLOSED_PAGE_META;
   return {
     ...(await canonicalMetadata("/membership", parent)),
-    title: `Membership - ${branding.storeName}`,
+    ...pageMeta("membership", branding.storeName, branding.region.code),
   };
 }
 

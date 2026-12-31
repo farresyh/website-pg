@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { PAGE_META_KEYS, legalPageRobots, pageMeta } from "./page-meta.ts";
 
 // ADR-140 decisions 1–2: one registry gives every static page its own title
@@ -18,6 +19,18 @@ test("no two pages share a title or a description", () => {
       const values = rendered.filter((page) => page.region === region).map((page) => page[field]);
       assert.equal(new Set(values).size, values.length, `a ${region} ${field} is used by two pages`);
     }
+  }
+});
+
+// ADR-140 2027-01-01 addendum: a page with no description of its own inherits the
+// root layout's, which is the home page's. Membership did, in Malaysia and the Philippines.
+test("every page sets its own description, or is not indexed", () => {
+  const app = new URL("../app/", import.meta.url);
+  const pages = readdirSync(app, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith("page.tsx"));
+  assert.ok(pages.length > 10);
+  for (const path of pages) {
+    const source = readFileSync(new URL(path, app), "utf8");
+    assert.match(source, /pageMeta\(|\bdescription\b|robots: \{ index: false/, `${path} would show the home page's description`);
   }
 });
 

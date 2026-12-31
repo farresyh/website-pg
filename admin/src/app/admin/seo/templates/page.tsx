@@ -65,7 +65,7 @@ export default function SeoTemplatesPage() {
       <div className="mb-6">
         <h1 className="text-xl font-semibold text-ink">Meta Templates</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Pattern used for every game page&apos;s meta title/description. Supported tokens: <code>{"{game_name}"}</code>, <code>{"{store_name}"}</code> — any other brace sequence is left as-is.
+          Pattern used for every game page&apos;s meta title/description. Supported tokens: <code>{"{game_name}"}</code>, <code>{"{store_name}"}</code>, <code>{"{country}"}</code>, <code>{"{currency}"}</code> — any other brace sequence is left as-is.
         </p>
         <SharedTextNote className="mt-3" />
       </div>

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { homeHeading, resolveGameMeta, resolveSiteMeta, truncateAtWord, type SeoTextSettings } from "./seo-meta.ts";
 import { pageMeta } from "./page-meta.ts";
+import { REGION_CODES } from "./region.ts";
 
 const EMPTY: SeoTextSettings = {
   default_meta_title: null,
@@ -34,12 +35,26 @@ test("a blank admin field counts as empty, per field", () => {
 });
 
 // The game chain ADR-120 decision 5 set, which ADR-140 decision 3 extends in PR 2.
-test("a game's meta: its own override, then the template, then the default", () => {
+test("a game's meta: its own override, then the template", () => {
   const game = { name: "Valorant", seoTitle: null, seoDescription: null };
-  const settings = { ...EMPTY, meta_title_template: "Top Up {game_name} | {store_name}", default_meta_description: "Default" };
+  const settings = { ...EMPTY, meta_title_template: "Top Up {game_name} | {store_name}", meta_description_template: "Buy {game_name}" };
   assert.equal(resolveGameMeta(game, settings, "PekanGame", "MY").title, "Top Up Valorant | PekanGame");
-  assert.equal(resolveGameMeta(game, settings, "PekanGame", "MY").description, "Default");
+  assert.equal(resolveGameMeta(game, settings, "PekanGame", "MY").description, "Buy Valorant");
   assert.equal(resolveGameMeta({ ...game, seoDescription: "Own" }, settings, "PekanGame", "MY").description, "Own");
+});
+
+// ADR-140 2027-01-01 addendum: the default pair is the home page's text. A game
+// page that borrowed it made 74 pages abroad share the home page's one title.
+test("a game page never carries the home page's text, in any region", () => {
+  const settings = { ...EMPTY, default_meta_title: "Home title | {store_name}", default_meta_description: "Home description" };
+  for (const region of REGION_CODES) {
+    const home = resolveSiteMeta(settings, "PekanGame", region);
+    const pages = ["Valorant", "Kingshot"].map((name) => resolveGameMeta({ name, seoTitle: null, seoDescription: null }, settings, "PekanGame", region));
+    for (const field of ["title", "description"] as const) {
+      const values = [home, ...pages].map((page) => page[field]);
+      assert.equal(new Set(values).size, values.length, `${region}: two pages share a ${field}`);
+    }
+  }
 });
 
 // ADR-140 decision 3: a game's published summary is its meta description when
@@ -72,18 +87,18 @@ test("truncateAtWord keeps short text, collapses whitespace and survives one hug
 
 // ADR-154 PR 7b-3: abroad the settings are the region's own (the backend picks
 // them); the per-game override is Malaysia's, so it is skipped there.
-test("abroad: the override is skipped, the summary stays, the built-in is English with the country", () => {
+test("abroad: the override is skipped, the summary stays, the built-in is English with the currency", () => {
   const game = { name: "Valorant", seoTitle: "Top Up Valorant Murah", seoDescription: "Bayar terus", contentSummary: "Valorant Points for any region." };
   const sg = resolveGameMeta(game, EMPTY, "PekanGame", "SG");
-  assert.equal(sg.title, "Top Up Valorant in Singapore | PekanGame");
+  assert.equal(sg.title, "Valorant Top Up, Pay in SGD | PekanGame");
   assert.equal(sg.description, "Valorant Points for any region.");
-  assert.equal(resolveGameMeta({ ...game, contentSummary: null }, EMPTY, "PekanGame", "PH").description, "Top up Valorant at PekanGame. Enter your ID, pick a package and pay. No account needed.");
+  assert.equal(resolveGameMeta({ ...game, contentSummary: null }, EMPTY, "PekanGame", "PH").description, "Top up Valorant at PekanGame. Enter your ID, pick a package and pay in PHP. No account needed.");
   assert.equal(resolveGameMeta(game, EMPTY, "PekanGame", "MY").title, "Top Up Valorant Murah");
 });
 
-test("the region's own template renders {country}; a blank region falls to the English home", () => {
-  const sg = resolveGameMeta({ name: "ML", seoTitle: null, seoDescription: null }, { ...EMPTY, meta_title_template: "{game_name} in {country}" }, "PekanGame", "PH");
-  assert.equal(sg.title, "ML in the Philippines");
+test("the region's own template renders {country} and {currency}; a blank region falls to the English home", () => {
+  const sg = resolveGameMeta({ name: "ML", seoTitle: null, seoDescription: null }, { ...EMPTY, meta_title_template: "{game_name} in {country}, {currency}" }, "PekanGame", "PH");
+  assert.equal(sg.title, "ML in the Philippines, PHP");
   assert.deepEqual(resolveSiteMeta(EMPTY, "PekanGame", "SG"), pageMeta("home", "PekanGame", "SG"));
 });
 

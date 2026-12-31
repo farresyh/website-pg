@@ -32,7 +32,8 @@ export type PageMetaKey =
   | "track-order"
   | "price-list"
   | "partnership"
-  | "check-id";
+  | "check-id"
+  | "membership";
 
 export interface PageMeta {
   title: string;
@@ -85,6 +86,11 @@ const MY_PAGE_META: Record<PageMetaKey, PageMeta> = {
     description:
       "Check a game ID for free on {store_name}. See the account's nickname and the right store to top up before you pay.",
   },
+  membership: {
+    title: "Membership Top Up Game - {store_name}",
+    description:
+      "Sertai membership {store_name} dan top up game pada harga ahli. Lihat pelan dan yurannya, atau semak kuota dan order anda.",
+  },
 };
 
 const EN_PAGE_META: Record<PageMetaKey, PageMeta> = {
@@ -119,25 +125,29 @@ const EN_PAGE_META: Record<PageMetaKey, PageMeta> = {
     title: "Track Your Top Up Order - {store_name}",
     description: "Check your top-up order's status at {store_name} with your order number. No login or account needed.",
   },
+  membership: {
+    title: "Game Top Up Membership - {store_name}",
+    description: "Join the {store_name} membership and top up games at member prices. See the plans and fees, or check your quota and orders.",
+  },
 };
 
 /**
- * A game page's last fallback, under the admin's template and default. The
+ * A game page's last fallback, under the admin's template. The
  * admin's Regions page shows the English pair as its placeholder.
  */
 const GAME_META: Record<"MY" | "EN", PageMeta> = {
   MY: { title: "Top Up {game_name} - {store_name}", description: "Top up {game_name} at {store_name}. Fast, secure, guest checkout." },
   EN: {
-    title: "Top Up {game_name} in {country} | {store_name}",
-    description: "Top up {game_name} at {store_name}. Enter your ID, pick a package and pay. No account needed.",
+    title: "{game_name} Top Up, Pay in {currency} | {store_name}",
+    description: "Top up {game_name} at {store_name}. Enter your ID, pick a package and pay in {currency}. No account needed.",
   },
 };
 
 export const PAGE_META_KEYS = Object.keys(MY_PAGE_META) as PageMetaKey[];
 
-/** The tokens every SEO text field renders: the brand's name and the page's country (ADR-154 PR 7b-3). */
+/** The tokens every SEO text field renders: the brand's name, and the page's country and currency (ADR-154 PR 7b-3; currency: ADR-140 2027-01-01 addendum). */
 export function metaTokens(storeName: string, region: RegionCode, gameName?: string): Record<string, string> {
-  return { store_name: storeName, country: REGIONS[region].label, ...(gameName === undefined ? {} : { game_name: gameName }) };
+  return { store_name: storeName, country: REGIONS[region].label, currency: REGIONS[region].currency, ...(gameName === undefined ? {} : { game_name: gameName }) };
 }
 
 /**

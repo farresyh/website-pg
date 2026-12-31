@@ -11,7 +11,8 @@ interface OrderStatusPageProps {
 
 export async function generateMetadata({ params }: OrderStatusPageProps): Promise<Metadata> {
   const [{ orderNumber }, branding] = await Promise.all([params, getBranding()]);
-  return { title: `Order ${orderNumber} - ${branding.storeName}` };
+  // One customer's order: nothing for a search engine. robots.txt blocks only the path without a region prefix.
+  return { title: `Order ${orderNumber} - ${branding.storeName}`, robots: { index: false, follow: true } };
 }
 
 /**
