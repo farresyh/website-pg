@@ -174,7 +174,17 @@ final class CsResponder
     private function decide(CsAssistantSettings $settings, CsBurst $kind, array $burst, array $recent, bool $foreign, bool $found): ?array
     {
         $facts = CsChatContext::orderFacts($burst['order_numbers'] ?? []);
-        $forced = $facts === null ? null : CsOrderSituation::of($facts)->forcedHandover;
+        $lookup = match (true) {
+            $found => CsOrderLookup::FoundForThem,
+            $facts === null && $burst['order_numbers'] !== null => CsOrderLookup::NoMatch,
+            default => CsOrderLookup::Named,
+        };
+        $forced = match (true) {
+            $facts !== null => CsOrderSituation::of($facts)->forcedHandover,
+            // The "not found" reply asked them to check it; when we had asked for the number, a person looks.
+            $lookup === CsOrderLookup::NoMatch && $recent['answered'] => CsOrderSituation::NOT_FOUND,
+            default => null,
+        };
 
         return match (true) {
             $kind === CsBurst::Nothing => null,
@@ -187,7 +197,7 @@ final class CsResponder
             $kind === CsBurst::Picture => $burst['order_numbers'] !== null || $recent['answered']
                 ? self::handover('unreadable')
                 : ['action' => 'reply', 'reply' => $settings->picture_text, 'category' => null],
-            default => $this->ask($settings, $burst, $facts, $recent['lines'], $found),
+            default => $this->ask($settings, $burst, $facts, $recent['lines'], $lookup),
         };
     }
 
@@ -197,7 +207,7 @@ final class CsResponder
      * @param  list<string>  $recent
      * @return array<string, mixed>|null
      */
-    private function ask(CsAssistantSettings $settings, array $burst, ?array $facts, array $recent, bool $found): ?array
+    private function ask(CsAssistantSettings $settings, array $burst, ?array $facts, array $recent, CsOrderLookup $lookup): ?array
     {
         $model = $settings->answer_model;
         // Decision 14: in Live the customer still reaches a person, without any AI.
@@ -208,7 +218,7 @@ final class CsResponder
             return $settings->live() ? self::handover('model_error') : null;
         }
 
-        $result = $this->answerer->draft($model, explode("\n", $burst['question']), $burst['affiliate_id'], $facts, $recent, $found);
+        $result = $this->answerer->draft($model, explode("\n", $burst['question']), $burst['affiliate_id'], $facts, $recent, $lookup);
 
         return [
             'model' => $model,

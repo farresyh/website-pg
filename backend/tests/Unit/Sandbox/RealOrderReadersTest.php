@@ -23,6 +23,7 @@ class RealOrderReadersTest extends TestCase
         'Mcp/Tools/GetOrder.php' => 1,
         'Services/CsAssistant/CsChatContext.php' => 2,
         'Services/Notification/CustomerWhatsAppInboundService.php' => 1,
+        'Services/Order/OrderNumberService.php' => 1,
         // By gateway, payment reference or membership: a test order has none.
         'Console/Commands/Accounting/CheckLateSettlementsCommand.php' => 1,
         'Console/Commands/Payment/ReconcilePendingPaymentsCommand.php' => 1,

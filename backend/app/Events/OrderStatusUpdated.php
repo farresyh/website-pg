@@ -16,7 +16,7 @@ use Illuminate\Queue\SerializesModels;
  * Broadcasts on a PUBLIC channel keyed by the order's own `order_number`
  * — no private-channel auth exists for guest checkout (ADR-011), the same
  * trust boundary `GET /api/track-order/{orderNumber}` already relies on
- * (`order_number` is `PG-` + 12 random base36 chars, OrderNumberService).
+ * (`order_number` is `PG-` + 12 random characters, OrderNumberService).
  * Payload is
  * `CustomerOrderPayload::for()` verbatim — one shape for
  * the poll and the push (`TrackedOrderSchema` parses both). Carries the

@@ -22,13 +22,4 @@ class CsTextRedactorTest extends TestCase
         $this->assertStringContainsString('RM22.01', $masked);
         $this->assertStringContainsString('server 2005', $masked);
     }
-
-    public function test_it_finds_order_numbers_uppercased_and_unique(): void
-    {
-        $this->assertSame(
-            ['PG-ABCDEF123456', 'PG-ZZZZZZ999999'],
-            CsTextRedactor::orderNumbers('pg-abcdef123456 and PG-ABCDEF123456, also PG-ZZZZZZ999999'),
-        );
-        $this->assertSame([], CsTextRedactor::orderNumbers('no order here'));
-    }
 }

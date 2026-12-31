@@ -878,7 +878,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **158** The CS assistant is Live since 2026-12-27 ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Open: read its answers in the first days, then drop the old grading columns about 2027-03-26. Details below.
+- **158** The CS assistant is Live since 2026-12-27 ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Its first answers were read and the causes of the weak ones fixed (2026-12-31 addendum). Open: release that, then drop the old grading columns about 2027-03-26. Details below.
 
 **B. Needs a short grill / ADR addendum first**
 
@@ -1190,8 +1190,10 @@ before building.
      Live in every category (status: §14; design: the 2026-12-26 addendum; how
      it was built and proven: build log 2026-12-26 and 2026-12-27).
      The staff reminder and giving a chat back both work on prod (11 reminders,
-     7 chats given back by 2026-12-30). **Open:** read the Answers tab in the
-     first days.
+     7 chats given back by 2026-12-30). The answers of 27 to 31 December were
+     read; the five causes behind the weak ones are fixed (2026-12-31 addendum),
+     on `staging` once merged. **Open:** release it; apply the reviewed
+     suggestions in CS Knowledge; watch the handover reasons for a week.
 
      **Later:** drop the old grading columns once their rows have aged out (about
      2027-03-26, PR 3 build notes). Local OCR of receipts (decision 34).
