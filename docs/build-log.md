@@ -6066,3 +6066,11 @@ ADR-140 2027-01-01 addendum. Growth found every Singapore and Philippines game p
 - `page-meta.test.ts` reads every `page.tsx`: its own description, or `noindex`. It found `/membership` (known) and `/order/status/<number>` (`robots.txt` blocks it for Malaysia only, not under `/sg` and `/ph`; now `noindex` everywhere).
 - Admin: the two "Default meta" fields are "Home page meta"; the Settings page said they were a game's fallback.
 - Live scan of the sitemap's 136 pages after the templates were filled: no two game pages share a title. What still repeats is the same page in another region.
+
+## 2027-01-01: dependency advisories (backend and the three Next apps)
+
+Lock files only.
+
+- **`openspout` 5.17.0 → 5.21.0** (three medium: a crafted XLSX or ODS exhausts memory or time). It is the one that reaches production: an admin uploads settlement files. The workbook and settlement tests pass.
+- **`js-yaml` 4.3.3** (high), `minimatch` and `@isaacs/nonrecursive-glob-match` (moderate) in the admin, storefront and portal, by `npm audit fix`.
+- `composer audit` and `npm audit` are clean in the four. `docs-site` is its own PR.
