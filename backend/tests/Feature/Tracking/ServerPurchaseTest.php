@@ -20,6 +20,7 @@ use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Membership\MembershipSubscriptionService;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Tracking\HashedContact;
 use App\Services\Tracking\PurchaseEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -185,6 +186,165 @@ class ServerPurchaseTest extends TestCase
             return str_contains($body, 'cost') || str_contains($body, 'profit') || str_contains($body, 'buyer@example.test') || str_contains($body, '0123456789') || str_contains($body, '123456"');
         });
         $this->assertSame(3, TrackingDelivery::query()->where('status', TrackingDelivery::STATUS_SENT)->count());
+    }
+
+    /** @return array{email: string, digits: string, e164: string} */
+    private function hashes(): array
+    {
+        return ['email' => hash('sha256', 'buyer@example.test'), 'digits' => hash('sha256', '60123456789'), 'e164' => hash('sha256', '+60123456789')];
+    }
+
+    /** @return array<string, array<string, mixed>> each vendor's payload, by vendor */
+    private function sentPayloads(): array
+    {
+        $sent = [];
+        foreach (Http::recorded() as [$request]) {
+            $vendor = match (true) {
+                str_contains($request->url(), 'graph.facebook.com') => 'meta',
+                str_contains($request->url(), 'business-api.tiktok.com') => 'tiktok',
+                default => 'ga4',
+            };
+            $sent[$vendor] = $request->data();
+        }
+
+        return $sent;
+    }
+
+    public function test_with_the_switch_on_meta_and_tiktok_get_the_hashed_contact_and_ga4_does_not(): void
+    {
+        Queue::fake();
+        $this->fakeVendors();
+        $this->configure($this->primaryAffiliate());
+        TrackingCredential::query()->update(['hashed_contact_from' => now()->subMinute()]);
+
+        $this->fire($this->order(['customer_email' => ' Buyer@Example.test ', 'customer_phone_msisdn' => '60123456789']));
+        $this->runDeliveries();
+
+        $sent = $this->sentPayloads();
+        $hashes = $this->hashes();
+        $this->assertSame([$hashes['email'], $hashes['digits']], [$sent['meta']['data'][0]['user_data']['em'], $sent['meta']['data'][0]['user_data']['ph']]);
+        $this->assertSame([$hashes['email'], $hashes['e164']], [$sent['tiktok']['data'][0]['user']['email'], $sent['tiktok']['data'][0]['user']['phone']]);
+        foreach ($hashes as $hash) {
+            $this->assertStringNotContainsString($hash, (string) json_encode($sent['ga4']));
+        }
+        $all = strtolower((string) json_encode($sent));
+        $this->assertStringNotContainsString('buyer@example.test', $all);
+        $this->assertStringNotContainsString('123456789', $all);
+    }
+
+    public function test_no_hashed_contact_goes_with_the_switch_off_or_for_an_order_outside_malaysia(): void
+    {
+        Queue::fake();
+        $this->fakeVendors();
+        $this->configure($this->primaryAffiliate());
+        $this->fire($this->order(['customer_phone_msisdn' => '60123456789']));
+        $this->runDeliveries();
+        $this->assertSame([], array_intersect_key((array) $this->sentPayloads()['meta']['data'][0]['user_data'], ['em' => 1, 'ph' => 1]));
+
+        TrackingDelivery::query()->delete();
+        TrackingCredential::query()->update(['hashed_contact_from' => now()->subMinute()]);
+        $foreign = $this->order(['customer_phone_msisdn' => '6581234567']);
+        $foreign->forceFill(['region' => 'SG'])->saveQuietly();
+        $this->fire($foreign->fresh());
+        $this->runDeliveries();
+
+        $sent = $this->sentPayloads();
+        $this->assertSame([], array_intersect_key((array) $sent['meta']['data'][0]['user_data'], ['em' => 1, 'ph' => 1]));
+        $this->assertSame([], array_intersect_key((array) $sent['tiktok']['data'][0]['user'], ['email' => 1, 'phone' => 1]));
+    }
+
+    public function test_switching_it_off_covers_a_purchase_already_queued(): void
+    {
+        Queue::fake();
+        $this->fakeVendors();
+        $this->configure($this->primaryAffiliate());
+        TrackingCredential::query()->update(['hashed_contact_from' => now()->subMinute()]);
+        $this->fire($this->order(['customer_phone_msisdn' => '60123456789']));
+
+        TrackingCredential::query()->update(['hashed_contact_from' => null]);
+        $this->runDeliveries();
+
+        $this->assertStringNotContainsString($this->hashes()['email'], (string) json_encode($this->sentPayloads()));
+    }
+
+    public function test_an_order_placed_before_the_switch_and_paid_after_it_sends_no_contact(): void
+    {
+        Queue::fake();
+        $this->fakeVendors();
+        $this->configure($this->primaryAffiliate());
+        $order = $this->order(['customer_phone_msisdn' => '60123456789', 'payment_status' => 'pending']);
+        $this->travel(5)->minutes();
+        TrackingCredential::query()->update(['hashed_contact_from' => now()]);
+        $order->forceFill(['payment_status' => 'paid', 'paid_at' => now()])->saveQuietly();
+
+        $this->fire($order->fresh());
+        $this->runDeliveries();
+
+        $this->assertCount(3, $this->sentPayloads());
+        $this->assertStringNotContainsString($this->hashes()['email'], (string) json_encode($this->sentPayloads()));
+    }
+
+    public function test_a_membership_purchase_sends_no_contact(): void
+    {
+        Queue::fake();
+        $this->fakeVendors();
+        $this->configure($this->primaryAffiliate());
+        TrackingCredential::query()->update(['hashed_contact_from' => now()->subMinute()]);
+        $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
+        $attempt = MembershipCheckoutAttempt::query()->create([
+            'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'buyer@example.test', 'membership_plan_id' => $plan->id,
+            'fee_sen' => $plan->fee_sen, 'total_charged_sen' => $plan->fee_sen, 'channel_code' => 'fpx', 'gateway' => 'chip',
+            'subscription_number' => 'MS-TRACK2', 'idempotency_key' => 'idem-track-2', 'payment_ref' => 'chip-track-2',
+            'status' => MembershipCheckoutAttemptStatus::Pending->value,
+        ]);
+
+        app(MembershipSubscriptionService::class)->completePaidAttempt($attempt);
+        $this->runDeliveries();
+
+        $this->assertCount(3, $this->sentPayloads());
+        $this->assertStringNotContainsString($this->hashes()['email'], (string) json_encode($this->sentPayloads()));
+    }
+
+    /** A failed send leaves neither the contact nor its hash in the row the alert reads. */
+    public function test_a_failed_send_keeps_no_contact_in_its_error(): void
+    {
+        Queue::fake();
+        Http::fake(['*' => Http::response(['error' => 'down'], 500)]);
+        $this->configure($this->primaryAffiliate());
+        TrackingCredential::query()->update(['hashed_contact_from' => now()->subMinute()]);
+        $this->fire($this->order(['customer_phone_msisdn' => '60123456789']));
+
+        foreach (TrackingDelivery::query()->pluck('id') as $id) {
+            try {
+                app()->call([new DeliverTrackingEvent($id), 'handle']);
+            } catch (RuntimeException) {
+            }
+        }
+
+        $errors = TrackingDelivery::query()->pluck('last_error')->implode(' ');
+        $this->assertStringContainsString('500', $errors);
+        foreach ([...$this->hashes(), 'buyer@example.test', '60123456789'] as $secret) {
+            $this->assertStringNotContainsString($secret, $errors);
+        }
+    }
+
+    public function test_an_order_without_a_canonical_phone_sends_the_email_alone(): void
+    {
+        $order = $this->order();
+        $order->forceFill(['customer_phone_msisdn' => null])->saveQuietly();
+
+        $contact = HashedContact::ofOrder($order->fresh(), new TrackingCredential(['hashed_contact_from' => now()->subMinute()]));
+
+        $this->assertSame([$this->hashes()['email'], null, null], [$contact?->email, $contact?->phoneDigits, $contact?->phoneE164]);
+    }
+
+    public function test_the_hash_is_the_one_meta_publishes(): void
+    {
+        // Meta's customer information parameters page: John_Smith@gmail.com and (650)555-1212.
+        $contact = HashedContact::ofOrder($this->order(['customer_email' => 'John_Smith@gmail.com', 'customer_phone_msisdn' => '16505551212']), new TrackingCredential(['hashed_contact_from' => now()->subMinute()]));
+
+        $this->assertSame('62a14e44f765419d10fea99367361a727c12365e2520f32218d505ed9aa0f62f', $contact?->email);
+        $this->assertSame('e323ec626319ca94ee8bff2e4c87cf613be6ea19919ed1364124e16807ab3176', $contact?->phoneDigits);
     }
 
     public function test_without_a_ga_client_id_the_purchase_still_goes_with_a_random_one(): void

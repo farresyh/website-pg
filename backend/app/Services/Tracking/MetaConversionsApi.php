@@ -26,13 +26,20 @@ final class MetaConversionsApi implements TrackingVendor
         return filled($ids->fb_pixel_id) && filled($credentials->meta_capi_token);
     }
 
-    public function sendPurchase(PurchaseEvent $event, ?TrackingContext $context, AffiliateSeoSettings $ids, TrackingCredential $credentials, string $siteOrigin): void
+    public function takesHashedContact(): bool
+    {
+        return true;
+    }
+
+    public function sendPurchase(PurchaseEvent $event, ?TrackingContext $context, AffiliateSeoSettings $ids, TrackingCredential $credentials, string $siteOrigin, ?HashedContact $contact): void
     {
         $userData = array_filter([
             'client_ip_address' => $context?->ip,
             'client_user_agent' => $context?->user_agent,
             'fbp' => $context?->fbp,
             'fbc' => $context?->fbc,
+            'em' => $contact?->email,
+            'ph' => $contact?->phoneDigits,
         ]);
 
         $version = config('services.meta_capi.graph_version');

@@ -56,6 +56,22 @@ class TrackingCredentialControllerTest extends TestCase
         $this->assertNull($credentials->meta_capi_token);
     }
 
+    /** ADR-151 2026-12-31 addendum, H3. */
+    public function test_the_hashed_contact_switch_is_off_until_turned_on_and_other_saves_leave_it_alone(): void
+    {
+        $this->admin();
+        $brand = $this->primaryAffiliate();
+        $this->putJson("/api/middleware/tracking/{$brand->id}", ['meta_capi_token' => 'token-1'])->assertOk()->assertJsonPath('send_hashed_contact', false);
+
+        $this->putJson("/api/middleware/tracking/{$brand->id}", ['send_hashed_contact' => true])->assertOk()->assertJsonPath('send_hashed_contact', true);
+        $from = TrackingCredential::query()->sole()->hashed_contact_from;
+        $this->travel(1)->minutes();
+        $this->putJson("/api/middleware/tracking/{$brand->id}", ['meta_capi_token' => 'token-2', 'send_hashed_contact' => true])->assertOk()->assertJsonPath('send_hashed_contact', true);
+        $this->assertTrue($from->equalTo(TrackingCredential::query()->sole()->hashed_contact_from));
+        $this->putJson("/api/middleware/tracking/{$brand->id}", ['send_hashed_contact' => false])->assertOk()->assertJsonPath('send_hashed_contact', false);
+        $this->putJson("/api/middleware/tracking/{$brand->id}", ['send_hashed_contact' => 'maybe'])->assertStatus(422);
+    }
+
     public function test_an_affiliate_brand_cannot_hold_server_side_secrets(): void
     {
         $this->admin();

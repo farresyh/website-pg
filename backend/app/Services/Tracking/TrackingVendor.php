@@ -19,10 +19,14 @@ interface TrackingVendor
     /** The brand has both the public ID and this vendor's API secret. */
     public function isConfigured(AffiliateSeoSettings $ids, TrackingCredential $credentials): bool;
 
+    /** Ad vendors that match a buyer by hashed email and phone (ADR-151 2026-12-31 addendum); the job gives it to no other. */
+    public function takesHashedContact(): bool;
+
     /**
      * Sends one purchase. Throws on any failure, so the job retries it.
      *
      * @param  string  $siteOrigin  the brand's canonical origin, for the page URL vendors require
+     * @param  HashedContact|null  $contact  the buyer's hashed email and phone, null when `HashedContact::ofOrder()` says it may not go
      */
-    public function sendPurchase(PurchaseEvent $event, ?TrackingContext $context, AffiliateSeoSettings $ids, TrackingCredential $credentials, string $siteOrigin): void;
+    public function sendPurchase(PurchaseEvent $event, ?TrackingContext $context, AffiliateSeoSettings $ids, TrackingCredential $credentials, string $siteOrigin, ?HashedContact $contact): void;
 }
