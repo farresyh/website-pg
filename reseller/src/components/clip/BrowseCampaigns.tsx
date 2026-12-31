@@ -17,14 +17,12 @@ import { localizedPath } from "@/lib/clip/locale-path";
  */
 const WRAP = "mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14";
 
-export function BrowseCampaigns({ campaigns }: { campaigns: CampaignCard[] | undefined }) {
+export function BrowseCampaigns({ campaigns }: { campaigns: CampaignCard[] }) {
   const { t, locale } = useClip();
   return (
     <div className={`${WRAP} space-y-8`}>
       <PageTitle title={t.site.browse.title} lead={t.site.browse.lead} />
-      {campaigns === undefined ? (
-        <Notice tone="danger">{t.common.networkError}</Notice>
-      ) : campaigns.length === 0 ? (
+      {campaigns.length === 0 ? (
         <EmptyState title={t.site.campaigns.emptyTitle} text={t.site.campaigns.emptyText} />
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -56,17 +54,9 @@ export function CampaignGone() {
   );
 }
 
-export function PublicCampaignPage({ campaign, status }: { campaign: PublicCampaign | undefined; status: ClipSiteStatus | null }) {
+export function PublicCampaignPage({ campaign, status }: { campaign: PublicCampaign; status: ClipSiteStatus | null }) {
   const { t } = useClip();
   const s = t.site.browse;
-  if (!campaign) {
-    return (
-      <div className={`${WRAP} space-y-6`}>
-        <BackLink />
-        <Notice tone="danger">{t.common.networkError}</Notice>
-      </div>
-    );
-  }
 
   const rules = status?.rules ?? null;
   const taking = campaign.status === "open" || campaign.status === "almost_full";

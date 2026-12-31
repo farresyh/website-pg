@@ -5,17 +5,18 @@ import { Check } from "@primeicons/react/check";
 import { ChevronDown } from "@primeicons/react/chevron-down";
 import { useClip, useSetLocale } from "@/components/clip/ClipLocale";
 import { LOCALE_LABELS, LOCALES, type Locale } from "@/lib/clip/i18n";
-import { localizedPath, parseLocalizedPath } from "@/lib/clip/locale-path";
+import { localizedPath, type PublicPage } from "@/lib/clip/locale-path";
 
 const SHORT: Record<Locale, string> = { ms: "BM", id: "ID", en: "EN" };
 
 /**
  * ADR-148 F10, 2026-12-24 addendum: the language dropdown (FigCraft "Language Switch"), the short code
- * closed and full names open. On a public language page it goes to that page's URL in the other
- * language (SEO/GEO addendum G2; a full load, so the proxy sets the cookie and `<html lang>`);
- * elsewhere it writes the cookie and re-renders.
+ * closed and full names open. On a public language page (`page`) each language is a link to that
+ * page's URL in it (SEO/GEO addendum G2; a full load, so the proxy sets the cookie and
+ * `<html lang>`), in the HTML even while closed: search engines follow links, not buttons
+ * (2026-12-31 addendum E5). Elsewhere it writes the cookie and re-renders.
  */
-export function LangSwitch() {
+export function LangSwitch({ page = null }: { page?: PublicPage | null }) {
   const { locale, t } = useClip();
   const setLocale = useSetLocale();
   const [open, setOpen] = useState(false);
@@ -41,13 +42,17 @@ export function LangSwitch() {
     };
   }, [open]);
 
-  const choose = (l: Locale) => {
-    setOpen(false);
-    if (l === locale) return;
-    const here = parseLocalizedPath(window.location.pathname.replace(/\/+$/, "") || "/");
-    if (here) window.location.assign(localizedPath(l, here.page) + window.location.hash);
-    else setLocale(l);
-  };
+  const item = (l: Locale) => ({
+    lang: l,
+    "aria-current": l === locale ? ("true" as const) : undefined,
+    className: `flex min-h-11 w-full items-center justify-between rounded-[4px] px-2.5 text-left font-pc-body text-sm text-pc-ink focus-visible:outline-2 focus-visible:outline-pc-cyan ${l === locale ? "bg-pc-fixed" : "hover:bg-pc-low"}`,
+    children: (
+      <>
+        {LOCALE_LABELS[l]}
+        {l === locale && <Check aria-hidden className="size-3.5" />}
+      </>
+    ),
+  });
 
   return (
     <div ref={root} className="relative">
@@ -65,24 +70,24 @@ export function LangSwitch() {
           <ChevronDown aria-hidden className="size-3.5" />
         </span>
       </button>
-      {open && (
-        <ul className="absolute right-0 top-full z-40 w-[198px] rounded-[8px] border-2 border-pc-ink bg-pc-card p-1 shadow-pc-2">
-          {LOCALES.map((l) => (
-            <li key={l}>
+      <ul hidden={!open} className="absolute right-0 top-full z-40 w-[198px] rounded-[8px] border-2 border-pc-ink bg-pc-card p-1 shadow-pc-2">
+        {LOCALES.map((l) => (
+          <li key={l}>
+            {page !== null ? (
+              <a href={localizedPath(l, page)} hrefLang={l} {...item(l)} />
+            ) : (
               <button
                 type="button"
-                lang={l}
-                aria-current={l === locale ? "true" : undefined}
-                onClick={() => choose(l)}
-                className={`flex min-h-11 w-full items-center justify-between rounded-[4px] px-2.5 text-left font-pc-body text-sm text-pc-ink focus-visible:outline-2 focus-visible:outline-pc-cyan ${l === locale ? "bg-pc-fixed" : "hover:bg-pc-low"}`}
-              >
-                {LOCALE_LABELS[l]}
-                {l === locale && <Check aria-hidden className="size-3.5" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+                onClick={() => {
+                  setOpen(false);
+                  if (l !== locale) setLocale(l);
+                }}
+                {...item(l)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

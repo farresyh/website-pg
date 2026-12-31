@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ClipLogo } from "@/components/clip/Brand";
-import { localizedPath, parseLocalizedPath } from "@/lib/clip/locale-path";
+import { localizedPath, publicPageAt } from "@/lib/clip/locale-path";
 import { useClip } from "@/components/clip/ClipLocale";
 import { ButtonLink } from "@/components/clip/kit";
 import { LangSwitch } from "@/components/clip/LangSwitch";
@@ -20,7 +20,8 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
   const { locale, t } = useClip();
   const signedIn = useClipSession() !== null;
   // The landing's section links (FigCraft v2 nav), on the front page only, in any language.
-  const home = parseLocalizedPath(usePathname().replace(/^\/clip(?=\/|$)/, "") || "/")?.page === "/";
+  const page = publicPageAt(usePathname());
+  const home = page === "/";
   const [menu, setMenu] = useState(false);
 
   useEffect(() => {
@@ -56,7 +57,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
           )}
           <nav className={`flex shrink-0 items-center gap-2 text-sm sm:gap-3 ${home ? "ml-auto lg:ml-0" : "ml-auto"}`}>
             <span className="hidden sm:inline-flex">
-              <LangSwitch />
+              <LangSwitch page={page} />
             </span>
             {signedIn ? (
               <ButtonLink href="/dashboard" variant="primary" className="rounded-full">
@@ -101,7 +102,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
             </nav>
             <div className="mt-2 flex items-center justify-between gap-3 border-t border-pc-outline-variant pl-3 pt-2">
               <span className="text-xs font-semibold uppercase tracking-[0.08em] text-pc-muted">{t.nav.language}</span>
-              <LangSwitch />
+              <LangSwitch page={page} />
             </div>
           </div>
         )}
@@ -111,7 +112,10 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t-2 border-pc-ink">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-6 text-xs sm:px-6">
-          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-2">
+          <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-4 gap-y-2">
+            <Link href={localizedPath(locale, "/campaigns")} className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">
+              {t.nav.campaigns}
+            </Link>
             <Link href={localizedPath(locale, "/terms")} className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">
               {t.nav.terms}
             </Link>

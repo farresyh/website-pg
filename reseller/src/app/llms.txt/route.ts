@@ -1,8 +1,10 @@
 import { headers } from "next/headers";
+import { CLIP_BRAND } from "@/lib/clip/brand";
 import { dictionary, fill } from "@/lib/clip/i18n";
 import { CLIP_LOCALES, CLIPPERS_ORIGIN, LOCALE_LABELS_EN, isClippersHost, localizedPath } from "@/lib/clip/locale-path";
 import { rmShort } from "@/lib/clip/money";
 import { ruleVars } from "@/lib/clip/rules";
+import { isSearchable } from "@/lib/clip/seo";
 import { clipStatus } from "@/lib/clip/server-status";
 
 /**
@@ -11,10 +13,10 @@ import { clipStatus } from "@/lib/clip/server-status";
  * clippers host after the launch only.
  */
 export async function GET(): Promise<Response> {
+  if (!isClippersHost((await headers()).get("host"))) return new Response("Not found", { status: 404 });
   const status = await clipStatus();
-  if (!isClippersHost((await headers()).get("host")) || status?.launched !== true) {
-    return new Response("Not found", { status: 404 });
-  }
+  if (status === null) return new Response("Try again later", { status: 503, headers: { "Retry-After": "300" } });
+  if (!isSearchable(status)) return new Response("Not found", { status: 404 });
 
   const t = dictionary("en");
   const vars = ruleVars(status.rules);
@@ -26,11 +28,11 @@ export async function GET(): Promise<Response> {
     `- [Privacy Policy (${LOCALE_LABELS_EN[l]})](${CLIPPERS_ORIGIN}${localizedPath(l, "/privacy")})`,
   ]);
   const body = [
-    "# PekanClip",
+    `# ${CLIP_BRAND.name}`,
     "",
     `> ${fill(t.meta.description, vars)}`,
     "",
-    "PekanClip is run by PekanGame (https://pekangame.com), operated by LWF Group Sdn. Bhd., Malaysia.",
+    `${CLIP_BRAND.name} (also written "${CLIP_BRAND.spacedName}") is run by ${CLIP_BRAND.operator.name} (${CLIP_BRAND.operator.url}), operated by ${CLIP_BRAND.operator.legalName}, Malaysia.`,
     "",
     "## Facts",
     `- Pay: ${fill(t.meta.ogRate, vars)}, set per campaign within a total campaign budget; a clip usually needs ${vars.minViews} views to be paid and earns up to ${vars.cap}; paid in Malaysian ringgit.`,

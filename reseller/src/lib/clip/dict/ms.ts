@@ -30,6 +30,8 @@ export const ms: Dictionary = {
     title: "PekanClip: dibayar untuk clip TikTok, YouTube Shorts akan datang",
     description: "Clip kreator PekanGame, siarkan di TikTok anda sendiri, dan dapat dari {min} bagi setiap 1,000 view yang disahkan (YouTube Shorts akan datang). Untuk Malaysia dan Indonesia, dibayar setiap bulan ke bank anda.",
     descriptionPlain: "Clip kreator PekanGame, siarkan di TikTok anda sendiri, dan dibayar bagi setiap 1,000 view yang disahkan (YouTube Shorts akan datang). Untuk Malaysia dan Indonesia.",
+    termsDescription: "Terma PekanClip untuk clipper di Malaysia dan Indonesia: siapa boleh sertai, peraturan klip dan hashtag, cara view dikira, dan bila anda dibayar.",
+    privacyDescription: "Data yang PekanClip kumpul, cara data TikTok dan YouTube digunakan, siapa yang menerimanya, berapa lama ia disimpan dan hak anda.",
     ogTitle: "Clip kreator kami. Dibayar untuk suntingan anda.",
     ogAccent: "Dibayar",
     ogRate: "Dari {min} setiap 1,000 view disahkan",
@@ -72,6 +74,7 @@ export const ms: Dictionary = {
     faqEyebrow: "Soalan",
     faqTitle: "Sebelum anda mula",
     faq: [
+      ["Apa itu PekanClip?", "PekanClip ialah laman clipping PekanGame, kedai top-up game di Malaysia. Clipper menyunting video kreator PekanGame menjadi klip pendek, menyiarkannya di akaun TikTok sendiri, dan dibayar untuk suntingan itu berdasarkan view yang disahkan."],
       ["Siapa boleh sertai?", "Sesiapa berumur 18 tahun ke atas yang tinggal di Malaysia atau Indonesia. Seorang, satu akaun."],
       ["Platform mana yang dikira?", "TikTok, disiarkan secara awam di akaun yang anda sambung ke PekanClip. YouTube Shorts akan datang, setelah YouTube meluluskan akses kami."],
       ["Adakah PekanClip membayar penonton?", "Tidak. Kami membayar clipper untuk suntingan yang mereka hasilkan dan siarkan. Penonton tidak pernah dibayar atau diberi ganjaran untuk menonton, like, share, komen atau subscribe, dan mereka tidak perlukan akaun PekanClip."],

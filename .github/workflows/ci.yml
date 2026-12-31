@@ -192,7 +192,11 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
+      # The API address is built in: the page tests below serve this build against a stub API there.
       - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:4010
+      - run: npm run test:pages
       - run: npx eslint .
 
   # ADR-084 PR-4 — the Reseller API docs site (4th Next-less frontend:

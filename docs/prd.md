@@ -838,7 +838,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Partnership page (`/partnership`) | 🟢 What a reseller gets, which documents to prepare and how to join, on the primary brand in Malaysia. The tiers' first payments, the documents and the sign-up switch are read from the backend. In the sitemap and linked from the price list, never from the footer or the menu. | ADR-133 |
 | Reseller Price List (`/price-list`) | 🟢 On the primary brand only. Browse by game, then region, with search and a button to the partnership page. Grouping comes from `games.family` / `games.region_label`. | ADR-091 |
 | Game ID Checker | 🟢 `/check-id` with Turnstile, per-IP limits and a provider budget, sharing the MLBB chain with checkout. Only Mobile Legends is listed while the other families' check is off (§16 item 186). A new affiliate domain must be added to the Turnstile widget by hand (closed item 108: not built, by the founder's decision). | ADR-123 |
-| PekanClip, campaign clippers | 🟡 Released and open for sign-ups on TikTok; the first campaign takes clips. Includes: clipper accounts and the `clippers.` site (ms/id/en); campaign clip terms; submission and review; view tracking and credits; payouts through the shared payout seam; TikTok Login Kit (Production credentials since 2026-12-23) and Google sign-in; the `/pekanclip` admin panel. A campaign sets its rate, a minimum number of views and a maximum per clip, frozen on each clip at submit. A new campaign's form starts from RM1 per 1,000 views, 5,000 views, RM100 per clip and a RM1,000 budget, on the platforms that are connected. The site is public at `clippers.pekangame.com`; `clipper_signups_open` is the switch for sign-ups. A clipper stays signed in for 30 days, across tabs. `/campaigns` and `/campaigns/<id>` are public: anyone reads the open campaigns and their briefs, and the source links open after sign-in. Public pages carry their language in the URL (`/`, `/id`, `/en`) and are indexed only from the launch (the first opening of sign-ups). YouTube is built but closed: only test clippers reach it until its two reviews pass; the public pages say YouTube Shorts is coming soon. The Review menu and the Dashboard's "need action" strip count the clips waiting for review; no message is sent. Launch checklist: §16 item 203. | ADR-148 |
+| PekanClip, campaign clippers | 🟡 Released and open for sign-ups on TikTok; the first campaign takes clips. Includes: clipper accounts and the `clippers.` site (ms/id/en); campaign clip terms; submission and review; view tracking and credits; payouts through the shared payout seam; TikTok Login Kit (Production credentials since 2026-12-23) and Google sign-in; the `/pekanclip` admin panel. A campaign sets its rate, a minimum number of views and a maximum per clip, frozen on each clip at submit. A new campaign's form starts from RM1 per 1,000 views, 5,000 views, RM100 per clip and a RM1,000 budget, on the platforms that are connected. The site is public at `clippers.pekangame.com`; `clipper_signups_open` is the switch for sign-ups. A clipper stays signed in for 30 days, across tabs. `/campaigns` and `/campaigns/<id>` are public: anyone reads the open campaigns and their briefs, and the source links open after sign-in. Public pages carry their language in the URL (`/`, `/id`, `/en`) and are indexed only from the launch (the first opening of sign-ups). A closed campaign is a 404 and out of the sitemap within a minute. YouTube is built but closed: only test clippers reach it until its two reviews pass; the public pages say YouTube Shorts is coming soon. The Review menu and the Dashboard's "need action" strip count the clips waiting for review; no message is sent. Launch checklist: §16 item 203. | ADR-148 |
 | Customer Login (Login Top-up) | 🟢 The customer's game login is kept in encrypted `order_credentials`, left out of DB dumps, and wiped by a 15-minute sweep within per-game ceilings. A super_admin reveals or replaces it behind step-up, with an audit row. The identifier is masked everywhere. The supplier gets a short link `/s/<token>`. | ADR-124, ADR-125, ADR-126 |
 | Joki MLBB | 🟡 Built, not on sale: the global switch is off (§14). Rank boosting from Epic up through the one checkout, an assignment pool of penjoki, progress updates, Admin → Joki, the `/joki` calculator. | ADR-126 |
 | Partner portal UI | 🟢 On the ADR-104 tokens and the admin's generated `components/ui` kit. Grouped nav shell, dashboards, orders, Purchase Balance, earnings, withdrawal, settings, forgot password. | ADR-104, ADR-112, ADR-128, ADR-131 |
@@ -878,7 +878,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **158** The CS assistant is Live since 2026-12-27 ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Its first answers were read and the causes of the weak ones fixed (2026-12-31 addendum). Open: release that, then drop the old grading columns about 2027-03-26. Details below.
+- **158** The CS assistant is Live since 2026-12-27 ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Its first answers were read and the causes of the weak ones fixed (2026-12-31 addendum). Open: watch the handover reasons for a week, then drop the old grading columns about 2027-03-26. Details below.
 
 **B. Needs a short grill / ADR addendum first**
 
@@ -1191,9 +1191,9 @@ before building.
      it was built and proven: build log 2026-12-26 and 2026-12-27).
      The staff reminder and giving a chat back both work on prod (11 reminders,
      7 chats given back by 2026-12-30). The answers of 27 to 31 December were
-     read; the five causes behind the weak ones are fixed (2026-12-31 addendum),
-     on `staging` once merged. **Open:** release it; apply the reviewed
-     suggestions in CS Knowledge; watch the handover reasons for a week.
+     read, the five causes behind the weak ones fixed (2026-12-31 addendum) and
+     the pending suggestions reviewed. **Open:** watch the handover reasons
+     until about 2027-01-07: manual games now go to staff after 30 minutes.
 
      **Later:** drop the old grading columns once their rows have aged out (about
      2027-03-26, PR 3 build notes). Local OCR of receipts (decision 34).
@@ -1336,6 +1336,7 @@ before building.
      - [x] the landing's hero plays the founder's landscape launch video (H2), on request, not by itself
      - [x] how many clips wait for review, on the PekanClip panel's Review menu and in the Dashboard's "need action" strip (founder, 2026-12-25)
      - [ ] an "accept the new Terms" step for existing clippers, before the Terms next change with clippers on board
+     - [ ] search visibility (ADR-148 2026-12-31 addendum): after its release, ask Google to index the landing, `/id` and `/campaigns`, and check that `/campaigns/13` has left the index and the site name reads PekanClip. Pages written for search ("how to become a clipper") are a proposal, not decided
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
