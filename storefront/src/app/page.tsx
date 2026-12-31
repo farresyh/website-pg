@@ -7,6 +7,7 @@ import WhyChooseUsSection from "@/components/home/WhyChooseUsSection";
 import PaymentMethodsSection from "@/components/home/PaymentMethodsSection";
 import TestimonialsSection from "@/components/home/TestimonialsSection";
 import FaqSection from "@/components/home/FaqSection";
+import PekanClipSection from "@/components/home/PekanClipSection";
 import SeoBlurb from "@/components/home/SeoBlurb";
 import { listGames } from "@/lib/catalog";
 import { listHeroSlides } from "@/lib/hero-slides";
@@ -71,6 +72,7 @@ export default async function HomePage() {
         <WhyChooseUsSection storeName={branding.storeName} facts={facts} />
         <PaymentMethodsSection channels={paymentChannels} />
         <TestimonialsSection reviews={reviews} />
+        {branding.capabilities.pekanclip && branding.region.code === "MY" && <PekanClipSection />}
         <FaqSection items={faqs} />
         <SeoBlurb description={siteMeta.description} />
       </main>

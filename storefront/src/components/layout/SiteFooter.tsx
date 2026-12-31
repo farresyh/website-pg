@@ -2,6 +2,7 @@ import RegionLink from "@/components/RegionLink";
 import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon, WhatsAppIcon } from "@/components/icons/SocialIcons";
 import Logo from "@/components/ui/Logo";
 import { getBranding } from "@/lib/branding";
+import { PEKANCLIP_URL } from "@/lib/pekanclip";
 import { listPaymentChannels } from "@/lib/payment-methods";
 import { GroupMarks, groupChannels, SecurePaymentNote } from "@/components/payment/PaymentMarks";
 
@@ -95,7 +96,7 @@ export default async function SiteFooter() {
               {/* ADR-148 SEO/GEO addendum G8: the domain is fixed by TikTok's consent (G1). */}
               {branding.capabilities.pekanclip && (
                 <li>
-                  <a href="https://clippers.pekangame.com" className="hover:text-primary-on-surface">PekanClip: get paid to clip</a>
+                  <a href={PEKANCLIP_URL} className="hover:text-primary-on-surface">PekanClip: get paid to clip</a>
                 </li>
               )}
               {/* ADR-133 2026-12-28 addendum, point 6: /partnership and /price-list are found by search only, so no link here or in the menu. */}

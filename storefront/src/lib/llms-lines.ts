@@ -47,6 +47,8 @@ export interface LlmsInput {
   company: { name: string; regNo: string | null; address: string | null } | null;
   /** The legal pages name the operating company: listed on the primary brand only (as in the sitemap). */
   legalPages: boolean;
+  /** PekanClip's address, on the primary brand once it has launched (ADR-148 G8, E6). */
+  pekanClipUrl: string | null;
   deliveryEstimate: string | null;
   supportEmail: string | null;
   supportPhone: string | null;
@@ -54,7 +56,7 @@ export interface LlmsInput {
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
-export function buildLlmsTxt({ origin, storeName, summary, regions, company, legalPages, deliveryEstimate, supportEmail, supportPhone }: LlmsInput): string {
+export function buildLlmsTxt({ origin, storeName, summary, regions, company, legalPages, pekanClipUrl, deliveryEstimate, supportEmail, supportPhone }: LlmsInput): string {
   const lines: string[] = [`# ${oneLine(storeName)}`, "", `> ${oneLine(summary)}`, ""];
 
   if (company) {
@@ -93,6 +95,7 @@ export function buildLlmsTxt({ origin, storeName, summary, regions, company, leg
     lines.push(`- [Refund Policy](${origin}/refund-policy)`);
     lines.push(`- [Privacy Policy](${origin}/privacy)`);
   }
+  if (pekanClipUrl) lines.push(`- [PekanClip](${pekanClipUrl}): ${oneLine(storeName)}'s clipping site, where clippers in Malaysia and Indonesia are paid to edit its creators' videos`);
 
   return lines.join("\n") + "\n";
 }

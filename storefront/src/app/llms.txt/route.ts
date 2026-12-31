@@ -5,6 +5,7 @@ import { listPlayerCheckFamilies } from "@/lib/player-check";
 import { resolveSiteMeta } from "@/lib/seo-meta";
 import { indexableGames } from "@/lib/indexable-games";
 import { buildLlmsTxt } from "@/lib/llms-lines";
+import { PEKANCLIP_URL } from "@/lib/pekanclip";
 import { REGIONS } from "@/lib/region";
 
 /**
@@ -63,6 +64,7 @@ export async function GET() {
     regions,
     company: branding.company,
     legalPages: branding.isPrimary,
+    pekanClipUrl: branding.capabilities.pekanclip ? PEKANCLIP_URL : null,
     deliveryEstimate: branding.deliveryEstimate,
     supportEmail: branding.supportEmail,
     supportPhone: branding.orderSupportPhone,
