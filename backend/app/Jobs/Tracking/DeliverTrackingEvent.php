@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\TrackingContext;
 use App\Models\TrackingCredential;
 use App\Models\TrackingDelivery;
+use App\Services\Tracking\HashedContact;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingDispatcher;
 use Illuminate\Bus\Queueable;
@@ -47,8 +48,9 @@ final class DeliverTrackingEvent implements ShouldQueue
             return;
         }
 
+        $order = $delivery->subject_type === PurchaseEvent::SUBJECT_ORDER ? Order::query()->find($delivery->subject_id) : null;
         $event = match ($delivery->subject_type) {
-            PurchaseEvent::SUBJECT_ORDER => ($order = Order::query()->find($delivery->subject_id)) ? PurchaseEvent::fromOrder($order) : null,
+            PurchaseEvent::SUBJECT_ORDER => $order !== null ? PurchaseEvent::fromOrder($order) : null,
             PurchaseEvent::SUBJECT_MEMBERSHIP => ($attempt = MembershipCheckoutAttempt::query()->find($delivery->subject_id)) ? PurchaseEvent::fromMembershipAttempt($attempt) : null,
             default => null,
         };
@@ -69,10 +71,14 @@ final class DeliverTrackingEvent implements ShouldQueue
             ->where('subject_id', $delivery->subject_id)
             ->first();
 
+        // ADR-151 2026-12-31 addendum: orders only (the checkout tick names the Privacy Policy;
+        // the membership form has none), read now so switching it off covers what is queued.
+        $contact = $order !== null && $vendor->takesHashedContact() ? HashedContact::ofOrder($order, $credentials) : null;
+
         $delivery->increment('attempts');
 
         try {
-            $vendor->sendPurchase($event, $context, $ids, $credentials, $brand->canonicalOrigin());
+            $vendor->sendPurchase($event, $context, $ids, $credentials, $brand->canonicalOrigin(), $contact);
         } catch (Throwable $e) {
             $delivery->update(['last_error' => mb_substr($e->getMessage(), 0, 1000)]);
 

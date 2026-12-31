@@ -29,13 +29,20 @@ final class TikTokEventsApi implements TrackingVendor
         return filled($ids->tiktok_pixel_id) && filled($credentials->tiktok_events_token);
     }
 
-    public function sendPurchase(PurchaseEvent $event, ?TrackingContext $context, AffiliateSeoSettings $ids, TrackingCredential $credentials, string $siteOrigin): void
+    public function takesHashedContact(): bool
+    {
+        return true;
+    }
+
+    public function sendPurchase(PurchaseEvent $event, ?TrackingContext $context, AffiliateSeoSettings $ids, TrackingCredential $credentials, string $siteOrigin, ?HashedContact $contact): void
     {
         $user = array_filter([
             'ip' => $context?->ip,
             'user_agent' => $context?->user_agent,
             'ttp' => $context?->ttp,
             'ttclid' => $context?->ttclid,
+            'email' => $contact?->email,
+            'phone' => $contact?->phoneE164,
         ]);
 
         $response = Http::timeout(10)->connectTimeout(5)

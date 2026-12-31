@@ -183,7 +183,7 @@ class ForeignVoucherTest extends TestCase
         $voucher = $this->sgdVoucher(100, 322);
 
         $this->expectException(InvalidVoucherException::class);
-        app(VoucherService::class)->refundInCash($voucher, $this->adminId, now()->toDateString(), [
+        app(VoucherService::class)->refundInCash($voucher, $this->adminId, now('Asia/Kuala_Lumpur')->toDateString(), [
             'bank_name' => 'B', 'bank_account_no' => '1', 'bank_account_holder' => 'H', 'bank_reference' => 'R',
         ], UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf'), 'r');
     }

@@ -1,6 +1,6 @@
 /**
  * ADR-120 decision 4: the one resolver for every SEO text field. Tokens
- * (`{game_name}`, `{store_name}`, and `{country}` since ADR-154 PR 7b-3) render in all of them — per-game,
+ * (`{game_name}`, `{store_name}`, `{country}`, `{currency}`: `metaTokens`) render in all of them — per-game,
  * template, default — because per-game SEO is global across brands
  * (ADR-029 decision 1), so `{store_name}` is the only way it stays
  * brand-correct. Dependency-free on purpose: pure string logic, no fetch.
@@ -27,7 +27,7 @@ function firstRendered(candidates: (string | null | undefined)[], tokens: Tokens
 }
 
 /**
- * Storefront-wide meta (home, and the base every page inherits). The admin's
+ * The home page's meta (also the root layout's, so a page must set its own). The admin's
  * default fields win; when one is empty the registry's home entry fills it
  * (ADR-140 decision 1), so no page ever falls back to a sentence hardcoded here.
  */
@@ -60,8 +60,9 @@ export function truncateAtWord(text: string, max: number): string {
 
 /**
  * Per-game override → the game's own summary (ADR-140 decision 3: primary brand,
- * published only, so an affiliate never has one) → template → storefront default
- * → built-in, all token-rendered.
+ * published only, so an affiliate never has one) → template → built-in, all
+ * token-rendered. Never the settings' default pair: that is the home page's
+ * text, and every game page would share it (ADR-140 2027-01-01 addendum).
  *
  * ADR-154 PR 7b-3 addendum: the settings are already the page's region's (the
  * backend picks them; abroad a blank is blank, never Malaysia's). The per-game
@@ -79,14 +80,13 @@ export function resolveGameMeta(
   const own = region === "MY" ? game : { seoTitle: null, seoDescription: null };
   const builtIn = gameMetaDefault(game.name, storeName, region);
   return {
-    title: firstRendered([own.seoTitle, settings.meta_title_template, settings.default_meta_title], tokens) ?? builtIn.title,
+    title: firstRendered([own.seoTitle, settings.meta_title_template], tokens) ?? builtIn.title,
     description:
       firstRendered(
         [
           own.seoDescription,
           game.contentSummary?.trim() ? truncateAtWord(game.contentSummary, META_DESCRIPTION_MAX) : null,
           settings.meta_description_template,
-          settings.default_meta_description,
         ],
         tokens,
       ) ?? builtIn.description,

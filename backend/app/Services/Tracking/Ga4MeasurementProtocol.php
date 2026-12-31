@@ -28,7 +28,12 @@ final class Ga4MeasurementProtocol implements TrackingVendor
         return filled($ids->ga_measurement_id) && filled($credentials->ga4_api_secret);
     }
 
-    public function sendPurchase(PurchaseEvent $event, ?TrackingContext $context, AffiliateSeoSettings $ids, TrackingCredential $credentials, string $siteOrigin): void
+    public function takesHashedContact(): bool
+    {
+        return false;
+    }
+
+    public function sendPurchase(PurchaseEvent $event, ?TrackingContext $context, AffiliateSeoSettings $ids, TrackingCredential $credentials, string $siteOrigin, ?HashedContact $contact): void
     {
         $params = [
             'transaction_id' => $event->ref,

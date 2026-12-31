@@ -44,6 +44,10 @@ class TrackingCredentialController extends Controller
                 $credentials->{$key} = filled($request->validated($key)) ? $request->validated($key) : null;
             }
         }
+        if ($request->has('send_hashed_contact')) {
+            // On again starts from now; saving it on while it is on keeps the first time.
+            $credentials->hashed_contact_from = $request->boolean('send_hashed_contact') ? ($credentials->hashed_contact_from ?? now()) : null;
+        }
         $credentials->save();
 
         if ($request->has('clarity_project_id')) {
@@ -80,6 +84,7 @@ class TrackingCredentialController extends Controller
             ],
             'clarity_project_id' => $ids?->clarity_project_id,
             'secrets' => $secrets,
+            'send_hashed_contact' => $credentials?->hashed_contact_from !== null,
             'last_24h' => [
                 'sent' => TrackingDelivery::query()->where('affiliate_id', $brand->id)->where('status', TrackingDelivery::STATUS_SENT)->where('updated_at', '>=', $since)->count(),
                 'failed' => TrackingDelivery::query()->where('affiliate_id', $brand->id)->where('status', TrackingDelivery::STATUS_FAILED)->where('updated_at', '>=', $since)->count(),

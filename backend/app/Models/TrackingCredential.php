@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class TrackingCredential extends Model
 {
-    protected $fillable = ['affiliate_id', 'ga4_api_secret', 'meta_capi_token', 'tiktok_events_token'];
+    protected $fillable = ['affiliate_id', 'ga4_api_secret', 'meta_capi_token', 'tiktok_events_token', 'hashed_contact_from'];
 
     protected $hidden = ['ga4_api_secret', 'meta_capi_token', 'tiktok_events_token'];
 
@@ -20,6 +20,7 @@ class TrackingCredential extends Model
         'ga4_api_secret' => 'encrypted',
         'meta_capi_token' => 'encrypted',
         'tiktok_events_token' => 'encrypted',
+        'hashed_contact_from' => 'datetime',
     ];
 
     public function affiliate(): BelongsTo

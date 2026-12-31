@@ -29,8 +29,8 @@ interface OrderPageProps {
 
 /**
  * ADR-029 decision 1/2/3/18 + ADR-120 decision 4: per-game override
- * (Game.seo_*) wins, then the template, then the storefront default,
- * then a generic line — every one token-rendered against this brand
+ * (Game.seo_*) wins, then the game's summary, the template, and the
+ * built-in line — every one token-rendered against this brand
  * (`resolveGameMeta`). `no_index` (decision 18) sets robots: noindex.
  */
 export async function generateMetadata({ params }: OrderPageProps, parent: ResolvingMetadata): Promise<Metadata> {

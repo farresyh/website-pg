@@ -18,7 +18,8 @@ use Carbon\CarbonInterface;
  * `total_charged_sen`. `ref` is the order or subscription number: GA4's
  * `transaction_id` and the Meta/TikTok event ID, so the browser's copy is
  * deduplicated. `itemId` matches the storefront's (`{game}:{package}`).
- * No cost, margin, contact or Player ID ever enters it, and `coupon` is a
+ * No cost, margin, contact or Player ID ever enters it (a hashed contact
+ * travels beside it, `HashedContact`), and `coupon` is a
  * promo/KOL code only, never a voucher.
  */
 final readonly class PurchaseEvent
