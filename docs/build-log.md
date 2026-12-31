@@ -6095,3 +6095,11 @@ The founder asked why docs-site stays red. The entry above ruled out an override
 - Before it, the text the Growth agent entered in the admin that night was read on production: both region templates, 23 games with their own Malaysian title, and Malay and English content published for all 36 active games. Nothing in it conflicts with the code.
 - Checked live: `/membership` and `/ph/membership` have their own title and description, `/sg/membership` is a 404 (no Membership there), game pages in the three regions show the admin's text, order status pages are `noindex` (Malaysia and `/sg`).
 - Backend: `/up` 200, Horizon running, `openspout` 5.21.0, migration `2027_01_12_100000` ran, `hashed_contact_from` is null (off), failed jobs unchanged at 228.
+
+## 2027-01-01: hashed contact switched on for PekanGame (item 216)
+
+ADR-151 2027-01-01 addendum.
+
+- **By the founder, in the admin:** the new sentence in the Privacy Policy, section 8 (read live on `/privacy`, `/sg/privacy` and `/ph/privacy`; the old one is gone), then the switch. `hashed_contact_from` is 2026-12-31 18:07:21 UTC (02:07 MYT).
+- Before it: 114 purchase events to each of Meta and TikTok in seven days, all sent. No order had been placed after the switch when this was written, so the first one is still to be checked.
+- Read on production for PRD §14: the M8 Pass code is active since midnight; QR Ph is still hidden by its own check (HitPay 502).
