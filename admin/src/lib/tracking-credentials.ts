@@ -15,6 +15,8 @@ export interface TrackingBrand {
   /** Not a secret (decision 15): shown in full. */
   clarity_project_id: string | null;
   secrets: Record<TrackingSecretKey, TrackingSecretState>;
+  /** Hashed email and phone with the Meta and TikTok purchase (ADR-151 2026-12-31 addendum). */
+  send_hashed_contact: boolean;
   last_24h: { sent: number; failed: number };
   updated_at: string | null;
 }
@@ -30,6 +32,8 @@ export function listTrackingBrands() {
 }
 
 /** A key left out keeps its stored value; a key sent as "" clears it. */
-export function updateTrackingSecrets(affiliateId: number, secrets: Partial<Record<TrackingSecretKey | "clarity_project_id", string>>) {
+export type TrackingUpdate = Partial<Record<TrackingSecretKey | "clarity_project_id", string>> & { send_hashed_contact?: boolean };
+
+export function updateTrackingSecrets(affiliateId: number, secrets: TrackingUpdate) {
   return apiFetch<TrackingBrand>(`/api/middleware/tracking/${affiliateId}`, { method: "PUT", body: secrets });
 }

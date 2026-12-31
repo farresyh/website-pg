@@ -387,9 +387,13 @@ export default function ReviewModal({
             <RegionLink href="/terms" target="_blank" className="text-primary-on-surface underline" onClick={(e) => e.stopPropagation()}>
               Terms &amp; Conditions
             </RegionLink>{" "}
+            and{" "}
+            <RegionLink href="/privacy" target="_blank" className="text-primary-on-surface underline" onClick={(e) => e.stopPropagation()}>
+              Privacy Policy
+            </RegionLink>
             {loginGame
-              ? "and confirm that the login details I entered are correct. A wrong login means the supplier can't complete this order."
-              : "and confirm that the Player ID above is correct. Delivery to an incorrect ID cannot be reversed."}
+              ? ", and confirm that the login details I entered are correct. A wrong login means the supplier can't complete this order."
+              : ", and confirm that the Player ID above is correct. Delivery to an incorrect ID cannot be reversed."}
           </span>
         </label>
         </div>

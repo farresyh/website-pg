@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import Modal from "@/components/common/Modal";
 import { notify } from "@/components/ui/toast";
 import { useClientSession } from "@/hooks/useClientSession";
@@ -25,6 +26,7 @@ import {
   updateTrackingSecrets,
   type TrackingBrand,
   type TrackingSecretKey,
+  type TrackingUpdate,
 } from "@/lib/tracking-credentials";
 
 function vendorState(brand: TrackingBrand, field: (typeof TRACKING_SECRET_FIELDS)[number]) {
@@ -43,6 +45,7 @@ export default function TrackingPage() {
   const [values, setValues] = useState<Partial<Record<TrackingSecretKey, string>>>({});
   const [clearing, setClearing] = useState<Set<TrackingSecretKey>>(new Set());
   const [clarityId, setClarityId] = useState("");
+  const [sendContact, setSendContact] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const refresh = useCallback(() => {
@@ -59,12 +62,14 @@ export default function TrackingPage() {
     setValues({});
     setClearing(new Set());
     setClarityId(brand.clarity_project_id ?? "");
+    setSendContact(brand.send_hashed_contact);
     setEditing(brand);
   }
 
   async function save() {
     if (!editing) return;
-    const body: Partial<Record<TrackingSecretKey | "clarity_project_id", string>> = {};
+    const body: TrackingUpdate = {};
+    if (sendContact !== editing.send_hashed_contact) body.send_hashed_contact = sendContact;
     if (clarityId.trim() !== (editing.clarity_project_id ?? "")) body.clarity_project_id = clarityId.trim();
     for (const field of TRACKING_SECRET_FIELDS) {
       if (clearing.has(field.key)) body[field.key] = "";
@@ -118,6 +123,12 @@ export default function TrackingPage() {
                   </div>
                 );
               })}
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-ink-muted">Hashed email and phone to Meta and TikTok</dt>
+                <dd>
+                  <Tag severity={brand.send_hashed_contact ? "success" : "secondary"}>{brand.send_hashed_contact ? "On" : "Off"}</Tag>
+                </dd>
+              </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-ink-muted">Microsoft Clarity (session recordings)</dt>
                 <dd>
@@ -188,6 +199,16 @@ export default function TrackingPage() {
                 </div>
               );
             })}
+          <div>
+            <div className="flex items-center gap-3 text-sm text-ink">
+              <Switch checked={sendContact} onChange={setSendContact} ariaLabel="Send hashed email and phone to Meta and TikTok" />
+              <span>Send hashed email and phone to Meta and TikTok</span>
+            </div>
+            <p className="mt-1 text-theme-xs text-ink-muted">
+              With each Malaysian order&apos;s purchase event, for better ad matching. Turn it on only when the live Privacy
+              Policy says so.
+            </p>
+          </div>
           <div>
             <Label htmlFor="clarity_project_id">Microsoft Clarity project ID</Label>
             <Input

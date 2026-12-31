@@ -1,6 +1,6 @@
 # ADR-151: Storefront tracking redesign — one tracking module, a checkout funnel, server-side purchase for owned brands, Clarity on owned brands
 
-> **Standing (2026-12-29):** In force. Revises [ADR-101](./ADR-101-security-hardening.md) decision 9 (the CSP vendor list gains Microsoft Clarity; the dead `seo_scripts` table is dropped) and the pixel-ID handling of [ADR-029](./ADR-029-seo-management.md) and [ADR-060](./ADR-060-multi-tenant-branded-storefront-custom-domain.md) (one shared ID rule for admin and portal). Purchase currency and value come from the order's charge (2026-12-14 addendum, ADR-154).
+> **Standing (2026-12-31):** In force. Revises [ADR-101](./ADR-101-security-hardening.md) decision 9 (the CSP vendor list gains Microsoft Clarity; the dead `seo_scripts` table is dropped) and the pixel-ID handling of [ADR-029](./ADR-029-seo-management.md) and [ADR-060](./ADR-060-multi-tenant-branded-storefront-custom-domain.md) (one shared ID rule for admin and portal). Purchase currency and value come from the order's charge (2026-12-14 addendum, ADR-154). The 2026-12-31 addendum sends a Malaysian order's hashed email and phone to Meta and TikTok, behind a switch per brand.
 
 **Status:** Accepted, 2026-11-29. Asked for by the founder in Malay on 2026-11-29 ("review all the pixel code and redevelop it so it is maintainable, reliable, scalable, clean and not patched"). Grilled with the founder in three rounds (Q1–Q25), then stress-tested by three read-only forks (browser layer, server layer, vendor facts and privacy) whose top findings were verified against the code before the founder accepted the changes (S1–S9). The money trace for `value` and the Paid seam is in Context below.
 
@@ -200,3 +200,30 @@ By [ADR-154](./ADR-154-multi-region-storefront.md)'s 2026-12-14 4c addendum: `Pu
 **Decision.** The vendor registry gains `form`, used by Meta only, and `lib/csp.ts` puts it in both `form-action` and `frame-src`. Allowing the frame alone also works, by the script's fallback to `fetch`, but only after a blocked attempt for every event. Allowing the form alone does not work.
 
 **Consequence.** A page can now frame `www.facebook.com` or post a form to it. Script sources are unchanged, and `csp.test.ts` pins both lists.
+
+### 2026-12-31 addendum: hashed email and phone in the server purchase (item 216)
+
+**Status of this addendum: Accepted, 2026-12-31** (founder, in chat): H1 to H4 and one required tick as the consent (H6). Revises decision 11 ("Never sent: email, phone" and the parked Advanced Matching) for the Meta and TikTok server purchase only.
+
+**Context.** The founder runs paid ads, so item 216's trigger is met. Traced in code and on production, read-only, 2026-12-31:
+- Only PekanGame has the Meta and TikTok tokens; OhahaStore and SabiqMarket have neither. In 30 days the server sent 401 orders and 16 memberships to each vendor, none failed.
+- Every one of those 401 orders has an email and a canonical MSISDN (398 in Malaysia, 3 in Singapore). A membership attempt has an email and no phone.
+- **The live Privacy Policy, section 8, says the purchase record "never contains your name, email address, phone number".** Sending either before that sentence changes would make the policy false. A hash is still personal data here: the vendor matches it to an account, which is its purpose.
+
+**Decision.**
+- **H1. Purchase only, from the server only.** The email and phone, hashed, go with the existing Meta and TikTok server purchase of an **order**. Not with a membership purchase (its form has no tick to agree to, H6; 16 against 401 orders in 30 days), not on any other event, not in the browser pixel (no `fbq('init', id, {em})`, no `ttq.identify`), never to GA4 or Clarity. Player ID and name stay never sent.
+- **H2. One place makes the hash.** A `HashedContact` value object, built by `DeliverTrackingEvent` from the order at send time and passed to the vendor beside the event. A vendor says whether it takes one (`takesHashedContact()`), and the job hands it to no other, so GA4 never receives it; `PurchaseEvent` still carries no contact. The hash is never stored or logged.
+  - SHA-256, lowercase hex. Email: trimmed, lowercased. Phone: the stored `customer_phone_msisdn`, never the raw number; when it is null, no phone is sent.
+  - The two vendors hash a different phone string: Meta wants digits with the country code and no symbols (`60123456789`); TikTok wants E.164 with the plus (`+60123456789`). Meta's rule is from its parameter reference. TikTok's reference could not be read without its portal, so its rule comes from Segment's public TikTok integration and must be confirmed in TikTok Test Events before the switch goes on.
+- **H3. Owned brands only, each with its own switch,** `tracking_credentials.hashed_contact_from`, null (off) by default, on Middleware → Tracking behind the same step-up. PekanGame first. An Affiliate's server purchase does not exist (decision 8), so nothing changes for one. The job reads the switch at send time, so turning it off also covers what is queued. It is a time, not a yes/no: only an order placed since then sends its contact, so a customer who ticked under the old policy and paid later is left out.
+- **H4. The policy goes live before the switch goes on.** The switch is turned on by the founder after both the release and the policy, never by a migration.
+- **H5. Malaysian orders only to start** (`region = 'MY'`). Singapore and the Philippines have their own data laws and gave 3 of 401 orders. Another region is one more value in the rule after its own check.
+- **H6. The consent is the required checkout tick, and there is no opt-out list (founder).** The tick that already guards payment reads "I agree to the Terms & Conditions and Privacy Policy, and confirm…", with a link to each. It stays a check in the browser, as today: nothing new is stored on the order. The policy must not promise an opt-out by itself. Its section 7 already lets a customer withdraw consent; the first such request is answered by turning the switch off until a per-customer exclusion is built.
+
+**Rejected.** Hashing in the browser (puts the contact in the page for every script to read, and ad blockers drop it); the vendors' automatic matching (reads form fields by itself, beyond the purchase); a hash column on `orders` (a second copy to delete); `external_id` and country (little gain once email and phone are there).
+
+**Tests.** Each vendor's exact hash against a published example; no contact when the switch is off (a queued purchase too) the region is not MY, or the order is older than the switch; GA4's payload has no contact in any case; a null MSISDN sends the email alone; a membership sends none; a failed send leaves none in `last_error`.
+
+**Stress test (2026-12-31).** Every writer and reader traced: one caller of `sendPurchase`, orders made only by `OrderFactory`; top-up, Joki and voucher-covered checkouts all go through `ReviewModal` and its tick; wallet, test and Affiliate orders never reach the dispatcher. It changed two things in the first build: the switch became a time, and GA4 is no longer handed the contact. A worker on the old code ignores the new column, and the new code reads a missing column as off, so the deploy order does not matter.
+
+**Consequence to track.** The scores before: Meta 4.4/10 and TikTok 38 (2026-12-05). Read them again just before the switch and 7 and 28 days after. The browser's copy of the same purchase carries no contact and is deduplicated by event ID; if the score does not move, check which copy the vendor keeps. For the lawyer, with item 150's questions: whether one required tick is enough under the PDPA for advertising use, and buyers under 18.

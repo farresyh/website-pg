@@ -6049,3 +6049,11 @@ ADR-148 2026-12-31 addendum (E1–E5). From an audit of the code and the live pa
 - #1325 (22:18, `5747287f`): #1322 alone. #1323 was already on `staging` when the founder asked for another look of its box, so the release branch was cut from the `staging` commit before it (`41fc72f9`); nothing was reverted. #1324, which carried both, was closed unmerged.
 - #1327 (22:47, `01b3308a`): #1323 and #1326. The box is the brand colour with a white button and a clapperboard icon; the founder chose it from screenshots over a light purple one.
 - Checked live: `/campaigns/13` is a 404 in ms, id and en and not in the sitemap; `/campaigns/16` is 200 in all three; the landing carries the Organization and WebSite graph and plain links to `/id` and `/en`; the box is on `/` only, not `/sg`, `/ph` or `/about-us`; no page error or sideways scroll at 1280 and 390 px.
+
+## 2026-12-31: hashed contact in the ad purchase events, off (item 216)
+
+ADR-151 2026-12-31 addendum. Found while tracing: the live Privacy Policy says the purchase record never contains an email or phone, so its text has to change before the switch goes on.
+
+- `HashedContact`, made from the order at send time and passed beside `PurchaseEvent`; Meta gets `em` and `ph`, TikTok `email` and `phone`, GA4 nothing. `tracking_credentials.hashed_contact_from`, null (off), on Middleware → Tracking: a time, so an order placed under the old policy never sends its contact (found by the stress test).
+- The checkout tick names the Privacy Policy, with a link. The flow is unchanged.
+- Production, read-only: only PekanGame has the tokens, and all 401 storefront orders of the last 30 days have an email and a canonical phone.
