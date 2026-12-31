@@ -6057,3 +6057,9 @@ ADR-151 2026-12-31 addendum. Found while tracing: the live Privacy Policy says t
 - `HashedContact`, made from the order at send time and passed beside `PurchaseEvent`; Meta gets `em` and `ph`, TikTok `email` and `phone`, GA4 nothing. `tracking_credentials.hashed_contact_from`, null (off), on Middleware → Tracking: a time, so an order placed under the old policy never sends its contact (found by the stress test).
 - The checkout tick names the Privacy Policy, with a link. The flow is unchanged.
 - Production, read-only: only PekanGame has the tokens, and all 401 storefront orders of the last 30 days have an email and a canonical phone.
+
+## 2027-01-01: docs-site advisories, what is fixed and what waits
+
+- `npm audit fix` inside the pinned Astro and Starlight: `js-yaml` 4.3.3 (high) and `postcss-selector-parser` 6.1.6 (moderate). Lock file only; the build and `astro check` pass.
+- **Left: `domutils` (high) and `css-what` (moderate), under `svgo`.** The 2026-12-29 entry said the fix is a major Astro upgrade; it is not. The newest Astro (7.5.6) uses the newest `svgo` (4.1.0), which still asks for `css-select` 6; the fixed packages come with `css-select` 7. `npm audit fix --force` offers a downgrade.
+- Not forced with an override: it would put a major version under `svgo` that `svgo` was not built for, for code that only runs on our own files at build time. The published site is static. Take it when `svgo` releases; the weekly audit stays red for docs-site until then.
