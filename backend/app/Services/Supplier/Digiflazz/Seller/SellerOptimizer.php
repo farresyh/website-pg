@@ -167,21 +167,23 @@ final class SellerOptimizer
 
     /**
      * Queue a run for the per-minute task: Run now (`admin`) or the schedule.
-     * Its mode is the current one, a Dry run when Off (Q9).
+     * Its mode is the current one, a Dry run when Off (Q9). `$scope` narrows
+     * it to one Digiflazz group (PanelGroups); null is every SKU.
      *
-     * @throws \RuntimeException when a run is already queued or running
+     * @throws \RuntimeException when a run is already queued or running; for the schedule, only when that run covers every SKU
      */
-    public static function queueRun(string $trigger = 'admin'): DigiflazzSellerRun
+    public static function queueRun(string $trigger = 'admin', ?string $scope = null): DigiflazzSellerRun
     {
         self::closeStale(app(SellerOptimizerAlerts::class));
 
-        if (DigiflazzSellerRun::query()->whereIn('status', ['queued', 'running'])->exists()) {
+        // A scheduled run waits behind a narrowed one instead of being dropped for it: the lock runs them one at a time.
+        if (DigiflazzSellerRun::query()->whereIn('status', ['queued', 'running'])->when($trigger === 'schedule', fn (Builder $q) => $q->whereNull('scope'))->exists()) {
             throw new \RuntimeException('A run is already queued or running.');
         }
 
         $mode = ($supplier = self::supplier()) !== null && self::mode($supplier) === self::MODE_LIVE ? self::MODE_LIVE : self::MODE_DRY_RUN;
 
-        return DigiflazzSellerRun::query()->create(['mode' => $mode, 'trigger' => $trigger, 'status' => 'queued', 'started_at' => now()]);
+        return DigiflazzSellerRun::query()->create(['mode' => $mode, 'trigger' => $trigger, 'scope' => $scope, 'status' => 'queued', 'started_at' => now()]);
     }
 
     /**
@@ -248,7 +250,8 @@ final class SellerOptimizer
         $policies = DigiflazzSellerPolicy::query()->get()->keyBy('game_id');
         $pins = DigiflazzSellerPin::query()->pluck('sku')->all();
         $units = $this->unitsSold($packages->pluck('id'));
-        $pricelist = SupplierProduct::query()->where('supplier_id', $supplier->id)->pluck('raw_price', 'external_ref');
+        $listed = SupplierProduct::query()->where('supplier_id', $supplier->id)->get(['external_ref', 'raw_price', 'group_label'])->keyBy('external_ref');
+        $pricelist = $listed->map->raw_price;
         $averageSen = $this->landedCost->averageSen($supplier);
         $riseCap = (float) ($supplier->api_config[self::RISE_CAP_KEY] ?? self::DEFAULT_RISE_CAP_PCT);
         $buffer = SupplierSyncPolicy::for($supplier)->cutoffBufferMinutes;
@@ -260,7 +263,9 @@ final class SellerOptimizer
 
         // A pair is the panel's product: the panel refuses one seller on two codes of the same
         // product, and a few pairs' codes don't share a prefix (MLBB_GB_14820_PG1 / MLBB_GB_1420_PG2).
-        $groups = collect($client->gameProducts())->groupBy('product');
+        // A narrowed run takes or leaves a pair whole.
+        $groups = collect($client->gameProducts())->groupBy('product')
+            ->filter(fn (Collection $rows) => $rows->contains(fn (array $p) => PanelGroups::covers($run->scope, $listed->get($p['code'])?->group_label)));
 
         foreach ($groups as $rows) {
             // The founder's switch in the panel is the only scope, sold here or not (2027-01-01 addendum).

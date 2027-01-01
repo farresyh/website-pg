@@ -351,6 +351,34 @@ class SellerOptimizerTest extends TestCase
         $this->assertSame(['Cheap', null, null, 0], [$noPackage->to_seller, $noPackage->package_id, $noPackage->game_id, $noPackage->units_30d]);
     }
 
+    /** ADR-146 2027-01-01 addendum (run scope): a narrowed run reads its group only, a pair whole, sold here or not. */
+    public function test_a_run_narrowed_to_a_group_reads_only_that_group(): void
+    {
+        $this->notOursEnabled = true;
+        foreach (['HTP_GB_20_PG1' => 'Heartopia — Umum', 'NOT_OURS_PG1' => 'FC Mobile — Umum'] as $ref => $label) {
+            SupplierProduct::query()->create(['supplier_id' => $this->supplier->id, 'external_ref' => $ref, 'name' => $ref, 'group_label' => $label, 'raw_price' => 8042, 'last_synced_at' => now()]);
+        }
+        $this->fakePanel();
+        HttpPanelRelay::readyChrome();
+
+        foreach (['FC Mobile — Umum' => 1, 'FC Mobile' => 1, 'Heartopia' => 2, 'FC' => 0] as $scope => $read) {
+            SellerOptimizer::queueRun(scope: $scope);
+            $run = $this->optimizer()->runRequested($this->supplier);
+            $this->assertSame(['completed', $scope, $read], [$run->status, $run->scope, $run->skus_read]);
+        }
+    }
+
+    /** A narrowed Run now must not cost the day one of its three full runs. */
+    public function test_a_scheduled_run_queues_behind_a_narrowed_one_but_not_behind_a_full_one(): void
+    {
+        SellerOptimizer::queueRun(scope: 'Heartopia');
+
+        $this->assertNotNull(SellerOptimizer::queueScheduled($this->supplier));
+        $this->assertNull(SellerOptimizer::queueScheduled($this->supplier), 'a full run is already waiting');
+        $this->expectException(\RuntimeException::class);
+        SellerOptimizer::queueRun(scope: 'Heartopia');
+    }
+
     /** ADR-146 2027-01-01 addendum: a code we don't sell never takes the cheapest seller from the code of its pair we do sell. */
     public function test_the_sold_code_of_a_pair_chooses_before_one_we_do_not_sell(): void
     {

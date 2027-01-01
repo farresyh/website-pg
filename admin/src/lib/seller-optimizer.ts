@@ -35,6 +35,8 @@ export interface OptimizerRun {
   mode: "dry_run" | "live";
   /** schedule, or admin for Run now. */
   trigger: "schedule" | "admin";
+  /** The Digiflazz group a Run now was narrowed to; null is every SKU. */
+  scope: string | null;
   status: "queued" | "running" | "completed" | "stopped" | "session_expired";
   stop_reason: string | null;
   skus_read: number;
@@ -56,6 +58,8 @@ export interface OptimizerState {
   extension_version: string;
   devices: RelayDevice[];
   schedule: string;
+  /** What Run now can be narrowed to, in Digiflazz's own grouping: a category, then its games. */
+  run_scopes: { value: string; skus: number; category: boolean }[];
   last_run: Pick<OptimizerRun, "id" | "status" | "stop_reason" | "started_at" | "finished_at"> | null;
   games: OptimizerGame[];
   pins: OptimizerPin[];
@@ -116,7 +120,7 @@ export const removeDevice = (deviceId: number) => apiFetch<OptimizerState>(`${BA
 export const listRuns = () => apiFetch<OptimizerRun[]>(`${BASE}/runs`);
 
 /** Queues a run in the current mode (a Dry run when Off); the backend starts it once a Chrome is ready. */
-export const runNow = () => apiFetch<OptimizerRun>(`${BASE}/runs`, { method: "POST" });
+export const runNow = (scope: string | null) => apiFetch<OptimizerRun>(`${BASE}/runs`, { method: "POST", body: { scope } });
 
 export const listDecisions = (runId: number, action: DecisionAction) =>
   apiFetch<OptimizerDecision[]>(`${BASE}/runs/${runId}/decisions?action=${action}`);
@@ -124,7 +128,7 @@ export const listDecisions = (runId: number, action: DecisionAction) =>
 /** Plain words for each reason the backend records. */
 export const REASON_LABELS: Record<string, string> = {
   cheaper: "Cheaper seller",
-  pair_order: "PG1 took this seller; next cheapest",
+  pair_order: "Its pair code took this seller; next cheapest",
   swap_needs_third_seller: "Swap needs a third seller (none can serve)",
   current_unavailable: "Current seller can't serve",
   current_untrusted: "Current seller not on the trusted list",

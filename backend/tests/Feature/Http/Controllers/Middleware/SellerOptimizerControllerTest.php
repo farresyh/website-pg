@@ -10,6 +10,7 @@ use App\Models\DigiflazzSellerRun;
 use App\Models\Game;
 use App\Models\Package;
 use App\Models\Supplier;
+use App\Models\SupplierProduct;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -82,6 +83,23 @@ class SellerOptimizerControllerTest extends TestCase
         DigiflazzSellerRun::query()->delete();
         $this->supplier->update(['api_config' => ['api_key' => 'k']]);
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('mode', 'dry_run');
+    }
+
+    /** 2027-01-01 addendum (run scope): Digiflazz's own groups, counting only what the last sync listed and the panel has on. */
+    public function test_run_now_can_be_narrowed_to_a_category_or_a_game(): void
+    {
+        $now = now()->startOfSecond();
+        foreach ([['A1', 'MOBILE LEGENDS — Malaysia', 'active', $now], ['A2', 'MOBILE LEGENDS — Malaysia', 'inactive', $now], ['B1', 'MOBILE LEGENDS — Global', 'active', $now],
+            ['B2', 'MOBILE LEGENDS — Global', 'off_in_panel', $now], ['C1', 'Heartopia — Umum', 'active', $now], ['D1', 'Deleted — Umum', 'inactive', $now->copy()->subDay()]] as [$ref, $label, $status, $at]) {
+            SupplierProduct::query()->create(['supplier_id' => $this->supplier->id, 'external_ref' => $ref, 'name' => $ref, 'group_label' => $label, 'status_raw' => $status, 'last_synced_at' => $at]);
+        }
+
+        $scopes = collect($this->getJson('/api/middleware/seller-optimizer')->assertOk()->json('run_scopes'))->keyBy('value');
+        $this->assertEquals(['MOBILE LEGENDS' => 3, 'MOBILE LEGENDS — Malaysia' => 2, 'MOBILE LEGENDS — Global' => 1, 'Heartopia — Umum' => 1], $scopes->map->skus->all());
+        $this->assertSame(['MOBILE LEGENDS'], $scopes->where('category', true)->keys()->all());
+
+        $this->postJson('/api/middleware/seller-optimizer/runs', ['scope' => 'Nope'])->assertUnprocessable();
+        $this->postJson('/api/middleware/seller-optimizer/runs', ['scope' => 'MOBILE LEGENDS'])->assertCreated()->assertJsonPath('scope', 'MOBILE LEGENDS');
     }
 
     public function test_a_game_policy_round_trips_and_the_default_removes_it(): void
