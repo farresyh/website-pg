@@ -35,6 +35,9 @@ final class RunDatabaseBackupJob implements ShouldQueue
 
     public $tries = 1;
 
+    /** About a minute today; the lane's 900s is for the OpenWA source (ADR-039 2027-01-01 addendum). */
+    public $timeout = 300;
+
     public function __construct(public readonly BackupRun $run)
     {
         $this->onQueue('backups');
