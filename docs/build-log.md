@@ -6126,4 +6126,5 @@ ADR-151 2027-01-01 addendum.
 
 - **Released** (`d847c312`): #1338, #1339, #1340 and the docs-site advisories (#1335). One migration (`digiflazz_seller_runs.scope`) ran; `supervisor-backups` runs on `redis-backups` with a 900 s timeout.
 - **Proved on prod:** a manual OpenWA backup (run #199) passed its restore test: 783 MB in 312 s, which the old 300 s limit would have killed.
-- **Still to see:** the first optimizer run under the new scope; inbound media off in OpenWA (item 242).
+- **First narrowed optimizer run** (#165, MOBILE LEGENDS — Indonesia, founder): 147 SKUs in 3.5 minutes, 29 switches, all accepted; 8 of them on codes an admin has off here. The price sync followed by itself.
+- **Inbound media off in OpenWA** (founder's go-ahead, 14:21 UTC): `MEDIA_DOWNLOAD_ENABLED=false` appended to `~/openwa-deploy/shared/.env` (copy kept as `.env.bak-20270101`), daemon restarted with `supervisorctl`. Both sessions `ready` within 25 s, no QR; text in and out since. No inbound media had arrived by 14:34 UTC, so its effect is not yet seen on a real message.
