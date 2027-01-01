@@ -33,15 +33,15 @@ class SellerOptimizerControllerTest extends TestCase
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
     }
 
-    /** 2026-11-29 addendum Q13: a game with no policy is Manual, so Live saves nothing the founder hasn't chosen. */
-    public function test_it_starts_off_with_every_game_on_manual_and_no_chrome(): void
+    /** 2027-01-01 addendum: a game with no policy is Auto; the mode itself starts Off. */
+    public function test_it_starts_off_with_every_game_on_auto_and_no_chrome(): void
     {
         $this->getJson('/api/middleware/seller-optimizer')->assertOk()
             ->assertJsonPath('mode', 'off')
             ->assertJsonPath('devices', [])
             ->assertJsonPath('rise_cap_pct', 30)
             ->assertJsonPath('games.0.name', 'Heartopia')
-            ->assertJsonPath('games.0.policy', 'manual')
+            ->assertJsonPath('games.0.policy', 'auto')
             ->assertJsonPath('games.0.skus', 1);
     }
 
@@ -89,12 +89,12 @@ class SellerOptimizerControllerTest extends TestCase
         $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'trusted', 'trusted_sellers' => ['JAWA IMO']])
             ->assertOk()->assertJsonPath('games.0.policy', 'trusted')->assertJsonPath('games.0.trusted_sellers', ['JAWA IMO']);
 
-        $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'auto'])
-            ->assertOk()->assertJsonPath('games.0.policy', 'auto');
-        $this->assertDatabaseCount('digiflazz_seller_policies', 1);
-
         $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'manual'])
             ->assertOk()->assertJsonPath('games.0.policy', 'manual');
+        $this->assertDatabaseCount('digiflazz_seller_policies', 1);
+
+        $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'auto'])
+            ->assertOk()->assertJsonPath('games.0.policy', 'auto');
         $this->assertDatabaseCount('digiflazz_seller_policies', 0);
     }
 

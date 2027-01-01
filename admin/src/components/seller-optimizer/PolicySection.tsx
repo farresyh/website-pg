@@ -112,7 +112,7 @@ export default function PolicySection({
       <div className="mb-3">
         <h2 className="text-section-title font-semibold text-ink">Per-game Policy</h2>
         <p className="text-theme-xs text-ink-subtle">
-          Auto takes the cheapest available seller. Trusted list takes the cheapest among the sellers you trust; an empty list is Manual. Manual is the default: Live never saves it, and each run reports what Auto would do.
+          Every SKU switched on in the Digiflazz panel is read, whether or not it is on sale here. Auto is the default and takes the cheapest available seller (the two cheapest for a PG1/PG2 pair). Trusted list takes the cheapest among the sellers you trust; an empty list is Manual. Live never saves a Manual game; each run reports what Auto would do.
         </p>
       </div>
       <div className="mb-8 overflow-hidden rounded-lg border border-border bg-surface">

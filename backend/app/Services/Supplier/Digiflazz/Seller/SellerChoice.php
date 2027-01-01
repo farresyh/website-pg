@@ -23,11 +23,12 @@ final class SellerChoice
     public const MANUAL = 'manual';
 
     /**
-     * A game with no policy row (2026-11-29 addendum, Q13): never saved
-     * until the founder picks Auto or a Trusted list. Every reader of a
-     * game's policy goes through `policyFor()`.
+     * A game with no policy row, and a code with no game (2027-01-01
+     * addendum): every code on in the panel is optimized unless the founder
+     * sets its game otherwise. Every reader of a game's policy goes through
+     * `policyFor()`.
      */
-    public const DEFAULT_POLICY = self::MANUAL;
+    public const DEFAULT_POLICY = self::AUTO;
 
     public static function policyFor(?string $stored): string
     {
@@ -63,8 +64,9 @@ final class SellerChoice
             return [];
         }
 
-        // PG1 first by its suffix; the rest of the code can differ within a pair.
-        usort($group, fn (SkuState $a, SkuState $b) => [self::pgNumber($a->sku), $a->sku] <=> [self::pgNumber($b->sku), $b->sku]);
+        // A code we sell first, so one we don't never takes the cheapest seller from it (2027-01-01 addendum);
+        // then PG1 first by its suffix; the rest of the code can differ within a pair.
+        usort($group, fn (SkuState $a, SkuState $b) => [! $a->sold, self::pgNumber($a->sku), $a->sku] <=> [! $b->sold, self::pgNumber($b->sku), $b->sku]);
 
         $decisions = [];
         $movable = [];
@@ -73,7 +75,7 @@ final class SellerChoice
         foreach ($group as $state) {
             $pinned = in_array($state->sku, $this->pinnedSkus, true);
 
-            if ($state->ours && ! $pinned) {
+            if ($state->enabled && ! $pinned) {
                 $movable[] = $state;
 
                 continue;
@@ -82,7 +84,7 @@ final class SellerChoice
             // The panel refuses a seller its pair already holds.
             $held[] = $state->currentSeller;
 
-            if ($state->ours && ! $this->serves($state)) {
+            if ($state->enabled && ! $this->serves($state)) {
                 $decisions[] = new SellerDecision($state->sku, SellerDecision::SKIP, 'pinned_unavailable', $state->currentSeller, $this->currentPrice($state));
             }
         }

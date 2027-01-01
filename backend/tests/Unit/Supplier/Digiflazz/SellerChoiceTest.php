@@ -34,9 +34,9 @@ class SellerChoiceTest extends TestCase
     }
 
     /** @param  list<SellerOffer>  $offers */
-    private function sku(string $sku, string $current, int $currentPrice, array $offers, bool $ours = true, ?string $currentSkuId = null): SkuState
+    private function sku(string $sku, string $current, int $currentPrice, array $offers, bool $enabled = true, ?string $currentSkuId = null, bool $sold = true): SkuState
     {
-        return new SkuState($sku, $current, $currentSkuId ?? $current, $currentPrice, $offers, $ours);
+        return new SkuState($sku, $current, $currentSkuId ?? $current, $currentPrice, $offers, $enabled, $sold);
     }
 
     private function choice(string $policy = SellerChoice::AUTO, array $trusted = [], array $pins = [], float $riseCapPct = 30): SellerChoice
@@ -64,6 +64,17 @@ class SellerChoiceTest extends TestCase
 
         $this->assertSame(['switch', 'cheaper', 'C', 'A'], [$d['X_PG1']->action, $d['X_PG1']->reason, $d['X_PG1']->fromSeller, $d['X_PG1']->toSeller]);
         $this->assertSame(['switch', 'B', 110], [$d['X_PG2']->action, $d['X_PG2']->toSeller, $d['X_PG2']->toPriceIdr]);
+    }
+
+    /** 2027-01-01 addendum: a code we sell chooses first, whatever its PG number. */
+    public function test_the_code_we_sell_takes_the_cheapest_seller_before_one_we_do_not(): void
+    {
+        $d = $this->bySku($this->choice()->decide([
+            $this->sku('X_PG1', 'C', 120, $this->market(), sold: false),
+            $this->sku('X_PG2', 'D', 130, $this->market()),
+        ]));
+
+        $this->assertSame(['B', 'A'], [$d['X_PG1']->toSeller, $d['X_PG2']->toSeller]);
     }
 
     public function test_a_pair_on_the_two_cheapest_in_the_right_order_is_left_alone(): void
@@ -200,7 +211,7 @@ class SellerChoiceTest extends TestCase
     {
         $d = $this->bySku($this->choice()->decide([
             $this->sku('X_PG1', 'C', 120, $this->market()),
-            $this->sku('X_PG2', 'A', 100, $this->market(), ours: false),
+            $this->sku('X_PG2', 'A', 100, $this->market(), enabled: false),
         ]));
 
         $this->assertSame(['X_PG1'], array_keys($d));
