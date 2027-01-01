@@ -62,6 +62,9 @@ const TABS: { action: DecisionAction; label: string; count: (r: OptimizerRun) =>
   { action: "mismatch", label: "Price mismatches", count: (r) => r.price_mismatches },
 ];
 
+/** The Select shows nothing for an empty value, so "every SKU" has one; the API takes null. */
+const ALL = "all";
+
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-MY", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
 function errorText(err: unknown, fallback: string) {
@@ -73,6 +76,7 @@ export default function SellerOptimizerPage() {
   const [runs, setRuns] = useState<OptimizerRun[]>([]);
   const [mode, setMode] = useState<OptimizerMode>("off");
   const [riseCap, setRiseCap] = useState("30");
+  const [scope, setScope] = useState(ALL);
   const [saving, setSaving] = useState(false);
   const [openRun, setOpenRun] = useState<OptimizerRun | null>(null);
   const [tab, setTab] = useState<DecisionAction>("switch");
@@ -125,8 +129,8 @@ export default function SellerOptimizerPage() {
 
   async function startRun() {
     try {
-      await runNow();
-      notify.success(state?.mode === "live" ? "Live run queued" : "Dry run queued", "It starts once a Chrome is ready and takes 20–40 minutes.");
+      await runNow(scope === ALL ? null : scope);
+      notify.success(state?.mode === "live" ? "Live run queued" : "Dry run queued", "It starts once a Chrome is ready and takes about a second per SKU, more when sellers change.");
       await load();
     } catch (err) {
       notify.error(errorText(err, "Could not start a run."));
@@ -160,10 +164,21 @@ export default function SellerOptimizerPage() {
           <p className="mt-1 text-sm text-ink-muted">
             Picks each Digiflazz SKU&apos;s seller in the buyer panel: the cheapest available, PG1 and PG2 on two different sellers (ADR-146). Dry run reads the panel and reports
             what it would change. Live also saves the switches of Auto and Trusted-list games, checks the panel afterwards and starts a price sync; Manual games are only reported.
-            Every run goes through Chrome on your computer (Chrome Devices below). Run now runs in the current mode (a Dry run when Off).
+            Every run goes through Chrome on your computer (Chrome Devices below). Run now runs in the current mode (a Dry run when Off), for every SKU switched on in the panel or only the category or game you pick.
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex flex-wrap gap-2">
+          <OptionSelect
+            ariaLabel="What Run now covers"
+            className="w-72 max-w-full"
+            value={scope}
+            options={[
+              { label: "All games", value: ALL },
+              ...state.run_scopes.map((s) => ({ label: `${s.value}${s.category ? " (whole category)" : ""} · ${s.skus} SKUs`, value: s.value })),
+            ]}
+            disabled={busy}
+            onChange={setScope}
+          />
           <Button variant="outlined" onClick={load}>
             Refresh
           </Button>
@@ -269,7 +284,7 @@ export default function SellerOptimizerPage() {
                       <DataTableRow key={r.id}>
                         <DataTableCell className={`${CELL} text-ink`}>
                           {when(r.started_at)}
-                          {r.trigger === "admin" && <span className="block text-theme-xs text-ink-subtle">Run now</span>}
+                          {r.trigger === "admin" && <span className="block text-theme-xs text-ink-subtle">Run now · {r.scope ?? "All games"}</span>}
                         </DataTableCell>
                         <DataTableCell className={CELL}>
                           <Tag severity={STATUS[r.status].severity}>{STATUS[r.status].label}</Tag>
