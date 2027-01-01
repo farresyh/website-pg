@@ -6121,3 +6121,9 @@ ADR-151 2027-01-01 addendum.
 - **Found:** run #197 timed out at 300 s. The archive grew 70% in December, almost all of it inbound WhatsApp media stored in `openwa.sqlite`. OpenWA's version is not the cause: the same version passed every night until 30 December.
 - **Built:** the `redis-backups` connection (900/930 s) for `supervisor-backups`, 300 s per OpenWA script, `RunDatabaseBackupJob` pinned at its old 300 s, and a warning email when a passing run takes over 600 s. A test holds the limits inside each other.
 - **Not done yet:** turning inbound media off and the OpenWA upgrade (item 242).
+
+## 2027-01-01: release #1341, seller optimizer on every ON SKU, Run now by game, OpenWA backup limit
+
+- **Released** (`d847c312`): #1338, #1339, #1340 and the docs-site advisories (#1335). One migration (`digiflazz_seller_runs.scope`) ran; `supervisor-backups` runs on `redis-backups` with a 900 s timeout.
+- **Proved on prod:** a manual OpenWA backup (run #199) passed its restore test: 783 MB in 312 s, which the old 300 s limit would have killed.
+- **Still to see:** the first optimizer run under the new scope; inbound media off in OpenWA (item 242).
