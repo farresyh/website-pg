@@ -6115,3 +6115,9 @@ ADR-151 2027-01-01 addendum.
 
 - **Built:** `PanelGroups` (the options and the match, from `supplier_products.group_label`), `digiflazz_seller_runs.scope` (one additive migration), the scope on Run now and in Recent Runs.
 - **Gotcha:** a run of any kind used to drop the scheduled one. A two-minute narrowed run at 19:00 would have cost a full run, so the schedule now queues behind it.
+
+## 2027-01-01: the OpenWA backup outgrew its time limit (ADR-039 2027-01-01 addendum, PRD §16 item 242)
+
+- **Found:** run #197 timed out at 300 s. The archive grew 70% in December, almost all of it inbound WhatsApp media stored in `openwa.sqlite`. OpenWA's version is not the cause: the same version passed every night until 30 December.
+- **Built:** the `redis-backups` connection (900/930 s) for `supervisor-backups`, 300 s per OpenWA script, `RunDatabaseBackupJob` pinned at its old 300 s, and a warning email when a passing run takes over 600 s. A test holds the limits inside each other.
+- **Not done yet:** turning inbound media off and the OpenWA upgrade (item 242).
