@@ -6110,3 +6110,8 @@ ADR-151 2027-01-01 addendum.
 - **Prod before the change (read only):** run #164 read 1,139 SKUs; 185 more were ON and never read. Another 138 `supplier_sync` packages were not read because Digiflazz's price list has not returned them since 2026-12-30, so there is nothing to optimize.
 - **Built:** `SellerOptimizer::read()` scopes by the panel's switch; decisions accept a SKU with no package; `SellerChoice::DEFAULT_POLICY` is Auto; `SkuState::$sold` lets a code we sell choose before one we don't. No migration.
 - **Gotcha:** widening the scope alone would have let an unsold PG1 take the cheapest seller from a sold PG2.
+
+## 2027-01-01: Run now for one category or one game (ADR-146 2027-01-01 addendum, run scope)
+
+- **Built:** `PanelGroups` (the options and the match, from `supplier_products.group_label`), `digiflazz_seller_runs.scope` (one additive migration), the scope on Run now and in Recent Runs.
+- **Gotcha:** a run of any kind used to drop the scheduled one. A two-minute narrowed run at 19:00 would have cost a full run, so the schedule now queues behind it.
