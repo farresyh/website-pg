@@ -161,6 +161,6 @@ class SellerOptimizerController extends Controller
 
     private function ourPackages(Supplier $supplier)
     {
-        return SellerOptimizer::packagesInScope($supplier)->get(['id', 'game_id', 'supplier_package_ref']);
+        return SellerOptimizer::packages($supplier)->get(['id', 'game_id', 'supplier_package_ref']);
     }
 }
