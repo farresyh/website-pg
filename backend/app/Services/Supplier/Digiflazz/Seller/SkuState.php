@@ -13,8 +13,10 @@ final class SkuState
         public readonly ?string $currentSkuId,
         public readonly int $currentPriceIdr,
         public readonly array $offers,
-        /** Decision 3: a panel SKU we don't sell is never touched, but its seller still blocks its pair. */
-        public readonly bool $ours,
+        /** On in the panel (2027-01-01 addendum). A code switched off there is never touched, but its seller still blocks its pair. */
+        public readonly bool $enabled,
+        /** We sell it: it chooses its seller before a code of its pair that we don't. */
+        public readonly bool $sold,
     ) {}
 
     /** The offer actually chosen: matched by seller SKU, since one seller can list several. */

@@ -26,9 +26,10 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * ADR-146: reads every seller offered for every Digiflazz SKU we sell,
- * decides what it would switch (SellerChoice), stores the seller snapshot
- * and the decisions, and estimates the monthly saving (decision 19).
+ * ADR-146: reads every seller offered for every SKU switched on in the
+ * Digiflazz panel, decides what it would switch (SellerChoice), stores the
+ * seller snapshot and the decisions, and estimates the monthly saving
+ * (decision 19).
  *
  * Live (Phase 2, 2026-11-29 addendum) saves the switches of every Auto or
  * Trusted-list game through SellerSaver, then reads the panel back. Every
@@ -79,17 +80,19 @@ final class SellerOptimizer
     }
 
     /**
-     * The packages the optimizer reads (decision 3, revised 2026-11-23):
-     * every Digiflazz package on sale, plus one switched off because
-     * Digiflazz lists it inactive (`supplier_sync`). A dead seller is the
-     * case most worth fixing, and ADR-147 puts the package back on sale at
-     * the first sync that sees its product active. A package an admin
-     * switched off stays out. Combos have no seller of their own.
+     * Every Digiflazz package with a seller of its own (a combo has none).
+     * It names a SKU's game and sales; the panel's own switch alone decides
+     * what a run reads (2027-01-01 addendum).
      */
-    public static function packagesInScope(Supplier $supplier): Builder
+    public static function packages(Supplier $supplier): Builder
     {
-        return Package::query()->where('supplier_id', $supplier->id)->where('is_combo', false)->whereNotNull('supplier_package_ref')
-            ->where(fn (Builder $q) => $q->where('is_active', true)->orWhere('deactivated_reason', PackageActivation::SUPPLIER_SYNC));
+        return Package::query()->where('supplier_id', $supplier->id)->where('is_combo', false)->whereNotNull('supplier_package_ref');
+    }
+
+    /** On sale, or off only because Digiflazz lists it inactive, which a new seller repairs (ADR-147). */
+    private static function isSold(?Package $package): bool
+    {
+        return $package !== null && ($package->is_active || $package->deactivated_reason === PackageActivation::SUPPLIER_SYNC);
     }
 
     public static function mode(Supplier $supplier): string
@@ -164,21 +167,23 @@ final class SellerOptimizer
 
     /**
      * Queue a run for the per-minute task: Run now (`admin`) or the schedule.
-     * Its mode is the current one, a Dry run when Off (Q9).
+     * Its mode is the current one, a Dry run when Off (Q9). `$scope` narrows
+     * it to one Digiflazz group (PanelGroups); null is every SKU.
      *
-     * @throws \RuntimeException when a run is already queued or running
+     * @throws \RuntimeException when a run is already queued or running; for the schedule, only when that run covers every SKU
      */
-    public static function queueRun(string $trigger = 'admin'): DigiflazzSellerRun
+    public static function queueRun(string $trigger = 'admin', ?string $scope = null): DigiflazzSellerRun
     {
         self::closeStale(app(SellerOptimizerAlerts::class));
 
-        if (DigiflazzSellerRun::query()->whereIn('status', ['queued', 'running'])->exists()) {
+        // A scheduled run waits behind a narrowed one instead of being dropped for it: the lock runs them one at a time.
+        if (DigiflazzSellerRun::query()->whereIn('status', ['queued', 'running'])->when($trigger === 'schedule', fn (Builder $q) => $q->whereNull('scope'))->exists()) {
             throw new \RuntimeException('A run is already queued or running.');
         }
 
         $mode = ($supplier = self::supplier()) !== null && self::mode($supplier) === self::MODE_LIVE ? self::MODE_LIVE : self::MODE_DRY_RUN;
 
-        return DigiflazzSellerRun::query()->create(['mode' => $mode, 'trigger' => $trigger, 'status' => 'queued', 'started_at' => now()]);
+        return DigiflazzSellerRun::query()->create(['mode' => $mode, 'trigger' => $trigger, 'scope' => $scope, 'status' => 'queued', 'started_at' => now()]);
     }
 
     /**
@@ -241,11 +246,12 @@ final class SellerOptimizer
     private function read(Supplier $supplier, DigiflazzSellerRun $run, PanelClient $client): void
     {
         $at = CarbonImmutable::now();
-        $packages = self::packagesInScope($supplier)->get(['id', 'game_id', 'supplier_package_ref'])->keyBy('supplier_package_ref');
+        $packages = self::packages($supplier)->get(['id', 'game_id', 'supplier_package_ref', 'is_active', 'deactivated_reason'])->keyBy('supplier_package_ref');
         $policies = DigiflazzSellerPolicy::query()->get()->keyBy('game_id');
         $pins = DigiflazzSellerPin::query()->pluck('sku')->all();
         $units = $this->unitsSold($packages->pluck('id'));
-        $pricelist = SupplierProduct::query()->where('supplier_id', $supplier->id)->whereIn('external_ref', $packages->keys())->pluck('raw_price', 'external_ref');
+        $listed = SupplierProduct::query()->where('supplier_id', $supplier->id)->get(['external_ref', 'raw_price', 'group_label'])->keyBy('external_ref');
+        $pricelist = $listed->map->raw_price;
         $averageSen = $this->landedCost->averageSen($supplier);
         $riseCap = (float) ($supplier->api_config[self::RISE_CAP_KEY] ?? self::DEFAULT_RISE_CAP_PCT);
         $buffer = SupplierSyncPolicy::for($supplier)->cutoffBufferMinutes;
@@ -255,32 +261,32 @@ final class SellerOptimizer
         $saver = $live ? new SellerSaver($client, CarbonImmutable::parse($run->started_at)->addMinutes(self::SAVE_BUDGET_MINUTES), $buffer) : null;
         $saved = [];
 
-        // A SKU is ours when its package is in scope and the founder's switch for it in the panel is on.
-        // Switched off there, Digiflazz lists it inactive and price sync takes it off sale; a new seller
-        // would change nothing, so it is left alone like a SKU we don't sell (its seller still blocks its pair).
-        $isOurs = fn (array $p): bool => $p['enabled'] && $packages->has($p['code']);
-
         // A pair is the panel's product: the panel refuses one seller on two codes of the same
         // product, and a few pairs' codes don't share a prefix (MLBB_GB_14820_PG1 / MLBB_GB_1420_PG2).
-        $groups = collect($client->gameProducts())->groupBy('product');
+        // A narrowed run takes or leaves a pair whole.
+        $groups = collect($client->gameProducts())->groupBy('product')
+            ->filter(fn (Collection $rows) => $rows->contains(fn (array $p) => PanelGroups::covers($run->scope, $listed->get($p['code'])?->group_label)));
 
         foreach ($groups as $rows) {
-            $ours = $rows->filter($isOurs);
-
-            if ($ours->isEmpty()) {
+            // The founder's switch in the panel is the only scope, sold here or not (2027-01-01 addendum).
+            // Switched off there, a new seller would change nothing; its seller still blocks its pair.
+            if (! $rows->contains('enabled', true)) {
                 continue;
             }
 
-            $gameId = $packages[$ours->first()['code']]->game_id;
+            $gameId = $rows->map(fn (array $p) => $packages->get($p['code'])?->game_id)->first(fn (?int $id) => $id !== null);
             $policy = SellerChoice::policyFor($policies->get($gameId)?->policy);
             $trusted = $policies->get($gameId)?->trusted_sellers ?? [];
             // A game Live doesn't save (Manual, or a Trusted list with no seller) is still read and
             // reported as Auto would decide it, so the page shows what switching it on would do (Q10).
             $saves = SellerChoice::saves($policy, $trusted);
 
-            $states = $rows->map(function (array $p) use ($client, $packages, $run, $pricelist, $isOurs) {
-                if (! $isOurs($p)) {
-                    return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'] ?? 0, [], false);
+            $states = $rows->map(function (array $p) use ($client, $packages, $run, $pricelist) {
+                $package = $packages->get($p['code']);
+                $sold = self::isSold($package);
+
+                if (! $p['enabled']) {
+                    return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'] ?? 0, [], false, $sold);
                 }
 
                 $offers = $client->sellers($p['id']);
@@ -291,19 +297,20 @@ final class SellerOptimizer
                 if ($p['price'] === null) {
                     $reference = $pricelist->get($p['code']);
 
-                    return new SkuState($p['code'], $p['seller'], null, $reference === null ? 0 : (int) round((float) $reference), $offers, true);
+                    return new SkuState($p['code'], $p['seller'], null, $reference === null ? 0 : (int) round((float) $reference), $offers, true, $sold);
                 }
 
-                $this->checkPrice($run, $packages[$p['code']], $p, $pricelist->get($p['code']));
+                $this->checkPrice($run, $package, $p, $pricelist->get($p['code']));
 
-                return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'], $offers, true);
+                return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'], $offers, true, $sold);
             })->values()->all();
 
             $choice = new SellerChoice($saves ? $policy : SellerChoice::AUTO, $trusted, $pins, $riseCap, $at, $buffer);
             $switches = [];
 
             foreach ($choice->decide($states) as $decision) {
-                $row = $this->record($run, $packages[$decision->sku], $decision, $units[$packages[$decision->sku]->id] ?? 0, $averageSen);
+                $package = $packages->get($decision->sku);
+                $row = $this->record($run, $package, $decision, $package === null ? 0 : $units[$package->id] ?? 0, $averageSen);
 
                 if ($decision->action === SellerDecision::SWITCH) {
                     $switches[] = $row;
@@ -364,7 +371,7 @@ final class SellerOptimizer
      * price sync's. A report only since the 2026-11-29 addendum (Q1): the
      * panel price is what Digiflazz charges, and it no longer gates Live.
      */
-    private function checkPrice(DigiflazzSellerRun $run, Package $package, array $product, mixed $pricelistIdr): void
+    private function checkPrice(DigiflazzSellerRun $run, ?Package $package, array $product, mixed $pricelistIdr): void
     {
         if ($pricelistIdr !== null && (int) round((float) $pricelistIdr) === $product['price']) {
             return;
@@ -372,14 +379,14 @@ final class SellerOptimizer
 
         $run->price_mismatches++;
         DigiflazzSellerDecision::query()->create([
-            'run_id' => $run->id, 'package_id' => $package->id, 'game_id' => $package->game_id, 'sku' => $product['code'],
+            'run_id' => $run->id, 'package_id' => $package?->id, 'game_id' => $package?->game_id, 'sku' => $product['code'],
             'action' => 'mismatch', 'reason' => $pricelistIdr === null ? 'not_in_pricelist' : 'price_differs',
             'from_seller' => $product['seller'], 'from_price_idr' => $product['price'],
             'pricelist_price_idr' => $pricelistIdr === null ? null : (int) round((float) $pricelistIdr), 'outcome' => DigiflazzSellerDecision::DRY_RUN,
         ]);
     }
 
-    private function record(DigiflazzSellerRun $run, Package $package, SellerDecision $d, int $units, ?float $averageSen): DigiflazzSellerDecision
+    private function record(DigiflazzSellerRun $run, ?Package $package, SellerDecision $d, int $units, ?float $averageSen): DigiflazzSellerDecision
     {
         // Decision 19: (current price − chosen price) × units sold in the last 30 days, at the landed cost rate.
         $saving = $d->action === SellerDecision::SWITCH && $averageSen !== null
@@ -389,7 +396,7 @@ final class SellerOptimizer
         $d->action === SellerDecision::SWITCH ? $run->switches++ : $run->skips++;
 
         return DigiflazzSellerDecision::query()->create([
-            'run_id' => $run->id, 'package_id' => $package->id, 'game_id' => $package->game_id, 'sku' => $d->sku,
+            'run_id' => $run->id, 'package_id' => $package?->id, 'game_id' => $package?->game_id, 'sku' => $d->sku,
             'action' => $d->action, 'reason' => $d->reason, 'from_seller' => $d->fromSeller, 'from_price_idr' => $d->fromPriceIdr,
             'to_seller' => $d->toSeller, 'to_price_idr' => $d->toPriceIdr, 'to_seller_sku_id' => $d->toSkuId, 'units_30d' => $units,
             'estimated_monthly_saving_sen' => $saving, 'outcome' => DigiflazzSellerDecision::DRY_RUN,

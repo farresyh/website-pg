@@ -35,7 +35,7 @@ class OperationsStatus extends AdminTool
                 'pending_price_changes' => PendingPriceChange::query()->where('status', 'pending')->count(),
             ],
             'seller_optimizer_runs' => DigiflazzSellerRun::query()->latest('id')->limit(5)
-                ->get(['id', 'mode', 'trigger', 'status', 'stop_reason', 'skus_read', 'switches', 'skips', 'price_mismatches', 'estimated_monthly_saving_sen', 'saved_monthly_saving_sen', 'started_at', 'finished_at'])
+                ->get(['id', 'mode', 'trigger', 'scope', 'status', 'stop_reason', 'skus_read', 'switches', 'skips', 'price_mismatches', 'estimated_monthly_saving_sen', 'saved_monthly_saving_sen', 'started_at', 'finished_at'])
                 ->toArray(),
         ];
     }

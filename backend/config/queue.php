@@ -75,7 +75,7 @@ return [
 
         // 2026-09-29 audit K-4: same Redis keys as `redis`, longer
         // retry_after — used by horizon's supervisor-orders-combo,
-        // supervisor-price-sync and supervisor-backups (300s timeout each,
+        // supervisor-price-sync and supervisor-cs-assistant (300s timeout each,
         // 2026-10-14 item 97). retry_after is applied by the worker that pops
         // the job, so producers keep dispatching on `redis` unchanged.
         'redis-long' => [
@@ -83,6 +83,17 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => 330,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
+        // ADR-039 2027-01-01 addendum: supervisor-backups alone (900s timeout),
+        // so price sync and combo orders keep their short retry_after.
+        'redis-backups' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => env('REDIS_QUEUE', 'default'),
+            'retry_after' => 930,
             'block_for' => null,
             'after_commit' => false,
         ],

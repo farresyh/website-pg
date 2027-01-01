@@ -83,6 +83,9 @@ final class DigiflazzAdapter implements SupplierAdapter
     /** `SupplierProduct.status_raw` for a product we switched off in our own buyer panel (ADR-147 2026-12-18 addendum). */
     public const OFF_IN_PANEL = 'off_in_panel';
 
+    /** Between brand and type in a group label: "MOBILE LEGENDS — Malaysia". */
+    public const GROUP_SEPARATOR = ' — ';
+
     /**
      * Public + static so every caller that needs this classification
      * (this adapter's own submitTransaction(), DigiflazzWebhookController
@@ -515,6 +518,6 @@ final class DigiflazzAdapter implements SupplierAdapter
             return $type === '' ? null : $type;
         }
 
-        return $type === '' ? $brand : "{$brand} — {$type}";
+        return $type === '' ? $brand : $brand.self::GROUP_SEPARATOR.$type;
     }
 }

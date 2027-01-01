@@ -59,7 +59,7 @@ final class SellerSaver
                 continue;
             }
 
-            // A target held by a code that won't move (it failed, is pinned, or isn't ours) can't be freed.
+            // A target held by a code that won't move (it failed, is pinned, or is off in the panel) can't be freed.
             $blocked = collect($pending)->first(fn (DigiflazzSellerDecision $d) => ! isset($pending[$heldBy($d)]));
 
             if ($blocked !== null) {

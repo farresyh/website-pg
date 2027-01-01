@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Middleware;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Middleware\StoreRelayDeviceRequest;
 use App\Http\Requests\Middleware\StoreSellerPinRequest;
+use App\Http\Requests\Middleware\StoreSellerRunRequest;
 use App\Http\Requests\Middleware\UpdateSellerOptimizerSettingsRequest;
 use App\Http\Requests\Middleware\UpdateSellerPolicyRequest;
 use App\Models\DigiflazzRelayDevice;
@@ -13,6 +14,7 @@ use App\Models\DigiflazzSellerPolicy;
 use App\Models\DigiflazzSellerRun;
 use App\Models\Game;
 use App\Models\Supplier;
+use App\Services\Supplier\Digiflazz\Seller\PanelGroups;
 use App\Services\Supplier\Digiflazz\Seller\SellerChoice;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
 use Illuminate\Http\JsonResponse;
@@ -48,6 +50,7 @@ class SellerOptimizerController extends Controller
                 'last_seen_at' => $d->last_seen_at?->toISOString(), 'online' => $d->isOnline(),
             ]),
             'schedule' => self::SCHEDULE,
+            'run_scopes' => PanelGroups::options($supplier),
             'last_run' => DigiflazzSellerRun::query()->latest('id')->first()?->only(['id', 'status', 'stop_reason', 'started_at', 'finished_at']),
             'games' => Game::query()->whereIn('id', $packages->pluck('game_id')->unique())->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Game $game) => [
@@ -113,13 +116,13 @@ class SellerOptimizerController extends Controller
         return $this->show();
     }
 
-    /** Run now: queue a run in the current mode (Live saves, Q9); the per-minute task starts it once a Chrome is ready. */
-    public function runNow(): JsonResponse
+    /** Run now: queue a run, whole or narrowed to one Digiflazz group, in the current mode (Live saves, Q9); the per-minute task starts it once a Chrome is ready. */
+    public function runNow(StoreSellerRunRequest $request): JsonResponse
     {
         $this->supplier();
 
         try {
-            return response()->json(SellerOptimizer::queueRun(), 201);
+            return response()->json(SellerOptimizer::queueRun(scope: $request->validated('scope')), 201);
         } catch (\RuntimeException $e) {
             abort(409, $e->getMessage());
         }
@@ -161,6 +164,6 @@ class SellerOptimizerController extends Controller
 
     private function ourPackages(Supplier $supplier)
     {
-        return SellerOptimizer::packagesInScope($supplier)->get(['id', 'game_id', 'supplier_package_ref']);
+        return SellerOptimizer::packages($supplier)->get(['id', 'game_id', 'supplier_package_ref']);
     }
 }

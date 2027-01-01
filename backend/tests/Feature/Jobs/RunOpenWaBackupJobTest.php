@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Jobs;
 
+use App\Jobs\RunDatabaseBackupJob;
 use App\Jobs\RunOpenWaBackupJob;
 use App\Models\BackupRun;
 use App\Services\Backup\BackupFailureAlerter;
@@ -83,6 +84,35 @@ class RunOpenWaBackupJobTest extends TestCase
         $this->run->refresh();
         $this->assertSame('failed', $this->run->status);
         $this->assertStringContainsString('timed out', $this->run->error_message);
+    }
+
+    /** ADR-039 2027-01-01 addendum: run #197 hit the limit after a month of growth nobody was told about. */
+    public function test_a_passing_run_near_its_time_limit_warns_and_stays_a_success(): void
+    {
+        $this->mockBackup(fn (MockInterface $mock) => $mock
+            ->shouldReceive('restoreTest')->once()->andReturnUsing(function () {
+                $this->travel(601)->seconds();
+
+                return ['passed' => true, 'details' => []];
+            })
+            ->getMock()->shouldReceive('prune')->once()->andReturn([]));
+        $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->once()->withArgs(fn (string $context) => str_contains($context, 'close to its time limit'));
+
+        $this->handle();
+
+        $this->assertSame('success', $this->run->refresh()->status);
+    }
+
+    /** The worker kills a job at its own `$timeout`; the lane, its connection and the two scripts must all fit around it. */
+    public function test_its_time_limits_fit_inside_each_other(): void
+    {
+        $timeout = (new RunOpenWaBackupJob($this->run))->timeout;
+        $lane = config('horizon.defaults.supervisor-backups');
+
+        $this->assertSame($lane['timeout'], $timeout);
+        $this->assertLessThan(config("queue.connections.{$lane['connection']}.retry_after"), $timeout);
+        $this->assertLessThan($timeout, 2 * config('backup.openwa.script_timeout_seconds'));
+        $this->assertLessThan($timeout, (new RunDatabaseBackupJob($this->run))->timeout);
     }
 
     public function test_it_runs_on_the_backups_lane(): void

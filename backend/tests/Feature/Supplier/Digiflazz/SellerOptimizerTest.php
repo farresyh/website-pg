@@ -46,6 +46,8 @@ class SellerOptimizerTest extends TestCase
 
     private bool $pg2Enabled = true;
 
+    private bool $notOursEnabled = false;
+
     /** The panel row Digiflazz shows once its seller withdrew the seller SKU: seller "-", no price (seen live 2026-12-18). */
     private bool $pg2SellerGone = false;
 
@@ -62,6 +64,7 @@ class SellerOptimizerTest extends TestCase
         $this->game = Game::query()->create(['name' => 'Heartopia', 'slug' => 'heartopia']);
 
         $this->sellers = [
+            'P9' => [$this->seller('JAWA IMO', 8042), $this->seller('Cheap', 7000)],
             'P1' => [$this->seller('JAWA IMO', 8042), $this->seller('AgenH2H com', 8017), $this->seller('Cheap', 7000), $this->seller('Dead', 6000, ['status_sellerSku' => 0])],
             'P2' => [$this->seller('JAWA IMO', 8042), $this->seller('AgenH2H com', 8017), $this->seller('Cheap', 7000), $this->seller('Dead', 6000, ['status_sellerSku' => 0])],
         ];
@@ -103,7 +106,7 @@ class SellerOptimizerTest extends TestCase
                     $this->pg2SellerGone
                         ? ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'product_id' => 'PRD1', 'seller' => '-', 'seller_sku_id' => null, 'price' => null, 'status' => true]
                         : ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'product_id' => 'PRD1', 'seller' => $this->pg2Seller, 'seller_sku_id' => 'sku-'.$this->pg2Seller, 'price' => 8017, 'status' => $this->pg2Enabled],
-                    ['id' => 'P9', 'code' => 'NOT_OURS_PG1', 'product_id' => 'PRD9', 'seller' => 'Cheap', 'price' => 1, 'status' => true],
+                    ['id' => 'P9', 'code' => 'NOT_OURS_PG1', 'product_id' => 'PRD9', 'seller' => 'JAWA IMO', 'seller_sku_id' => 'sku-JAWA IMO', 'price' => 8042, 'status' => $this->notOursEnabled],
                     // A product slot with no SKU and no seller (seen live 2026-11-23: 6 of 1,595 rows).
                     ['id' => 'P0', 'code' => '', 'product_id' => 'PRD0', 'seller' => '-', 'price' => null, 'status' => false],
                 ], 'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 3]]),
@@ -189,8 +192,9 @@ class SellerOptimizerTest extends TestCase
 
         $run = HttpPanelRelay::runOnce($this->supplier);
 
-        $this->assertSame(['completed', 1, 1, 1], [$run->status, $run->skus_read, $this->sellerCalls, $run->switches]);
-        $this->assertSame(['Cheap', 'dry_run'], [$run->decisions()->sole()->to_seller, $run->decisions()->sole()->outcome]);
+        $this->assertSame(['completed', 2, 2, 1], [$run->status, $run->skus_read, $this->sellerCalls, $run->switches]);
+        $switch = $run->decisions()->where('action', 'switch')->sole();
+        $this->assertSame(['Cheap', 'dry_run'], [$switch->to_seller, $switch->outcome]);
     }
 
     public function test_an_expired_session_stops_the_run_and_says_so(): void
@@ -265,7 +269,7 @@ class SellerOptimizerTest extends TestCase
         HttpPanelRelay::readyChrome();
         $run = $this->optimizer()->runRequested($this->supplier);
 
-        $this->assertSame([$queued->id, 'completed', 'admin', 1], [$run->id, $run->status, $run->trigger, $run->skus_read]);
+        $this->assertSame([$queued->id, 'completed', 'admin', 2], [$run->id, $run->status, $run->trigger, $run->skus_read]);
         $this->assertNull($this->optimizer()->runRequested($this->supplier), 'nothing left queued');
     }
 
@@ -305,9 +309,10 @@ class SellerOptimizerTest extends TestCase
     /**
      * ADR-146 2026-11-23 addendum (scope): a package off because Digiflazz lists
      * it inactive (supplier_sync) is in scope, so a dead seller is replaced and
-     * ADR-147 resells it. One an admin switched off is not.
+     * ADR-147 resells it. One the founder switched off in the panel is not
+     * (the panel's own switch is the only one that counts, 2027-01-01 addendum).
      */
-    public function test_a_package_off_at_the_supplier_is_repaired_and_an_admin_off_one_is_left_alone(): void
+    public function test_a_package_off_at_the_supplier_is_repaired_and_one_off_in_the_panel_is_left_alone(): void
     {
         $this->pg2Seller = 'Dead';
         $this->sellers['P2'][3]['price'] = 8000; // within the rise cap of its replacement
@@ -328,13 +333,63 @@ class SellerOptimizerTest extends TestCase
 
         $this->assertSame(1, $run->skus_read, 'a product switched off in the panel is not read');
         $this->assertFalse(DigiflazzSellerDecision::query()->where('run_id', $run->id)->where('sku', 'HTP_GB_20_PG2')->exists());
-        $this->pg2Enabled = true;
+    }
 
-        $pg2->update(['deactivated_reason' => 'admin']);
+    /** ADR-146 2027-01-01 addendum: a code that is on in the panel is optimized whether an admin switched its package off or we have no package for it. */
+    public function test_every_code_on_in_the_panel_is_read_even_one_we_do_not_sell(): void
+    {
+        $this->notOursEnabled = true;
+        $this->package('HTP_GB_20_PG1', 8042)->update(['is_active' => false, 'deactivated_reason' => 'admin', 'deactivated_at' => now()]);
+        $this->fakePanel();
+
         $run = HttpPanelRelay::runOnce($this->supplier);
 
-        $this->assertSame(1, $run->skus_read, 'an admin-off package is not read');
-        $this->assertFalse(DigiflazzSellerDecision::query()->where('run_id', $run->id)->where('sku', 'HTP_GB_20_PG2')->exists());
+        $this->assertSame(['completed', 3], [$run->status, $run->skus_read], (string) $run->stop_reason);
+        $adminOff = DigiflazzSellerDecision::query()->where('sku', 'HTP_GB_20_PG1')->where('action', 'switch')->sole();
+        $this->assertSame(['Cheap', $this->game->id], [$adminOff->to_seller, $adminOff->game_id]);
+        $noPackage = DigiflazzSellerDecision::query()->where('sku', 'NOT_OURS_PG1')->where('action', 'switch')->sole();
+        $this->assertSame(['Cheap', null, null, 0], [$noPackage->to_seller, $noPackage->package_id, $noPackage->game_id, $noPackage->units_30d]);
+    }
+
+    /** ADR-146 2027-01-01 addendum (run scope): a narrowed run reads its group only, a pair whole, sold here or not. */
+    public function test_a_run_narrowed_to_a_group_reads_only_that_group(): void
+    {
+        $this->notOursEnabled = true;
+        foreach (['HTP_GB_20_PG1' => 'Heartopia — Umum', 'NOT_OURS_PG1' => 'FC Mobile — Umum'] as $ref => $label) {
+            SupplierProduct::query()->create(['supplier_id' => $this->supplier->id, 'external_ref' => $ref, 'name' => $ref, 'group_label' => $label, 'raw_price' => 8042, 'last_synced_at' => now()]);
+        }
+        $this->fakePanel();
+        HttpPanelRelay::readyChrome();
+
+        foreach (['FC Mobile — Umum' => 1, 'FC Mobile' => 1, 'Heartopia' => 2, 'FC' => 0] as $scope => $read) {
+            SellerOptimizer::queueRun(scope: $scope);
+            $run = $this->optimizer()->runRequested($this->supplier);
+            $this->assertSame(['completed', $scope, $read], [$run->status, $run->scope, $run->skus_read]);
+        }
+    }
+
+    /** A narrowed Run now must not cost the day one of its three full runs. */
+    public function test_a_scheduled_run_queues_behind_a_narrowed_one_but_not_behind_a_full_one(): void
+    {
+        SellerOptimizer::queueRun(scope: 'Heartopia');
+
+        $this->assertNotNull(SellerOptimizer::queueScheduled($this->supplier));
+        $this->assertNull(SellerOptimizer::queueScheduled($this->supplier), 'a full run is already waiting');
+        $this->expectException(\RuntimeException::class);
+        SellerOptimizer::queueRun(scope: 'Heartopia');
+    }
+
+    /** ADR-146 2027-01-01 addendum: a code we don't sell never takes the cheapest seller from the code of its pair we do sell. */
+    public function test_the_sold_code_of_a_pair_chooses_before_one_we_do_not_sell(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042)->update(['is_active' => false, 'deactivated_reason' => 'admin', 'deactivated_at' => now()]);
+        $this->package('HTP_GB_20_PG2', 8017);
+        $this->fakePanel();
+
+        HttpPanelRelay::runOnce($this->supplier);
+
+        $this->assertSame(['HTP_GB_20_PG1' => 'AgenH2H com', 'HTP_GB_20_PG2' => 'Cheap'],
+            DigiflazzSellerDecision::query()->where('action', 'switch')->orderBy('sku')->pluck('to_seller', 'sku')->all());
     }
 
     /**

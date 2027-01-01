@@ -10,6 +10,7 @@ use App\Models\DigiflazzSellerRun;
 use App\Models\Game;
 use App\Models\Package;
 use App\Models\Supplier;
+use App\Models\SupplierProduct;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -33,15 +34,15 @@ class SellerOptimizerControllerTest extends TestCase
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
     }
 
-    /** 2026-11-29 addendum Q13: a game with no policy is Manual, so Live saves nothing the founder hasn't chosen. */
-    public function test_it_starts_off_with_every_game_on_manual_and_no_chrome(): void
+    /** 2027-01-01 addendum: a game with no policy is Auto; the mode itself starts Off. */
+    public function test_it_starts_off_with_every_game_on_auto_and_no_chrome(): void
     {
         $this->getJson('/api/middleware/seller-optimizer')->assertOk()
             ->assertJsonPath('mode', 'off')
             ->assertJsonPath('devices', [])
             ->assertJsonPath('rise_cap_pct', 30)
             ->assertJsonPath('games.0.name', 'Heartopia')
-            ->assertJsonPath('games.0.policy', 'manual')
+            ->assertJsonPath('games.0.policy', 'auto')
             ->assertJsonPath('games.0.skus', 1);
     }
 
@@ -84,17 +85,34 @@ class SellerOptimizerControllerTest extends TestCase
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('mode', 'dry_run');
     }
 
+    /** 2027-01-01 addendum (run scope): Digiflazz's own groups, counting only what the last sync listed and the panel has on. */
+    public function test_run_now_can_be_narrowed_to_a_category_or_a_game(): void
+    {
+        $now = now()->startOfSecond();
+        foreach ([['A1', 'MOBILE LEGENDS — Malaysia', 'active', $now], ['A2', 'MOBILE LEGENDS — Malaysia', 'inactive', $now], ['B1', 'MOBILE LEGENDS — Global', 'active', $now],
+            ['B2', 'MOBILE LEGENDS — Global', 'off_in_panel', $now], ['C1', 'Heartopia — Umum', 'active', $now], ['D1', 'Deleted — Umum', 'inactive', $now->copy()->subDay()]] as [$ref, $label, $status, $at]) {
+            SupplierProduct::query()->create(['supplier_id' => $this->supplier->id, 'external_ref' => $ref, 'name' => $ref, 'group_label' => $label, 'status_raw' => $status, 'last_synced_at' => $at]);
+        }
+
+        $scopes = collect($this->getJson('/api/middleware/seller-optimizer')->assertOk()->json('run_scopes'))->keyBy('value');
+        $this->assertEquals(['MOBILE LEGENDS' => 3, 'MOBILE LEGENDS — Malaysia' => 2, 'MOBILE LEGENDS — Global' => 1, 'Heartopia — Umum' => 1], $scopes->map->skus->all());
+        $this->assertSame(['MOBILE LEGENDS'], $scopes->where('category', true)->keys()->all());
+
+        $this->postJson('/api/middleware/seller-optimizer/runs', ['scope' => 'Nope'])->assertUnprocessable();
+        $this->postJson('/api/middleware/seller-optimizer/runs', ['scope' => 'MOBILE LEGENDS'])->assertCreated()->assertJsonPath('scope', 'MOBILE LEGENDS');
+    }
+
     public function test_a_game_policy_round_trips_and_the_default_removes_it(): void
     {
         $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'trusted', 'trusted_sellers' => ['JAWA IMO']])
             ->assertOk()->assertJsonPath('games.0.policy', 'trusted')->assertJsonPath('games.0.trusted_sellers', ['JAWA IMO']);
 
-        $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'auto'])
-            ->assertOk()->assertJsonPath('games.0.policy', 'auto');
-        $this->assertDatabaseCount('digiflazz_seller_policies', 1);
-
         $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'manual'])
             ->assertOk()->assertJsonPath('games.0.policy', 'manual');
+        $this->assertDatabaseCount('digiflazz_seller_policies', 1);
+
+        $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'auto'])
+            ->assertOk()->assertJsonPath('games.0.policy', 'auto');
         $this->assertDatabaseCount('digiflazz_seller_policies', 0);
     }
 

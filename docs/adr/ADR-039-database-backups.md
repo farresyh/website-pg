@@ -1,6 +1,6 @@
 # ADR-039: Database backups — app-level, host-agnostic backup/restore mechanism (BAK-1..5)
 
-> **Standing (2026-12-20):** In force; decisions 1 and 8 revised by ADR-144 (excluded tables keep their structure; the restore test demands every table, excluded ones empty); decision 7's recipients revised by the 2026-12-20 addendum (every ops alert goes to Settings → Store "Alert emails", every active admin while it is empty). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2027-01-01):** In force; decisions 1 and 8 revised by ADR-144 (excluded tables keep their structure; the restore test demands every table, excluded ones empty); decision 7's recipients revised by the 2026-12-20 addendum (every ops alert goes to Settings → Store "Alert emails", every active admin while it is empty); the OpenWA source has its own 900 s limit (2027-01-01 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — grilled 2026-08-26, built same day (next session, same branch `feature/backups-adr`). All 11 decisions implemented and live-verified (browser, not just `php artisan test`) against the real local dev DB (sqlite).
 
@@ -134,7 +134,7 @@ Grilled with the founder on 2026-10-22 (questions Q1–Q9, every recommendation 
 
 **Consequence to track.**
 - `backup.sh`/`restore.sh` are an upstream contract. Each OpenWA upgrade: take "Backup Now → OpenWA" first, then confirm the next nightly run still passes.
-- The OpenWA run shares the `backups` lane's 300 s timeout. Each script is capped at 120 s (`backup.openwa.script_timeout_seconds`). Today's 49 MB takes seconds.
+- The OpenWA run shares the `backups` lane's 300 s timeout. Each script is capped at 120 s (`backup.openwa.script_timeout_seconds`). Today's 49 MB takes seconds. (Revised by the 2027-01-01 addendum.)
 - Rollout order: the founder sets `BACKUP_ARCHIVE_PASSWORD` (kept in the password manager first) and `OPENWA_INSTALL_DIR` on Forge **before** this code reaches `main`. Otherwise the fail-closed guard fails that night's database backup.
 
 ### 2026-11-18 addendum — a backup restores every table ([ADR-144](./ADR-144-prod-db-capacity-and-telemetry-hygiene.md))
@@ -152,3 +152,17 @@ Decision 1's `exclude_tables` becomes `mysqldump --ignore-table`, which drops th
 4. Customer, affiliate and reseller emails are not affected: none of them goes through `BackupFailureAlerter`.
 
 **Consequence to track.** The other two admins no longer hear that their own account was locked; they find out at their next sign-in.
+
+### 2027-01-01 addendum — the OpenWA backup gets its own time limit, and its growth is stopped at the source
+
+**Status:** Accepted, 2027-01-01. Agreed with the founder in Malay.
+
+**What happened.** Run #197 (2026-12-31 19:37 UTC) was killed at 300 s, after its upload and before its restore test. The archive had grown from 443 MB (161 s, 2 December) to 747 MB (263 s, 30 December). `openwa.sqlite` is 1.1 GB, about 1,034 MB of it WhatsApp media stored inside the messages; text is under 2 MB. The 2026-10-14 addendum said to revisit the limit past about 150 s, but nothing checked it.
+
+**Decision.**
+1. **The `backups` lane gets its own connection, `redis-backups`** (timeout 900 s, retry_after 930 s). Price sync, combo orders and the CS assistant stay on `redis-long` at 300/330 s. The database backup pins its own 300 s. Each OpenWA script is capped at 300 s, not 120 s.
+2. **A passing run over 600 s emails a warning.** It says to find the growth first. The limit is not raised again without that.
+3. **Inbound media is no longer stored: `MEDIA_DOWNLOAD_ENABLED=false` in OpenWA.** This is the fix for the cause; decisions 1 and 2 only make room. Our code reads no inbound media, and the founder confirmed that staff read customer chats on the phone, not in OpenWA's dashboard. The message and its caption are still stored, and media we send is unaffected. `MEDIA_DOWNLOAD_MAX_BYTES` is not used for this: it also caps what we send. It is a production setting, applied with the founder's go-ahead once a backup has passed.
+4. **Media already stored leaves with `MESSAGE_RETENTION_DAYS=90`.** SQLite reuses the freed space but the file does not shrink without a `VACUUM`.
+
+**Consequence to track.** The next OpenWA run passes its restore test. After decision 3, the archive stops growing.

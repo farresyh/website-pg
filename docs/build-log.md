@@ -6084,3 +6084,40 @@ Lock files only.
 ## 2027-01-01: a test that failed from midnight to 08:00 on the 1st
 
 `ForeignVoucherTest` sent a cash refund dated with the UTC day. From 00:00 to 08:00 Malaysian time on the 1st that day is still last month, so the transfer-date rule (Malaysian days, correct) refused it first and CI went red. The test uses the Malaysian day now, as `VoucherCashRefundTest` does. No production code changed; the whole suite ran in that window and nothing else failed.
+
+## 2027-01-01: docs-site's last advisories cleared with an override (corrects the entry above)
+
+The founder asked why docs-site stays red. The entry above ruled out an override without trying one. Tried: `css-select` 7.0.0, `css-what` 8.1.0 and `domutils` 4.1.2 under `svgo` 4.1.0 only. `npm audit` finds nothing, the 19 pages build, `astro check` passes, and `svgo` gives the same output for an SVG with CSS selectors. `package.json` pins it, as it does `form-data`. Remove it once `svgo` itself asks for `css-select` 7.
+
+## 2027-01-01: release #1334, SEO titles, hashed contact (off), package advisories
+
+- #1334 (01:29, `16fbcb64`), asked for by the founder: #1328, #1330 and #1331 (which contains #1332 and #1333). #1335, the docs-site override, waits for the next release.
+- Before it, the text the Growth agent entered in the admin that night was read on production: both region templates, 23 games with their own Malaysian title, and Malay and English content published for all 36 active games. Nothing in it conflicts with the code.
+- Checked live: `/membership` and `/ph/membership` have their own title and description, `/sg/membership` is a 404 (no Membership there), game pages in the three regions show the admin's text, order status pages are `noindex` (Malaysia and `/sg`).
+- Backend: `/up` 200, Horizon running, `openspout` 5.21.0, migration `2027_01_12_100000` ran, `hashed_contact_from` is null (off), failed jobs unchanged at 228.
+
+## 2027-01-01: hashed contact switched on for PekanGame (item 216)
+
+ADR-151 2027-01-01 addendum.
+
+- **By the founder, in the admin:** the new sentence in the Privacy Policy, section 8 (read live on `/privacy`, `/sg/privacy` and `/ph/privacy`; the old one is gone), then the switch. `hashed_contact_from` is 2026-12-31 18:07:21 UTC (02:07 MYT).
+- Before it: 114 purchase events to each of Meta and TikTok in seven days, all sent. No order had been placed after the switch when this was written, so the first one is still to be checked.
+- Read on production for PRD §14: the M8 Pass code is active since midnight; QR Ph is still hidden by its own check (HitPay 502).
+
+## 2027-01-01: the seller optimizer covers every SKU switched on in the panel (ADR-146 2027-01-01 addendum)
+
+- **Founder's rule:** a SKU whose Status switch is ON in the Digiflazz panel is checked and moved to the two cheapest sellers, whether or not we sell it. Found on `MLBB_MY_TP_PG1` (Twilight Pass), ON in the panel with no package here.
+- **Prod before the change (read only):** run #164 read 1,139 SKUs; 185 more were ON and never read. Another 138 `supplier_sync` packages were not read because Digiflazz's price list has not returned them since 2026-12-30, so there is nothing to optimize.
+- **Built:** `SellerOptimizer::read()` scopes by the panel's switch; decisions accept a SKU with no package; `SellerChoice::DEFAULT_POLICY` is Auto; `SkuState::$sold` lets a code we sell choose before one we don't. No migration.
+- **Gotcha:** widening the scope alone would have let an unsold PG1 take the cheapest seller from a sold PG2.
+
+## 2027-01-01: Run now for one category or one game (ADR-146 2027-01-01 addendum, run scope)
+
+- **Built:** `PanelGroups` (the options and the match, from `supplier_products.group_label`), `digiflazz_seller_runs.scope` (one additive migration), the scope on Run now and in Recent Runs.
+- **Gotcha:** a run of any kind used to drop the scheduled one. A two-minute narrowed run at 19:00 would have cost a full run, so the schedule now queues behind it.
+
+## 2027-01-01: the OpenWA backup outgrew its time limit (ADR-039 2027-01-01 addendum, PRD §16 item 242)
+
+- **Found:** run #197 timed out at 300 s. The archive grew 70% in December, almost all of it inbound WhatsApp media stored in `openwa.sqlite`. OpenWA's version is not the cause: the same version passed every night until 30 December.
+- **Built:** the `redis-backups` connection (900/930 s) for `supervisor-backups`, 300 s per OpenWA script, `RunDatabaseBackupJob` pinned at its old 300 s, and a warning email when a passing run takes over 600 s. A test holds the limits inside each other.
+- **Not done yet:** turning inbound media off and the OpenWA upgrade (item 242).

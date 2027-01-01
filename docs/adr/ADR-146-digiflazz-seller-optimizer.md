@@ -1,6 +1,6 @@
 # ADR-146: Digiflazz seller optimizer — the backend picks each SKU's seller in the Digiflazz buyer panel, cheapest first, on a schedule
 
-> **Standing (2026-12-19):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie). The 2026-12-11 addendum keeps a relayed call until it is answered, so a call Chrome lost mid-way is sent again. The 2026-12-12 addendum makes the relay read an answer before deleting it, so an answer stored mid-wait is no longer wiped. The 2026-12-18 addendum reads a SKU whose seller is gone (seller `-`, no price) as one needing a new seller, the rise cap measured from the last synced price, instead of stopping the run.
+> **Standing (2027-01-01):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie). The 2026-12-11 addendum keeps a relayed call until it is answered, so a call Chrome lost mid-way is sent again. The 2026-12-12 addendum makes the relay read an answer before deleting it, so an answer stored mid-wait is no longer wiped. The 2026-12-18 addendum reads a SKU whose seller is gone (seller `-`, no price) as one needing a new seller, the rise cap measured from the last synced price, instead of stopping the run. The 2027-01-01 addendum reads every SKU switched on in the panel, sold here or not, and makes Auto the default policy (revises decision 3 and Q13). A second one that day lets Run now cover one category or game.
 
 **Status:** Accepted, 2026-11-21. PRD §16 item 200. Discussed with the founder in Malay, grilled the same day (three rounds, questions S1–S11), then stress-tested at the founder's request. The founder agreed every decision below. Decisions 15–24 come from the grill. The stress test revised decisions 5, 7 and 19 and added 25. The money code trace is recorded under its own heading.
 
@@ -283,3 +283,28 @@ Built on `feature/digiflazz-seller-optimizer-p1` (PRD §16 item 200). The panel 
 
 **Consequence to track.** A panel outage now holds a run up to about a minute per read before it stops; the stop reason is unchanged.
 
+### 2027-01-01 addendum — every SKU switched on in the panel is optimized
+
+**Status:** Accepted, 2027-01-01. The founder's rule, in Malay: as long as a SKU's **Status** switch is ON in the Digiflazz buyer panel, the optimizer checks it and moves it to the two cheapest sellers.
+
+**What happened.** The founder saw `MLBB_MY_TP_PG1` (Twilight Pass) ON in the panel and still on a seller in trouble. We have no package for it, so decision 3 left it out. On prod that day 185 SKUs were ON in the panel and never read: SKUs with no package (Twilight Pass among them) and SKUs whose package an admin switched off. Run #164 read 1,139.
+
+**Decision.**
+1. **Revises decision 3 and the 2026-11-23 addendum (scope).** The panel's own switch is the only condition. Whether a package exists, and whether it is on sale, no longer matters. A SKU switched off in the panel is still not touched.
+2. **Revises Q13: a game with no policy row is Auto.** Otherwise a game with no row, or a SKU with no game, would be read and never saved. Manual and Trusted list are still the founder's choice per game, now stored as a row. All 37 games with a policy on prod were already Auto.
+3. **Within a pair, a code we sell chooses first**, then PG1 before PG2 (item 14). Without this, a PG1 that is not on sale would take the cheapest seller and make the PG2 we do sell dearer. Six pairs on prod mix the two.
+4. **Unchanged:** a seller that can't serve is never chosen (decision 1), the rise cap (decision 22), pins (decision 15), one seller per pair code, no minimum saving.
+
+**Money.** The optimizer still writes no money column. A SKU with no package has no cost to change; an admin-off package keeps its state, since only `supplier_sync` packages are resold (ADR-147).
+
+**Consequence to track.** A run reads about 1,320 SKUs instead of 1,139. Runs on prod take about 1 s per SKU read and 1.7 s per save (30 minutes at most so far), so the heaviest expected run is about 38 minutes, inside the 45-minute save budget. If the panel list keeps growing, read one seller list per pair instead of one per code: on 2027-01-01 both codes of 600 of 615 pairs had the same stored list. The first Live run after release saves more than usual.
+
+### 2027-01-01 addendum (run scope) — Run now for one category or one game
+
+**Status:** Accepted, 2027-01-01. Asked for by the founder, who chose Digiflazz's grouping over our catalog's: a package off here today may be on tomorrow, and a SKU may have no package at all.
+
+**Decision.**
+1. **Run now takes an optional scope:** nothing (every SKU), a category ("MOBILE LEGENDS") or one game in it ("MOBILE LEGENDS — Malaysia"). The scope is the Digiflazz group label the price sync already stores (`supplier_products.group_label`), kept on the run (`digiflazz_seller_runs.scope`).
+2. **The scope only filters which products a run reads.** The seller rules, the save, the read-back and the price sync are the same code. A PG1/PG2 pair is taken or left whole.
+3. **The schedule always covers every SKU.** It queues behind a narrowed run instead of being dropped for it; runs still go one at a time.
+4. A SKU added in the panel since the last price sync has no label yet: only a full run reads it.
