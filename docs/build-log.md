@@ -6103,3 +6103,10 @@ ADR-151 2027-01-01 addendum.
 - **By the founder, in the admin:** the new sentence in the Privacy Policy, section 8 (read live on `/privacy`, `/sg/privacy` and `/ph/privacy`; the old one is gone), then the switch. `hashed_contact_from` is 2026-12-31 18:07:21 UTC (02:07 MYT).
 - Before it: 114 purchase events to each of Meta and TikTok in seven days, all sent. No order had been placed after the switch when this was written, so the first one is still to be checked.
 - Read on production for PRD §14: the M8 Pass code is active since midnight; QR Ph is still hidden by its own check (HitPay 502).
+
+## 2027-01-01: the seller optimizer covers every SKU switched on in the panel (ADR-146 2027-01-01 addendum)
+
+- **Founder's rule:** a SKU whose Status switch is ON in the Digiflazz panel is checked and moved to the two cheapest sellers, whether or not we sell it. Found on `MLBB_MY_TP_PG1` (Twilight Pass), ON in the panel with no package here.
+- **Prod before the change (read only):** run #164 read 1,139 SKUs; 185 more were ON and never read. Another 138 `supplier_sync` packages were not read because Digiflazz's price list has not returned them since 2026-12-30, so there is nothing to optimize.
+- **Built:** `SellerOptimizer::read()` scopes by the panel's switch; decisions accept a SKU with no package; `SellerChoice::DEFAULT_POLICY` is Auto; `SkuState::$sold` lets a code we sell choose before one we don't. No migration.
+- **Gotcha:** widening the scope alone would have let an unsold PG1 take the cheapest seller from a sold PG2.
