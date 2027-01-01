@@ -25,6 +25,12 @@ final class RunOpenWaBackupJob implements ShouldQueue
 
     public $tries = 1;
 
+    /** ADR-039 2027-01-01 addendum. */
+    public $timeout = 900;
+
+    /** A passing run slower than this emails a warning, so growth is seen before it fails a night. */
+    private const WARN_AFTER_SECONDS = 600;
+
     public function __construct(public readonly BackupRun $run)
     {
         $this->onQueue('backups');
@@ -65,6 +71,12 @@ final class RunOpenWaBackupJob implements ShouldQueue
         }
 
         $backup->prune($disk);
+
+        $seconds = (int) $this->run->started_at->diffInSeconds($this->run->finished_at);
+        if ($seconds > self::WARN_AFTER_SECONDS) {
+            $alerter->alert('OpenWA backup is close to its time limit', "The backup passed, but took {$seconds} of {$this->timeout} seconds ("
+                .round($created['size_bytes'] / 1048576).' MB). Find what is growing in OpenWA before raising the limit.', 'OpenWA backup');
+        }
     }
 
     public function failed(?Throwable $exception): void

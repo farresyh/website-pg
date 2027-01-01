@@ -110,7 +110,8 @@ return [
         // `default`, so only a run queued behind another run waits here;
         // 300 covers the longest sync seen (208s).
         'redis-long:price-sync' => 300,
-        'redis-long:backups' => 300,
+        // One worker: a run queued behind a full OpenWA run waits up to its 900s.
+        'redis-backups:backups' => 900,
         'redis:supplier-request-logs' => 300,
         // ADR-116: pacing spreads sends out via delayed dispatch, and a
         // delayed job doesn't count as waiting — so a real wait here means
@@ -332,8 +333,10 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // ADR-039 2027-01-01 addendum: 900s for the OpenWA source, whose
+        // archive outgrew 300s (run #197). RunDatabaseBackupJob pins its own 300s.
         'supervisor-backups' => [
-            'connection' => 'redis-long',
+            'connection' => 'redis-backups',
             'queue' => ['backups'],
             'balance' => 'off',
             'maxProcesses' => 1,
@@ -341,7 +344,7 @@ return [
             'maxJobs' => 0,
             'memory' => 128,
             'tries' => 3,
-            'timeout' => 300,
+            'timeout' => 900,
             'nice' => 0,
         ],
         // ADR-051 — its own supervisor, same isolation reasoning as

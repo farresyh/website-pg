@@ -424,7 +424,8 @@ return [
         'install_dir' => env('OPENWA_INSTALL_DIR'),
         'folder' => 'openwa',
         'keep_days' => 14,
-        'script_timeout_seconds' => 120,
+        // backup.sh and restore.sh each; both fit RunOpenWaBackupJob's 900s.
+        'script_timeout_seconds' => 300,
     ],
 
 ];
